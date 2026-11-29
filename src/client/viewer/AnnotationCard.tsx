@@ -20,7 +20,8 @@ import type { ZoteroAnnotation, ZoteroAnnotationPatch } from '../../zotero/types
 import { commentForEditor, hasComment, parseComment } from '../annotationComment'
 import { annotationColor } from '../annotationRuns'
 import { deleteAnnotation, patchAnnotation } from '../api'
-import { ChatIcon } from '../actionIcons'
+import { ChatIcon, CopyIcon } from '../actionIcons'
+import { writeClipboard } from '../clipboard'
 import { tpl, type Translate } from '../locales'
 import { showToast } from '../paneStore'
 import { ACCENT, SOFT_BUTTON_STYLE } from '../styles'
@@ -250,6 +251,18 @@ export function AnnotationCard({
         <button type="button" onClick={onOpenInZotero} style={zoteroButtonStyle}>
           <OpenInZoteroIcon />
           {t('viewer.openInZoteroShort')}
+        </button>
+        <button
+          type="button"
+          disabled={annotation.text.trim() === ''}
+          onClick={async () => {
+            const copied = await writeClipboard(annotation.text.trim())
+            showToast(t(copied ? 'toast.copied' : 'toast.copyFailed'))
+          }}
+          style={labeledButtonStyle}
+        >
+          <CopyIcon size={12} />
+          {t('action.copy')}
         </button>
         {canEdit && (
           <button
