@@ -106,6 +106,7 @@ function NoteComposer({
   onKey(key: string): void
 }): ReactElement {
   const editor = useRef<NoteEditorHandle | null>(null)
+  const root = useRef<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [notice, setNotice] = useState<string | null>(null)
   const timer = useRef<number | null>(null)
@@ -186,8 +187,23 @@ function NoteComposer({
     }
   }
 
+  async function finishOnBlur(): Promise<void> {
+    if (!await flush() || !alive.current) return
+    // 等保存期间若用户又回到编辑器，继续编辑，不打断光标。
+    if (root.current?.contains(document.activeElement)) return
+    onCancel()
+  }
+
   return (
-    <div style={composerStyle}>
+    <div
+      ref={root}
+      style={composerStyle}
+      onBlur={(event) => {
+        // 正文和格式工具条之间切换仍属于同一次编辑。
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        void finishOnBlur()
+      }}
+    >
       <NoteEditor
         ref={editor}
         html=""

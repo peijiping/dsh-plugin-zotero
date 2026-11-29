@@ -733,11 +733,16 @@ export function InfoPanel({
                 label={t('detail.notes')}
                 hint={String(notes.length)}
                 open={sections.notes}
-                onToggle={() => toggle('notes')}
+                onToggle={() => {
+                  // 区块折叠会卸载编辑器；同时结束新建，展开时只展示已保存的笔记。
+                  if (sections.notes) setComposingNote(false)
+                  toggle('notes')
+                }}
                 action={
                   detail.writeEnabled && noteParentItem !== null ? (
                     <button
                       type="button"
+                      onMouseDown={(event) => event.preventDefault()}
                       onClick={() => {
                         // 区块收着就先摊开再出新笔记框，别让用户点了没反应。
                         if (!sections.notes) {
