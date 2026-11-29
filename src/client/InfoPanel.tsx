@@ -595,6 +595,9 @@ export function InfoPanel({
   const related = detail.related ?? []
 
   const selfNote = detail.itemType === 'note'
+  const noteParentItem = detail.noteParentItem === undefined
+    ? (isBibliographicItem(detail.itemType) ? detail.key : null)
+    : detail.noteParentItem
   const notes = detail.notes
 
   return (
@@ -724,7 +727,7 @@ export function InfoPanel({
               </Block>
             )}
 
-            {(notes.length > 0 || (detail.writeEnabled && !selfNote)) && (
+            {(notes.length > 0 || (detail.writeEnabled && noteParentItem !== null)) && (
               <Block
                 t={t}
                 label={t('detail.notes')}
@@ -732,7 +735,7 @@ export function InfoPanel({
                 open={sections.notes}
                 onToggle={() => toggle('notes')}
                 action={
-                  detail.writeEnabled && !selfNote ? (
+                  detail.writeEnabled && noteParentItem !== null ? (
                     <button
                       type="button"
                       onClick={() => {
@@ -744,7 +747,7 @@ export function InfoPanel({
                         }
                         setComposingNote((previous) => !previous)
                       }}
-                      title={composingNote ? t('note.cancel') : t('note.new')}
+                      title={composingNote ? t('note.done') : t('note.new')}
                       aria-label={t('note.new')}
                       style={blockActionStyle}
                     >
@@ -756,9 +759,8 @@ export function InfoPanel({
                 <NoteList
                   t={t}
                   notes={notes}
-                  itemKey={detail.key}
+                  parentItem={noteParentItem}
                   canWrite={detail.writeEnabled}
-                  selfNote={selfNote}
                   composing={composingNote}
                   onComposingChange={setComposingNote}
                   onInsert={onInsertNote}

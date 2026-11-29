@@ -456,6 +456,8 @@ export interface ZoteroItemDetail {
   attachments: ZoteroAttachment[]
   /** 该条目下的笔记（子条目 `itemType: "note"`）。 */
   notes: ZoteroNote[]
+  /** 新笔记的父文献；独立附件、笔记和标注为 null。旧 Host 可能未提供。 */
+  noteParentItem?: string | null
   /** 该条目下的高亮与划线。 */
   annotations: ZoteroAnnotation[]
   fulltext: ZoteroFulltext | null

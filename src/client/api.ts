@@ -32,7 +32,7 @@ import type {
   ZoteroWriteRef,
   ZoteroWriteStatus,
 } from '../zotero/types'
-import { getActiveLibrary, itemLibraryQuery, libraryOfItem } from './library'
+import { getActiveLibrary, itemLibraryQuery, libraryOfItem, rememberItemLibrary } from './library'
 
 const BASE = '/dsh-zotero/api'
 
@@ -207,8 +207,13 @@ export function fetchTagUsage(
   )
 }
 
-export function fetchItem(key: string, style = 'apa', signal?: AbortSignal): Promise<ZoteroItemDetail> {
-  return get<ZoteroItemDetail>('item', { key, style, ...itemLibraryQuery(key) }, signal)
+export async function fetchItem(key: string, style = 'apa', signal?: AbortSignal): Promise<ZoteroItemDetail> {
+  const library = libraryOfItem(key)
+  const detail = await get<ZoteroItemDetail>('item', { key, style, library }, signal)
+  // 附件详情中的父文献与笔记可能未在列表出现；切库后仍须向原文库保存。
+  if (detail.noteParentItem) rememberItemLibrary(detail.noteParentItem, library)
+  for (const note of detail.notes) rememberItemLibrary(note.key, library)
+  return detail
 }
 
 export function fetchBibliography(
@@ -363,8 +368,12 @@ export function fetchNoteRaw(key: string, signal?: AbortSignal): Promise<ZoteroN
 }
 
 /** 在 `parentItem` 下新建一条笔记；`note` 是 HTML。 */
-export function createNote(input: { parentItem: string; note: string }): Promise<ZoteroWriteRef> {
-  return post<ZoteroWriteRef>('note-create', input)
+export async function createNote(input: { parentItem: string; note: string }): Promise<ZoteroWriteRef> {
+  const library = libraryOfItem(input.parentItem)
+  const created = await post<ZoteroWriteRef>('note-create', input)
+  // 自动创建后可能立即排队更新，此时详情刷新尚未返回。
+  rememberItemLibrary(created.key, library)
+  return created
 }
 
 /** 替换笔记正文。`version` 必须是面板里那条笔记当前的版本，否则 Host 会报「已被改动」。 */

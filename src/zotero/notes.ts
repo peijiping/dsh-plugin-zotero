@@ -11,7 +11,7 @@
  * 3. **并发前置条件用调用方给的版本**。比版本号新旧更靠谱的是 Zotero 自己的 412。
  */
 
-import { ZoteroError } from './client.js'
+import { getNoteParent, ZoteroError } from './client.js'
 import { createItems, deleteItem, patchItem } from './write.js'
 import type { ZoteroWriteRef } from './types.js'
 
@@ -48,7 +48,8 @@ function assertNoteBody(html: string): void {
  */
 export async function createNote(input: { parentItem: string; note: string }): Promise<ZoteroWriteRef> {
   assertNoteBody(input.note)
-  const [created] = await createItems([{ itemType: 'note', parentItem: input.parentItem, note: input.note }])
+  const parentItem = await getNoteParent(input.parentItem)
+  const [created] = await createItems([{ itemType: 'note', parentItem, note: input.note }])
   if (created === undefined) {
     throw new ZoteroError('internal_error', 'Zotero 建成了笔记但没回结果，请刷新详情确认。')
   }

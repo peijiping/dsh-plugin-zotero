@@ -55,7 +55,7 @@ export interface NoteEditorHandle {
 interface Props {
   /** 初始正文（未清洗的原始 HTML）。只在挂载时注入一次，之后由 DOM 自己持有。 */
   html: string
-  /** 内容变动。不给值：父级保存时再 {@link NoteEditorHandle.getHtml}，省下每次按键的序列化。 */
+  /** 内容变动：父级可通过 {@link NoteEditorHandle.getHtml} 留存最新正文快照。 */
   onDirty(): void
   /**
    * 失焦：父级应当**立刻**写盘，不要等防抖。

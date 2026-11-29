@@ -552,6 +552,31 @@ export async function getNoteRaw(key: string): Promise<ZoteroNoteRaw> {
   }
 }
 
+/** 笔记只能挂在普通文献下；附件视图的新笔记归属其父文献。 */
+function noteParentKeyOf(raw: RawItem): string | null {
+  const type = raw.data?.itemType
+  if (isBibliographicItem(type)) return raw.key
+  return type === 'attachment' ? parentKeyOf(raw) || null : null
+}
+
+/** 写入前重新读取并核对归属，面板与模型工具共用。 */
+export async function getNoteParent(key: string): Promise<string> {
+  const { body: raw } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(key)}`)
+  const parent = noteParentKeyOf(raw)
+  if (parent === null) {
+    throw new ZoteroError('bad_request', raw.data?.itemType === 'attachment'
+      ? '该附件没有父文献，无法在其下新建笔记。请先在 Zotero 中为附件创建父条目，再重试。'
+      : '只能在普通文献条目下新建笔记，不能把笔记或标注作为父条目。')
+  }
+  if (parent !== raw.key) {
+    const { body: host } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(parent)}`)
+    if (!isBibliographicItem(host.data?.itemType)) {
+      throw new ZoteroError('bad_request', '该附件的父条目不是普通文献，无法新建笔记。')
+    }
+  }
+  return parent
+}
+
 export async function getItemCollectionState(key: string): Promise<{ version: number; collections: string[] }> {
   const { body: raw } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(key)}`)
   return { version: versionOf(raw), collections: raw.data?.collections ?? [] }
@@ -1886,6 +1911,7 @@ export async function getItemDetail(key: string, style: string): Promise<ZoteroI
   const data = raw.data ?? {}
   const itemType = data.itemType ?? ''
   const isAttachment = itemType === 'attachment'
+  const noteParentItem = noteParentKeyOf(raw)
 
   // 顶层条目可能是附件本身（直接导入的 PDF），此时把自己也算作附件。
   const [children, rawAnnotations, collections, related] = await Promise.all([
@@ -1900,7 +1926,10 @@ export async function getItemDetail(key: string, style: string): Promise<ZoteroI
 
   // 笔记是子条目（itemType=note）；条目本身就是笔记时（独立笔记），正文即自身。
   const childNotes = children.filter((c) => c.data?.itemType === 'note')
-  const notes = (itemType === 'note' ? [raw] : childNotes).map(toNote)
+  const noteItems = isAttachment && noteParentItem !== null
+    ? (await getItemChildren(noteParentItem)).filter((c) => c.data?.itemType === 'note')
+    : childNotes
+  const notes = (itemType === 'note' ? [raw] : noteItems).map(toNote)
 
   // 候选顺序：PDF 优先，其余附件随后；逐份尝试直到拿到全文。
   const candidates =
@@ -1959,6 +1988,7 @@ export async function getItemDetail(key: string, style: string): Promise<ZoteroI
     collectionNames: collectionPaths(collections, data.collections ?? []),
     attachments,
     notes,
+    noteParentItem,
     annotations,
     fulltext,
     bib,

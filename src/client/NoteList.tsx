@@ -29,6 +29,7 @@ import type { ZoteroNote } from '../zotero/types'
 import { ApiFailure, createNote, deleteNote, fetchNoteRaw, updateNote } from './api'
 import { ChatIcon } from './actionIcons'
 import { NoteEditor, type NoteEditorHandle } from './NoteEditor'
+import { createNoteAutosave } from './noteAutosave'
 import { tpl, type Translate } from './locales'
 import { showToast } from './paneStore'
 
@@ -36,11 +37,9 @@ interface Props {
   t: Translate
   notes: ZoteroNote[]
   /** 新建的笔记挂在这个条目下。 */
-  itemKey: string
+  parentItem: string | null
   /** 配置里的「允许写入 Zotero」是否打开；关着时整块保持只读。 */
   canWrite: boolean
-  /** 当前详情本身就是一条独立笔记：没有可挂载的父条目，不提供新建。 */
-  selfNote: boolean
   /** 新建框是否打开（入口在区块标题行的加号上，状态由父级持有）。 */
   composing: boolean
   onComposingChange(open: boolean): void
@@ -59,23 +58,24 @@ function errorMessage(error: unknown): string {
 export function NoteList({
   t,
   notes,
-  itemKey,
+  parentItem,
   canWrite,
-  selfNote,
   composing,
   onComposingChange,
   onInsert,
   onChanged,
 }: Props): ReactElement {
+  const [newNoteKey, setNewNoteKey] = useState<string | null>(null)
+  useEffect(() => { if (!composing) setNewNoteKey(null) }, [composing])
   return (
     <div>
       <style>{NOTE_CSS}</style>
 
-      {canWrite && !selfNote && composing && (
-        <NoteComposer t={t} itemKey={itemKey} onCancel={() => onComposingChange(false)} onCreated={onChanged} />
+      {canWrite && parentItem !== null && composing && (
+        <NoteComposer key={parentItem} t={t} itemKey={parentItem} onCancel={() => onComposingChange(false)} onCreated={onChanged} onKey={setNewNoteKey} />
       )}
 
-      {notes.map((note) => (
+      {notes.filter((note) => !composing || note.key !== newNoteKey).map((note) => (
         <NoteItem
           key={note.key}
           t={t}
@@ -91,41 +91,98 @@ export function NoteList({
   )
 }
 
-/** 新建笔记：同样是正文即编辑器的富文本，保存时直接落 HTML。 */
+/** 新笔记首次自动创建，之后一直更新同一条，保持编辑器与光标不变。 */
 function NoteComposer({
   t,
   itemKey,
   onCancel,
   onCreated,
+  onKey,
 }: {
   t: Translate
   itemKey: string
   onCancel(): void
   onCreated(): void
+  onKey(key: string): void
 }): ReactElement {
   const editor = useRef<NoteEditorHandle | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [notice, setNotice] = useState<string | null>(null)
-
-  async function save(): Promise<void> {
-    const handle = editor.current
-    if (handle === null) return
-    if (handle.isEmpty()) {
-      setNotice(t('note.emptyBody'))
-      return
+  const timer = useRef<number | null>(null)
+  const alive = useRef(true)
+  const key = useRef<string | null>(null)
+  const version = useRef<number | null>(null)
+  const callbacks = useRef({ onCreated, onKey })
+  callbacks.current = { onCreated, onKey }
+  const saver = useRef<ReturnType<typeof createNoteAutosave> | null>(null)
+  if (saver.current === null) saver.current = createNoteAutosave(async (html) => {
+    if (key.current === null) {
+      const created = await createNote({ parentItem: itemKey, note: html })
+      key.current = created.key
+      version.current = created.version
+      if (alive.current) callbacks.current.onKey(created.key)
+    } else {
+      if (version.current === null) version.current = (await fetchNoteRaw(key.current)).version
+      try {
+        await updateNote({ key: key.current, version: version.current, note: html })
+      } catch (error) {
+        if (!(error instanceof ApiFailure) || error.code !== 'zotero_stale') throw error
+        version.current = (await fetchNoteRaw(key.current)).version
+        await updateNote({ key: key.current, version: version.current, note: html })
+      }
+      version.current = null
     }
-    const html = handle.getHtml()
-    setBusy(true)
+    callbacks.current.onCreated()
+  })
+
+  useLayoutEffect(() => {
+    alive.current = true
+    return () => {
+      // 先取正文再拆 DOM；请求期间的最后一次输入也保留在 saver 的快照里。
+      void flush()
+      alive.current = false
+    }
+  }, [])
+
+  function capture(): boolean {
+    const handle = editor.current
+    if (handle === null) return false
+    const empty = handle.isEmpty()
+    saver.current!.snapshot(empty ? null : handle.getHtml())
+    return !empty
+  }
+
+  function markDirty(): void {
+    capture()
+    setStatus('idle')
     setNotice(null)
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => { void flush() }, SAVE_DELAY)
+  }
+
+  async function flush(): Promise<boolean> {
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current)
+      timer.current = null
+    }
+    const hasBody = capture()
+    if (alive.current) {
+      setStatus(hasBody ? 'saving' : 'idle')
+      setNotice(!hasBody && key.current !== null ? t('note.emptyBody') : null)
+    }
     try {
-      await createNote({ parentItem: itemKey, note: html })
-      showToast(t('note.created'))
-      onCreated()
-      onCancel()
+      await saver.current!.flush()
+      if (alive.current && hasBody) setStatus('saved')
+      return hasBody || key.current === null
     } catch (error) {
-      setNotice(tpl(t('note.writeFailed'), { message: errorMessage(error) }))
-    } finally {
-      setBusy(false)
+      const message = tpl(t('note.writeFailed'), { message: errorMessage(error) })
+      if (alive.current) {
+        setStatus('idle')
+        setNotice(message)
+      } else {
+        showToast(message)
+      }
+      return false
     }
   }
 
@@ -139,14 +196,15 @@ function NoteComposer({
         minHeight={600}
         placeholder={t('note.bodyPlaceholder')}
         ariaLabel={t('note.new')}
-        onDirty={() => setNotice(null)}
+        onDirty={markDirty}
+        onCommit={() => void flush()}
       />
       <div style={editorFootStyle}>
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => void save()}>
-          {busy ? t('note.saving') : t('note.save')}
-        </Button>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
-          {t('note.cancel')}
+        <span style={statusStyle} role="status">
+          {status === 'saving' ? t('note.saving') : status === 'saved' ? t('note.savedShort') : t('note.autosaveHint')}
+        </span>
+        <Button variant="ghost" size="sm" style={{ marginLeft: 'auto' }} onClick={() => { void flush().then((ok) => { if (ok) onCancel() }) }}>
+          {t('note.done')}
         </Button>
       </div>
       {notice !== null && <div role="alert" style={noticeStyle}>{notice}</div>}
@@ -180,11 +238,12 @@ function NoteItem({
   const [removing, setRemoving] = useState(false)
 
   const editor = useRef<NoteEditorHandle | null>(null)
-  /** 有未落库的改动。用 ref 而不是 state：保存链路上要同步读到。 */
-  const dirty = useRef(false)
   const timer = useRef<number | null>(null)
-  const inflight = useRef(false)
-  const queued = useRef(false)
+  const saver = useRef<ReturnType<typeof createNoteAutosave> | null>(null)
+  if (saver.current === null) saver.current = createNoteAutosave(async (html) => {
+    await write(html)
+    onChanged()
+  })
   /** 最新版本号：Zotero 的 PATCH 前置条件。props 的更新落后于写请求，本地先追。 */
   const version = useRef(note.version)
   /** 卸载后不再 setState；PATCH 还是继续发完（内容已经取出来了）。 */
@@ -202,7 +261,7 @@ function NoteItem({
   //
   // 收起、切换条目、关浮层都有 blur 兜着，但**按 Esc 关浮层不会**——DOM 直接被移除，
   // 不派发 blur。layout cleanup 是唯一还能读到编辑器 DOM 的时机（ref 尚未 detach、
-  // 节点尚未移除），所以这里挂一发 fire-and-forget，成败都不再回报。
+  // 节点尚未移除），因此在这里提交最后的正文快照。
   useLayoutEffect(() => () => void flush(), [])
 
   // 保存成功后 `onChanged()` 会带回新版本，本地版本号只涨不退。
@@ -237,7 +296,8 @@ function NoteItem({
   }
 
   function markDirty(): void {
-    dirty.current = true
+    const handle = editor.current
+    if (handle !== null) saver.current!.snapshot(handle.isEmpty() ? null : handle.getHtml())
     setStatus('idle')
     if (timer.current !== null) window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
@@ -246,54 +306,38 @@ function NoteItem({
     }, SAVE_DELAY)
   }
 
-  /**
-   * 把本地这份写回 Zotero。
-   *
-   * 串行：同一时刻只飞一条 PATCH（版本号会打架）。飞行期间的新改动记在 `queued`，
-   * 落地后再冲一次。412 说明 Zotero 那边改过了，重取版本再写本地这份——用户眼前
-   * 的内容优先，不做合并。
-   */
+  /** 串行写入快照，保存期间继续输入、收起或卸载也能完成最后一份正文。 */
   async function flush(): Promise<void> {
     if (timer.current !== null) {
       window.clearTimeout(timer.current)
       timer.current = null
     }
-    if (!dirty.current) return
     const handle = editor.current
-    if (handle === null) return
-    if (handle.isEmpty()) {
-      if (alive.current) setNotice(t('note.emptyBody'))
-      return
+    if (handle !== null) {
+      if (handle.isEmpty()) {
+        saver.current!.snapshot(null)
+        if (alive.current) setNotice(t('note.emptyBody'))
+        return
+      }
+      const html = handle.getHtml()
+      saver.current!.snapshot(html)
+      // 收起再打开时，从最新的本地正文恢复编辑器。
+      if (alive.current) setRaw(html)
     }
-    const html = handle.getHtml()
-    // 顺手把缓存更新成最新正文：收起再展开时编辑器会用这份重新挂载，否则会看到
-    // 打开时那份旧内容。
-    if (alive.current) setRaw(html)
-    if (inflight.current) {
-      queued.current = true
-      return
-    }
-
-    inflight.current = true
     if (alive.current) {
       setStatus('saving')
       setNotice(null)
     }
     try {
-      await write(html)
-      dirty.current = false
+      await saver.current!.flush()
       if (alive.current) setStatus('saved')
-      onChanged()
     } catch (error) {
+      const message = tpl(t('note.writeFailed'), { message: errorMessage(error) })
       if (alive.current) {
         setStatus('idle')
-        setNotice(tpl(t('note.writeFailed'), { message: errorMessage(error) }))
-      }
-    } finally {
-      inflight.current = false
-      if (queued.current) {
-        queued.current = false
-        void flush()
+        setNotice(message)
+      } else {
+        showToast(message)
       }
     }
   }
