@@ -32,7 +32,7 @@ import {
 import { createNote, deleteNote, updateNote } from '../zotero/notes.js'
 import { getReviewEvidence, requireReviewEvidenceId, requireReviewRun, saveReviewEvidence } from '../zotero/review-evidence.js'
 import { listRecent, loadPosition, loadViewState, RECENT_LIMIT, savePosition, saveViewState, type ViewStatePatch } from '../zotero/view-state.js'
-import { authorize, writeChannelStatus } from '../zotero/write.js'
+import { authorize, patchItem, requestWrite, writeChannelStatus } from '../zotero/write.js'
 import type { TranslateInput, TranslateResult } from './translate.js'
 import type { JournalRankInput, JournalRankOutcome } from './easyscholar.js'
 import type { JournalTagsInput, JournalTagsOutcome } from './journal-tags.js'
@@ -118,6 +118,8 @@ const WRITE_ACTIONS = new Set([
   'note-create',
   'note-update',
   'note-delete',
+  'item-tag',
+  'item-collection',
   'annotation-patch',
   'annotation-delete',
   'annotation-create',
@@ -935,6 +937,73 @@ async function handleNoteDelete(req: IncomingMessage, res: ServerResponse): Prom
   ok(res, { key, version: null })
 }
 
+async function handleItemTag(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const record = await readJsonBody(req, 16 * 1024)
+  const key = requireKey(record, 'key')
+  const operation = record.operation
+  const oldTag = record.oldTag
+  const newTag = typeof record.newTag === 'string' ? record.newTag.trim() : ''
+  if (!['add', 'edit', 'delete'].includes(String(operation)) ||
+      (operation !== 'add' && (typeof oldTag !== 'string' || oldTag === '')) ||
+      (operation !== 'delete' && (newTag === '' || newTag.length > 255 || /[\r\n]/u.test(newTag)))) {
+    throw new ZoteroError('bad_request', '标签名称或操作不合法。')
+  }
+  const current = await zotero.getItemTagState(key)
+  if (current.version <= 0) throw new ZoteroError('bad_request', '无法获取条目版本，请刷新后重试。')
+  if (operation !== 'add' && !current.tags.some((entry) => entry.tag === oldTag)) {
+    throw new ZoteroError('bad_request', '该标签已被移除，请刷新详情。')
+  }
+  if (operation !== 'delete' && current.tags.some((entry) => entry.tag === newTag && entry.tag !== oldTag)) {
+    throw new ZoteroError('bad_request', '该条目已有同名标签。')
+  }
+  const tags = operation === 'add'
+    ? [...current.tags, { tag: newTag }]
+    : current.tags.flatMap((entry) => entry.tag !== oldTag ? [entry] : operation === 'delete' ? [] : [{ tag: newTag }])
+  await patchItem(key, { tags }, current.version)
+  ok(res, { tags: tags.map((entry) => entry.tag) })
+}
+
+async function handleItemCollection(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (currentGroupId() !== null) throw new ZoteroError('bad_request', '群组文库暂不支持分类写入。')
+  const record = await readJsonBody(req, 16 * 1024)
+  const key = requireKey(record, 'key')
+  const operation = record.operation
+  const collectionKey = operation === 'create' ? undefined : requireKey(record, 'collectionKey')
+  if (operation === 'add' || operation === 'remove') {
+    const current = await zotero.getItemCollectionState(key)
+    if (current.version <= 0) throw new ZoteroError('bad_request', '无法获取条目版本，请刷新后重试。')
+    const collections = operation === 'add'
+      ? [...new Set([...current.collections, collectionKey!])]
+      : current.collections.filter((entry) => entry !== collectionKey)
+    await patchItem(key, { collections }, current.version)
+    ok(res, { collections })
+    return
+  }
+  if (operation === 'create' || operation === 'rename') {
+    const name = typeof record.name === 'string' ? record.name.trim() : ''
+    if (!name || name.length > 255 || /[\r\n]/u.test(name)) throw new ZoteroError('bad_request', '分类名称不合法。')
+    if (operation === 'create') {
+      const parent = record.parentKey
+      if (parent !== false && (typeof parent !== 'string' || !/^[A-Z0-9]{8}$/u.test(parent))) throw new ZoteroError('bad_request', '父分类不合法。')
+      const result = await requestWrite<{ successful?: Record<string, { key?: string }>; success?: Record<string, string>; failed?: Record<string, unknown> }>('POST', '/collections', { body: [{ name, parentCollection: parent }] })
+      const created = result.data?.successful?.['0']?.key ?? result.data?.success?.['0']
+      if (!created || Object.keys(result.data?.failed ?? {}).length) throw new ZoteroError('bad_request', `新建分类失败：${JSON.stringify(result.data?.failed ?? {})}`)
+      zotero.invalidateCollectionCache()
+      ok(res, { collectionKey: created })
+      return
+    }
+    const version = await zotero.getCollectionVersion(collectionKey!)
+    if (version <= 0) throw new ZoteroError('bad_request', '无法获取分类版本，请刷新后重试。')
+    await requestWrite('PATCH', `/collections/${encodeURIComponent(collectionKey!)}`, { body: { name }, version })
+  } else if (operation === 'delete') {
+    const version = await zotero.getCollectionVersion(collectionKey!)
+    if (version <= 0) throw new ZoteroError('bad_request', '无法获取分类版本，请刷新后重试。')
+    await requestWrite('DELETE', `/collections/${encodeURIComponent(collectionKey!)}`, { version })
+  } else throw new ZoteroError('bad_request', '分类操作不合法。')
+  zotero.invalidateCollectionCache()
+  ok(res, {})
+}
+
 // ---- 标注写 -----------------------------------------------------------------
 
 /**
@@ -1096,6 +1165,8 @@ const ROUTE_METHODS = new Map<string, 'GET' | 'POST'>([
   ['note-create', 'POST'],
   ['note-update', 'POST'],
   ['note-delete', 'POST'],
+  ['item-tag', 'POST'],
+  ['item-collection', 'POST'],
   ['annotation-patch', 'POST'],
   ['annotation-delete', 'POST'],
   ['annotation-create', 'POST'],
@@ -1230,6 +1301,12 @@ export function createHandler(
             return
           case 'note-delete':
             await handleNoteDelete(req, res)
+            return
+          case 'item-collection':
+            await handleItemCollection(req, res)
+            return
+          case 'item-tag':
+            await handleItemTag(req, res)
             return
           case 'annotation-patch':
             await handleAnnotationPatch(req, res)

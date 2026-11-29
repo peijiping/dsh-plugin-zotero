@@ -786,6 +786,12 @@ export function retryTags(): void {
   void loadTags(true)
 }
 
+/** 条目标签写入后同步标签清单和当前范围的计数。 */
+export function refreshTagData(): void {
+  void loadTags(true)
+  loadTagUsage()
+}
+
 // ---- 条目列表 ---------------------------------------------------------------
 
 /**

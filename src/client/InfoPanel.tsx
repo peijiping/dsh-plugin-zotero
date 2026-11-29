@@ -48,10 +48,12 @@ import { itemFieldRows } from './itemFields'
 import { itemTypeLabel } from './itemType'
 import { tpl, type Translate } from './locales'
 import { NoteList } from './NoteList'
-import { fetchBibliography, fetchJournalTags, openJournalUrl } from './api'
+import { ItemCollections } from './ItemCollections'
+import { libraryOfItem } from './library'
+import { fetchBibliography, fetchJournalTags, openJournalUrl, updateItemTag } from './api'
 import { extraChips, extraSupplementChips, journalTagChips, readJournalMetrics, type MetricChip } from './journalMetrics'
 import { journalLinks } from './journalLinks'
-import { showToast } from './paneStore'
+import { refreshTagData, showToast } from './paneStore'
 import { ACCENT, journalChipStyle, SECTION_TOGGLE_CLASS, TREE_ORANGE } from './styles'
 import { estimateTokens } from './tokens'
 import { OpenInZoteroIcon } from './viewer/OpenInZoteroIcon'
@@ -305,6 +307,8 @@ export function InfoPanel({
   const sections = useInfoSections()
   /** 「笔记」新建框是否打开：加号在区块标题行，编辑器在区块内，状态只能放在这里。 */
   const [composingNote, setComposingNote] = useState(false)
+  const [addingTag, setAddingTag] = useState(false)
+  const [addingCollection, setAddingCollection] = useState(false)
   /** 钉住：点浮层外 / 点正文都不收，`Esc` 与再点 `i` 仍关。 */
   const [pinned, setPinned] = useState(false)
   const [pinHovered, setPinHovered] = useState(false)
@@ -587,9 +591,6 @@ export function InfoPanel({
   for (const row of itemFieldRows(fields, t, ['publicationTitle'])) {
     metaRows.push({ label: row.label, value: row.value })
   }
-  if (detail.collectionNames.length > 0) {
-    metaRows.push({ label: t('detail.collections'), value: detail.collectionNames.join(' / ') })
-  }
   // 标签与相关各自成块（与 Zotero 信息栏一致），不再挤进元数据行。
   const related = detail.related ?? []
 
@@ -798,17 +799,24 @@ export function InfoPanel({
               </Block>
             )}
 
-            {detail.tags.length > 0 && (
+            <Block t={t} label={t('collection.title')} open={sections.collections} onToggle={() => toggle('collections')}
+              action={detail.writeEnabled && libraryOfItem(detail.key) === '' ? <button type="button" style={blockActionStyle} title={t('collection.add')} aria-label={t('collection.add')} onClick={() => { setInfoSection('collections', true); setAddingCollection((value) => !value) }}>+</button> : undefined}>
+              <ItemCollections key={detail.key} detail={detail} t={t} adding={addingCollection} onAddingChange={setAddingCollection} onChanged={onChanged} />
+            </Block>
+
+            {(detail.tags.length > 0 || detail.writeEnabled) && (
               <Block
                 t={t}
                 label={t('detail.tags')}
                 hint={String(detail.tags.length)}
                 open={sections.tags}
                 onToggle={() => toggle('tags')}
+                action={detail.writeEnabled ? <TagAddButton t={t} onClick={() => {
+                  setInfoSection('tags', true)
+                  setAddingTag(true)
+                }} /> : undefined}
               >
-                <div style={tagRowStyle}>
-                  {detail.tags.map((tag) => <span key={tag} style={tagChipStyle}>{tag}</span>)}
-                </div>
+                <ItemTags key={detail.key} t={t} detail={detail} adding={addingTag} onAddingChange={setAddingTag} onChanged={onChanged} />
               </Block>
             )}
 
@@ -1339,22 +1347,68 @@ const attachmentMetaStyle = {
   opacity: 0.55,
 } as const
 
-/** 标签块：横向胶囊，浮层拖窄时折行（与期刊指标卡同一套形态）。 */
-const tagRowStyle = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 4,
-  padding: '2px 0',
-} as const
+function TagAddButton({ t, onClick }: { t: Translate; onClick(): void }): ReactElement {
+  return <button type="button" style={blockActionStyle} title={t('itemTag.add')} aria-label={t('itemTag.add')} onClick={onClick}>+</button>
+}
 
-const tagChipStyle = {
-  padding: '1px 7px',
-  border: '1px solid rgba(127,127,127,0.3)',
-  borderRadius: 5,
-  fontSize: 12,
-  lineHeight: 1.5,
-  wordBreak: 'break-word',
-} as const
+function ItemTags({ t, detail, adding, onAddingChange, onChanged }: {
+  t: Translate; detail: ZoteroItemDetail; adding: boolean; onAddingChange(value: boolean): void; onChanged(): void
+}): ReactElement {
+  const [editing, setEditing] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
+  const [error, setError] = useState('')
+  const [tags, setTags] = useState(detail.tags)
+  useEffect(() => setTags(detail.tags), [detail.tags])
+  useEffect(() => { if (adding) { setEditing(null); setDraft(''); setError('') } }, [adding])
+
+  function cancel(): void { setEditing(null); onAddingChange(false); setError('') }
+  async function save(operation: 'add' | 'edit' | 'delete', oldTag?: string): Promise<void> {
+    if (inFlight.current) return
+    const value = draft.trim()
+    if (operation !== 'delete' && value === '') { cancel(); return }
+    if (operation === 'edit' && value === oldTag) { cancel(); return }
+    inFlight.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const result = await updateItemTag({ key: detail.key, operation, oldTag, newTag: value })
+      setTags(result.tags)
+      cancel()
+      refreshTagData()
+      onChanged()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally { inFlight.current = false; setBusy(false) }
+  }
+  const input = (oldTag?: string): ReactElement => <input
+    autoFocus value={draft} disabled={busy} aria-label={t('itemTag.name')}
+    style={{ flex: 1, minWidth: 0, color: 'inherit', background: 'Canvas', border: '1px solid #548dff', borderRadius: 4, padding: '3px 6px' }}
+    onChange={(event) => setDraft(event.target.value)}
+    onBlur={() => void save(oldTag === undefined ? 'add' : 'edit', oldTag)}
+    onKeyDown={(event) => {
+      if (event.nativeEvent.isComposing) return
+      if (event.key === 'Enter') { event.preventDefault(); void save(oldTag === undefined ? 'add' : 'edit', oldTag) }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel() }
+    }}
+  />
+  const rowStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, minHeight: 28 }
+  return <div>
+    {tags.map((tag) => <div key={tag} style={rowStyle}>
+      <span aria-hidden="true" style={{ opacity: 0.6 }}>◇</span>
+      {editing === tag ? input(tag) : <button type="button" disabled={!detail.writeEnabled || busy}
+        onClick={() => { onAddingChange(false); setEditing(tag); setDraft(tag); setError('') }}
+        title={detail.writeEnabled ? t('itemTag.edit') : undefined}
+        style={{ flex: 1, minWidth: 0, textAlign: 'left', color: 'inherit', background: 'transparent', border: 0, padding: '3px 6px', overflowWrap: 'anywhere', cursor: detail.writeEnabled ? 'text' : 'default' }}>{tag}</button>}
+      {detail.writeEnabled && <button type="button" disabled={busy} title={t('itemTag.remove')} aria-label={`${t('itemTag.remove')}: ${tag}`}
+        onMouseDown={(event) => event.preventDefault()} onClick={() => void save('delete', tag)}
+        style={{ color: 'inherit', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: 17 }}>⊖</button>}
+    </div>)}
+    {adding && <div style={rowStyle}><span aria-hidden="true" style={{ color: ACCENT }}>◇</span>{input()}</div>}
+    {error !== '' && <div role="alert" style={{ color: '#c43d3d', fontSize: 12, overflowWrap: 'anywhere' }}>{error}</div>}
+  </div>
+}
 
 /** 相关条目：一行一条，点开就是那条的详情 tab。 */
 const relatedRowStyle = {

@@ -552,6 +552,28 @@ export async function getNoteRaw(key: string): Promise<ZoteroNoteRaw> {
   }
 }
 
+export async function getItemCollectionState(key: string): Promise<{ version: number; collections: string[] }> {
+  const { body: raw } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(key)}`)
+  return { version: versionOf(raw), collections: raw.data?.collections ?? [] }
+}
+
+export async function getCollectionVersion(key: string): Promise<number> {
+  const { body: raw } = await requestJson<RawItem>(`${libraryBase()}/collections/${encode(key)}`)
+  return versionOf(raw)
+}
+
+export function invalidateCollectionCache(): void { collectionCache = null }
+
+/** 写标签前读取完整标签及版本，保留未修改标签的自动/手动属性。 */
+export async function getItemTagState(key: string): Promise<{ version: number; tags: { tag: string; type?: number }[] }> {
+  const { body: raw } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(key)}`)
+  return {
+    version: versionOf(raw),
+    tags: (raw.data?.tags ?? []).filter((tag): tag is RawTag & { tag: string } => typeof tag.tag === 'string' && tag.tag !== '')
+      .map(({ tag, type }) => type === undefined ? { tag } : { tag, type }),
+  }
+}
+
 /**
  * 标注的当前状态（写入前的核对用）。
  *

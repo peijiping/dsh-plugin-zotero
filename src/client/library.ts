@@ -45,10 +45,9 @@ export function setActiveLibrary(library: string): void {
   }
 }
 
-/** 记住条目 / 附件 key 属于哪个文库（用户文库不记，省一份内存）。 */
+/** 记住条目 / 附件 key 属于哪个文库，包括用户文库，避免切库后写错位置。 */
 export function rememberItemLibrary(key: string, library: string): void {
-  if (library === '') itemLibraries.delete(key)
-  else itemLibraries.set(key, library)
+  itemLibraries.set(key, normalize(library))
 }
 
 /**
