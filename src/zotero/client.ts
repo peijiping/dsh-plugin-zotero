@@ -178,7 +178,7 @@ interface RawGroup {
 /** `/searches` 的元素：只用到 key 与 name。 */
 interface RawSearch {
   key: string
-  data?: { name?: string }
+  data?: { name?: string; deleted?: boolean | number }
 }
 
 // ---- 底层请求 ---------------------------------------------------------------
@@ -891,6 +891,8 @@ export async function listSavedSearches(): Promise<ZoteroSavedSearch[]> {
   const { body } = await requestJson<RawSearch[]>(`${libraryBase()}/searches?limit=1000`)
   if (!Array.isArray(body)) return []
   return body
+    // Zotero 本地 API 仍返回软删除的搜索；左栏只展示未删除的记录。
+    .filter((raw) => !raw.data?.deleted)
     .map((raw) => ({
       key: raw.key,
       name: (raw.data?.name ?? '').trim() || '(未命名搜索)',
