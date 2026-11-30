@@ -876,14 +876,26 @@ export async function getLibraryName(): Promise<string> {
 export async function listGroups(): Promise<ZoteroGroup[]> {
   const { body } = await requestJson<RawGroup[]>(`${libraryBase()}/groups`)
   if (!Array.isArray(body)) return []
-  return body.map((raw) => {
+  return Promise.all(body.map(async (raw) => {
     const data = (raw.data ?? {}) as { id?: number; name?: string }
-    return {
-      id: String(data.id ?? raw.id),
-      name: data.name ?? '(未命名群组)',
-      ...(typeof raw.meta?.numItems === 'number' ? { itemCount: raw.meta.numItems } : {}),
+    const id = String(data.id ?? raw.id)
+    // 群组元数据的 numItems 不能代表当前本地有效条目数；与根节点列表
+    // 使用同一个顶层条目端点，排除已删除项及子附件 / 标注。
+    let itemCount: number | undefined
+    try {
+      const { total } = await requestJson<RawItem[]>(
+        `${getSettings().zoteroBaseUrl}/api/groups/${encode(id)}/items/top?limit=1`,
+      )
+      if (total !== null && Number.isInteger(total) && total >= 0) itemCount = total
+    } catch {
+      // 计数失败仍展示群组，但不把未知数量显示为 0 或退回过时元数据。
     }
-  })
+    return {
+      id,
+      name: data.name ?? '(未命名群组)',
+      ...(itemCount === undefined ? {} : { itemCount }),
+    }
+  }))
 }
 
 /** 当前文库的已保存搜索（本地 API 只给元数据，执行另走 {@link listSavedSearchItems}）。 */

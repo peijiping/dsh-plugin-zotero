@@ -522,10 +522,12 @@ export function loadTree(force = false): Promise<void> {
       loadVirtualCounts()
       // 选中的分类若已被删掉（回落到文库根），把回落结果写回存档。
       saveTreeState()
-      // 选中的是群组内容：把该群的分类树也取回来（展开状态才能画出来）。
-      if (selected.library !== undefined) {
-        void loadGroupTree(selected.library.slice('group:'.length))
-      }
+      // 恢复所有已展开的群组；手动刷新还需更新已缓存的树，避免删除后仍显示旧目录。
+      await Promise.all(groupResult.list
+        .filter((group) => expanded.has(`group:${group.id}`)
+          || selected.library === `group:${group.id}`
+          || (force && state.groupTrees[group.id] !== undefined))
+        .map((group) => loadGroupTree(group.id, force)))
       reloadItems()
       loadTagUsage()
     } catch (error) {
@@ -558,7 +560,10 @@ export function loadGroupTree(groupId: string, force = false): Promise<void> {
   const library = `group:${groupId}`
   const cached: GroupTreeState | undefined = state.groupTrees[groupId]
   const inflight = groupInflight.get(groupId)
-  if (!force && inflight !== undefined) return inflight
+  if (inflight !== undefined) {
+    // 强制刷新必须等旧请求结束再重取，防止旧响应覆盖新树。
+    return force ? inflight.then(() => loadGroupTree(groupId, true)) : inflight
+  }
   // 缓存里只要有一次成功结果就复用（空群组也算成功，不必每次展开都重取）。
   if (!force && cached !== undefined && cached.error === null) return Promise.resolve()
   patch({
@@ -589,6 +594,17 @@ export function loadGroupTree(groupId: string, force = false): Promise<void> {
       // 刷新后恢复的是群组里的某个深层分类：把它的祖先一起撑开，否则选中项
       // 藏在折叠的父级里（群组分类的展开 id 带文库前缀，见 CollectionRows）。
       const selected = state.selectedCollection
+      if (selected?.library === library) {
+        const refreshed = selected.key === TREE_ROOT_ID
+          ? libraryRoot(tree.libraryName, library)
+          : selected.scope !== undefined || selected.searchKey !== undefined
+            ? selected
+            : tree.collections.find((node) => node.key === selected.key)
+        patch({ selectedCollection: refreshed === undefined
+          ? libraryRoot(tree.libraryName, library)
+          : { ...refreshed, library } })
+        saveTreeState()
+      }
       if (
         selected?.library === library
         && selected.key !== TREE_ROOT_ID
