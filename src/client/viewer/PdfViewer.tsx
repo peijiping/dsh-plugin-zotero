@@ -55,6 +55,8 @@ const MIN_ZOOM = 50
 const MAX_ZOOM = 300
 const ZOOM_STEPS = [50, 67, 80, 100, 125, 150, 200, 300]
 const FLASH_MS = 1600
+/** pdf.js 的 page-width 会先扣除 40px 横向留白；更窄时不能计算有效倍率。 */
+const MIN_VIEWPORT_WIDTH = 40
 /** pdf.js 的定位选择器；页码存在 `data-page-number`（1 基）。 */
 const PAGE_SELECTOR = '.page[data-page-number]'
 const EMPTY_ANNOTATIONS: ZoteroAnnotation[] = []
@@ -299,6 +301,7 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
   const [retry, setRetry] = useState(0)
   const [pageCount, setPageCount] = useState(0)
   const [currentPage, setCurrentPage] = useState(1)
+  const [viewportVisible, setViewportVisible] = useState(false)
   const [flashKey, setFlashKey] = useState<string | null>(null)
   /**
    * 卡片只记 key 和屏幕位置，内容每次从 `annotations` 里现取。
@@ -510,7 +513,10 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     }
 
     eventBus.on('pagesinit', () => {
-      viewer.currentScaleValue = 'page-width'
+      // 后台页签可能已挂载但没有布局尺寸，不能用 0 宽度计算倍率。
+      if (container.clientWidth > MIN_VIEWPORT_WIDTH && container.clientHeight > 0) {
+        viewer.currentScaleValue = 'page-width'
+      }
       setPagesReady(true)
       reportZoom()
       bumpGeometry()
@@ -521,6 +527,7 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
       bumpGeometry()
     }, { signal: abort.signal })
     eventBus.on('pagechanging', (event: { pageNumber: number }) => {
+      if (container.clientWidth <= MIN_VIEWPORT_WIDTH || container.clientHeight === 0) return
       setCurrentPage(event.pageNumber)
     }, { signal: abort.signal })
     eventBus.on('scalechanging', () => {
@@ -563,7 +570,7 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
    * 超时就算了 —— 定位失败比卡在空白页好。
    */
   useEffect(() => {
-    if (url === '' || pageCount === 0 || resumePage === null || !pagesReady || !pagesSized) return
+    if (url === '' || pageCount === 0 || resumePage === null || !pagesReady || !pagesSized || !viewportVisible) return
     if (resumedUrlRef.current === url) return
     const target = resumePage + 1
     if (target < 1 || target > pageCount) {
@@ -585,13 +592,13 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     return () => {
       cancelled = true
     }
-  }, [url, pageCount, resumePage, t, pagesReady, pagesSized])
+  }, [url, pageCount, resumePage, t, pagesReady, pagesSized, viewportVisible])
 
   /** 翻页就记。防抖与去重都在 hook 里，这里只喂当前页。 */
   useEffect(() => {
-    if (!scrolledRef.current || pageCount === 0) return
+    if (!scrolledRef.current || pageCount === 0 || !viewportVisible || !pagesReady || !pagesSized) return
     notePage(currentPage)
-  }, [currentPage, pageCount, notePage])
+  }, [currentPage, pageCount, notePage, viewportVisible, pagesReady, pagesSized])
 
   /**
    * 改倍率前先固定屏幕上 (x, y) 这一点的文档位置。
@@ -663,10 +670,21 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     let width = element.clientWidth
     const observer = new ResizeObserver(() => {
       const next = element.clientWidth
-      if (Math.abs(next - width) < 0.5) return
+      const visible = next > MIN_VIEWPORT_WIDTH && element.clientHeight > 0
+      setViewportVisible(visible)
+      // 宿主保留后台页签，但用 display:none 隐藏。此时页矩形全为 0，
+      // 计算 page-width 会得到负倍率，缩放锚点也会除以 0，破坏阅读位置。
+      // 保留最后一次可见宽度，同宽恢复时不触发任何缩放或滚动。
+      if (!visible) return
+      const widthChanged = Math.abs(next - width) >= 0.5
       width = next
       const api = viewerApiRef.current
-      if (api === null || api.viewer.currentScaleValue !== 'page-width') return
+      if (api === null) return
+      if (api.viewer.currentScaleValue === null) {
+        api.viewer.currentScaleValue = 'page-width'
+        return
+      }
+      if (!widthChanged || api.viewer.currentScaleValue !== 'page-width') return
       captureZoomAnchor(next / 2, element.clientHeight / 2)
       api.viewer.currentScaleValue = 'page-width'
       restoreZoomAnchor()
@@ -780,6 +798,7 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     const element = scrollRef.current
     if (element === null) return
     const onScroll = (): void => {
+      if (element.clientWidth <= MIN_VIEWPORT_WIDTH || element.clientHeight === 0) return
       scrolledRef.current = true
       if (selectionRef.current !== null) {
         rangeRef.current = null
@@ -907,8 +926,9 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
    */
   function scrollToPage(page: number): boolean {
     const element = scrollRef.current
-    const target = element?.querySelector<HTMLElement>(`.page[data-page-number="${page}"]`)
-    if (element === null || target === null || target === undefined) return false
+    if (element === null || element.clientWidth <= MIN_VIEWPORT_WIDTH || element.clientHeight === 0) return false
+    const target = element.querySelector<HTMLElement>(`.page[data-page-number="${page}"]`)
+    if (target === null) return false
     const rect = target.getBoundingClientRect()
     const box = element.getBoundingClientRect()
     element.scrollTop += rect.top - box.top
