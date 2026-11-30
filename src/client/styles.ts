@@ -265,9 +265,31 @@ export const THEME_CSS = `
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.dsh-zp-review-modal[role="dialog"] {
+.dsh-zp-review-modal[role="dialog"],
+.dsh-zp-list-fulltext-modal[role="dialog"] {
   width: min(960px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
+}
+.dsh-zp-list-fulltext-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid rgba(127,127,127,.35);
+  border-radius: 8px;
+  background-color: var(--dsw-alias-background-primary, Canvas);
+  color: var(--dsw-alias-label-primary, CanvasText);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .15s, box-shadow .15s;
+}
+.dsh-zp-list-fulltext-select:hover {
+  border-color: var(--dsw-alias-link, LinkText);
+}
+.dsh-zp-list-fulltext-select:focus-visible {
+  outline: 2px solid var(--dsw-alias-link, LinkText);
+  outline-offset: 2px;
 }
 .dsh-zp-review-footer {
   display: flex;

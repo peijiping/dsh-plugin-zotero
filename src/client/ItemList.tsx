@@ -28,6 +28,7 @@ import { MenuAtPoint, type MenuPoint } from './pointMenu'
 import {
   ITEM_MENU_DIGEST,
   ITEM_MENU_INSERT,
+  ITEM_MENU_FULLTEXT,
   ITEM_MENU_REVIEW,
   itemMenuEntries,
   type ItemMenuEntry,
@@ -72,6 +73,7 @@ interface Props {
   onInsertItem(item: ZoteroItemSummary): void
   /** 选中几条插几个条目 chip。 */
   onInsertItems(items: readonly ZoteroItemSummary[]): void
+  onInsertFulltexts?(items: readonly ZoteroItemSummary[]): void
   onReviewItems?(items: readonly ZoteroItemSummary[]): void
   /** 汇总笔记与标注：打开确认弹层（不直插，篇级入口要先看清条数）。 */
   onDigestItems?(items: readonly ZoteroItemSummary[]): void
@@ -559,6 +561,7 @@ function ItemRow({ t, item, selected, onSelect, onOpen, menuItems, onMenuSelect 
               className="dsh-zotero-child-row"
               title={`${child.title}\n${t('list.openAttachment')}`}
               onClick={() => onOpen(child.key, child.title)}
+              onContextMenu={(event) => event.preventDefault()}
               style={childRowStyle}
             >
               <span style={childIconStyle}>
@@ -598,6 +601,7 @@ export function ItemList(props: Props): ReactElement {
     onClearSelection,
     onInsertItem,
     onInsertItems,
+    onInsertFulltexts,
     onReviewItems,
     onDigestItems,
   } = props
@@ -651,9 +655,14 @@ export function ItemList(props: Props): ReactElement {
     copying,
     canReview: onReviewItems !== undefined,
     canDigest: onDigestItems !== undefined,
+    canInsertFulltext: onInsertFulltexts !== undefined,
   }).map(toMenuEntry)
 
   function onMenuSelect(id: string): void {
+    if (id === ITEM_MENU_FULLTEXT) {
+      onInsertFulltexts?.(chosen)
+      return
+    }
     if (id === ITEM_MENU_INSERT) {
       if (chosen.length === 1) onInsertItem(chosen[0])
       else onInsertItems(chosen)

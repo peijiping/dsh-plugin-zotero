@@ -88,10 +88,10 @@ export interface InsertionActions {
  * 详情接口对任何 note key 都把自身塞进 `notes`（见 `zotero/client.ts`），所以
  * 父 key = 子 key 的自引用恒成立，挂在父条目下的子笔记同样适用。
  */
-function itemRefFor(item: { key: string; title: string; itemType?: string }): ReferenceInsert {
+export function itemRefFor(t: Translate, item: { key: string; title: string; itemType?: string }): ReferenceInsert {
   return item.itemType === 'note'
-    ? noteReference(item.key, item.key, item.title)
-    : itemReference(item.key, item.title)
+    ? noteReference(item.key, item.key, tpl(t('listInsert.noteLabel'), { name: item.title }))
+    : itemReference(item.key, tpl(t('listInsert.infoLabel'), { name: item.title }))
 }
 
 export function useInsertion(
@@ -126,8 +126,8 @@ export function useInsertion(
   }, [inputActions, report, sessionId, sessions])
 
   const insertItem = useCallback((key: string, title: string, itemType?: string): void => {
-    insertReference(itemRefFor({ key, title, itemType }))
-  }, [insertReference])
+    insertReference(itemRefFor(t, { key, title, itemType }))
+  }, [insertReference, t])
 
   /**
    * 批量引用选中条目。
@@ -147,7 +147,7 @@ export function useInsertion(
     }
     let inserted = 0
     for (const item of items) {
-      if (!insertChip(sessions, sessionId, itemRefFor(item), inputActions.captureInsertion())) break
+      if (!insertChip(sessions, sessionId, itemRefFor(t, item), inputActions.captureInsertion())) break
       inserted += 1
     }
     if (inserted === 0) {

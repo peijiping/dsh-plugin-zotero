@@ -170,8 +170,13 @@ export function createHistoryRefNode(
     const digest = useMemo(() => digestEvidenceIn(t, body), [t, body])
     const evidence = digest?.map(({ target }) => target) ?? evidenceIn(body)
     const titles = digest === null && evidence.length > 0 ? citationTitles(body) : undefined
+    // Full-text references carry one attachment name alongside their evidence link.
+    // Reuse the answer-link bridge so a cited source exposes its actual attachment.
+    const attachmentName = /^(?:附件：|Attachment: )(.+)$/mu.exec(body)?.[1]
     const digestCitations = useMemo(() => digest?.map(({ target, label, paperKey }): DigestCitation =>
-      [target.id, evidenceHref(target), label, paperKey]), [digest])
+      [target.id, evidenceHref(target), label, paperKey]) ?? (attachmentName ? evidence
+      .filter((target) => target.attachmentKey !== undefined)
+      .map((target): DigestCitation => [target.id, evidenceHref(target), `${titles?.get(target.key) ?? target.key} · ${attachmentName}`, target.key]) : undefined), [digest, body, attachmentName])
     const groups = useMemo(() => reviewEvidenceGroups(body), [body])
     const displayText = groups.length === 0 ? evidenceDisplayText(body) : displayReviewEvidence(body)
     const references = groups.flatMap(({ links }) => links)
@@ -203,7 +208,7 @@ export function createHistoryRefNode(
       const title = titles?.get(target.key) || (quote && (quote.length > 64 ? `${quote.slice(0, 64)}…` : quote))
       const page = target.pageLabel || target.page
       const location = page === undefined ? '' : tpl(t(target.chapterStart ? 'evidence.chapterPage' : 'evidence.page'), { page })
-      const name = title || tpl(t('evidence.number'), { number: index + 1 })
+      const name = [title || tpl(t('evidence.number'), { number: index + 1 }), attachmentName].filter(Boolean).join(' · ')
       return (
         <Button
           key={target.id}

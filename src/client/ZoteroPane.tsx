@@ -46,6 +46,7 @@ import {
 import { reviewReference, type SessionsFace } from './reference'
 import { AnnotationDigestDialog } from './AnnotationDigestDialog'
 import { ReviewDialog } from './ReviewDialog'
+import { ListFulltextDialog } from './ListFulltextDialog'
 import { SearchField } from './SearchField'
 import { HELP_BUTTON_CLASS, HELP_PRIMARY_STYLE } from './styles'
 import { TagPanel } from './TagPanel'
@@ -161,6 +162,12 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
   const [review, setReview] = useState<{ sessionId: string | undefined; items: readonly ZoteroItemSummary[] } | null>(null)
   /** 汇总弹层：记下发起时的会话，切会话后不往新草稿里插（与综述同一处理）。 */
   const [digest, setDigest] = useState<{ sessionId: string | undefined; items: readonly ZoteroItemSummary[] } | null>(null)
+  const [fulltexts, setFulltexts] = useState<{ sessionId: string | undefined; items: readonly ZoteroItemSummary[] } | null>(null)
+
+  function startFulltexts(items: readonly ZoteroItemSummary[]): void {
+    if (items.length === 0) { showToast(t('error.empty')); return }
+    setFulltexts({ sessionId, items })
+  }
 
   function startReview(items: readonly ZoteroItemSummary[]): void {
     setReview({ sessionId, items })
@@ -312,6 +319,8 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
                 searches={searches}
                 onSelectCollection={selectCollection}
                 onInsertCollection={insertion.insertCollection}
+                onInsertFulltexts={inputActions === undefined ? undefined : startFulltexts}
+                onInsertItems={inputActions === undefined ? undefined : insertion.insertItems}
                 onReviewItems={inputActions === undefined ? undefined : startReview}
                 onDigestItems={inputActions === undefined ? undefined : startDigest}
               />
@@ -396,6 +405,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
             onClearSelection={clearItemSelection}
             onInsertItem={(item) => insertion.insertItem(item.key, item.title, item.itemType)}
             onInsertItems={insertion.insertItems}
+            onInsertFulltexts={inputActions === undefined ? undefined : startFulltexts}
             onReviewItems={inputActions === undefined ? undefined : startReview}
             onDigestItems={inputActions === undefined ? undefined : startDigest}
           />
@@ -419,6 +429,9 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
             if (insertion.insertReference(reviewReference(sources, label, run))) setReview(null)
           }}
         />
+      )}
+      {fulltexts !== null && fulltexts.sessionId === sessionId && (
+        <ListFulltextDialog t={t} items={fulltexts.items} onClose={() => setFulltexts(null)} onInsert={insertion.insertAnnotationSet} />
       )}
       {digest !== null && digest.sessionId === sessionId && (
         <AnnotationDigestDialog

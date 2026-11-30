@@ -36,6 +36,7 @@ import { bootstrapViewState } from './viewStateStore'
 import { ZoteroCardController, ROW_ID, ZoteroSettingsSection } from './ZoteroCard'
 import { ITEM_ADDRESS_PREFIX, itemKeyFromAddress, ZoteroItemPane } from './ZoteroItemPane'
 import { ZoteroPane } from './ZoteroPane'
+import { rememberItemLibrary } from './library'
 
 /** locale 服务中本插件用到的那部分。 */
 interface LocaleService {
@@ -198,6 +199,10 @@ export function apply(ctx: ClientContext): void {
   let evidenceRequest = 0
   function openEvidence(target: EvidenceTarget): void {
     evidenceRequest += 1
+    if (target.library !== undefined) {
+      rememberItemLibrary(target.key, target.library)
+      if (target.attachmentKey) rememberItemLibrary(target.attachmentKey, target.library)
+    }
     ctx.sidebarRight.openResource(`${ITEM_ADDRESS_PREFIX}${target.key}`, { params: { evidence: { ...target } } })
   }
 

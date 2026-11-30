@@ -117,7 +117,7 @@ export function ZoteroItemPane(props: Props): ReactElement {
         setError(errorMessage(err))
         setLoading(false)
       })
-  }, [itemKey, retry, signal])
+  }, [itemKey, retry, signal, evidence?.library])
 
   /**
    * 静默重取整份详情：面板内写操作之后、以及信息栏右上角的刷新按钮都走这条。

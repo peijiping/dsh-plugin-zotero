@@ -4,6 +4,7 @@ import { tpl } from './locales'
 
 export interface EvidenceLocation {
   attachmentKey?: string
+  library?: string
   /** 1-based PDF file page number, independent of the printed label. */
   page?: number
   pageLabel?: string
@@ -74,6 +75,7 @@ export function evidenceFromHref(href: string): EvidenceTarget | null {
     if (value.id.startsWith('N-') && value.id !== `N-${value.key}`) return null
     const target: EvidenceTarget = { key: value.key, id: value.id }
     if (typeof value.attachmentKey === 'string' && KEY.test(value.attachmentKey)) target.attachmentKey = value.attachmentKey
+    if (value.library === '' || (typeof value.library === 'string' && /^group:\d{1,15}$/u.test(value.library))) target.library = value.library
     if (typeof value.annotationKey === 'string' && KEY.test(value.annotationKey)) target.annotationKey = value.annotationKey
     if (positive(value.page)) target.page = value.page
     if (value.chapterStart === true) target.chapterStart = true

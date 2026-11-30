@@ -229,8 +229,8 @@ export function fetchBibliography(
   }, signal)
 }
 
-export function fetchFulltext(key: string, signal?: AbortSignal): Promise<ZoteroFulltext | null> {
-  return get<ZoteroFulltext | null>('fulltext', { key, ...itemLibraryQuery(key) }, signal)
+export function fetchFulltext(key: string, signal?: AbortSignal, library?: string): Promise<ZoteroFulltext | null> {
+  return get<ZoteroFulltext | null>('fulltext', { key, ...(library === undefined ? itemLibraryQuery(key) : { library }) }, signal)
 }
 
 export function fetchReviewEvidence(run: string, id: string): Promise<ReviewEvidenceRecord | null> {

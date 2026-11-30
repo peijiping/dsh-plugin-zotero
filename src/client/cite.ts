@@ -92,6 +92,7 @@ export interface AttachmentCitation {
   title: string
   attachmentKey: string
   attachmentTitle: string
+  library?: string
   revision: string
   range: string
   evidence?: EvidenceTarget
@@ -111,7 +112,7 @@ async function verifiedFulltext(
   source: AttachmentCitation,
   signal?: AbortSignal,
 ): Promise<ZoteroFulltext> {
-  const fulltext = await fetchFulltext(source.attachmentKey, signal)
+  const fulltext = await fetchFulltext(source.attachmentKey, signal, source.library)
   if (fulltext === null || fulltext.attachmentKey !== source.attachmentKey || fulltext.revision !== source.revision) {
     throw new Error(tpl(t('fulltext.changed'), { name: source.attachmentTitle }))
   }

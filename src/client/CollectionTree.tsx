@@ -43,6 +43,7 @@ import {
   ITEM_MENU_COPY_LIMIT,
   ITEM_MENU_DIGEST,
   ITEM_MENU_INSERT,
+  ITEM_MENU_FULLTEXT,
   ITEM_MENU_LOADING,
   ITEM_MENU_REVIEW,
   itemMenuEntries,
@@ -128,6 +129,8 @@ interface TreeCtx {
   toggle(nodeId: string): void
   select(collection: ZoteroCollection): void
   onInsertCollection(collection: ZoteroCollection): void
+  onInsertFulltexts?: (items: readonly ZoteroItemSummary[]) => void
+  onInsertItems?: (items: readonly ZoteroItemSummary[]) => void
   /** 目录右键菜单按整目录批量操作：与条目列表的右键菜单共用一个回调。 */
   onReviewItems?: (items: readonly ZoteroItemSummary[]) => void
   onDigestItems?: (items: readonly ZoteroItemSummary[]) => void
@@ -155,6 +158,8 @@ interface Props {
   searches: ZoteroSavedSearch[]
   onSelectCollection(collection: ZoteroCollection): void
   onInsertCollection(collection: ZoteroCollection): void
+  onInsertFulltexts?: (items: readonly ZoteroItemSummary[]) => void
+  onInsertItems?: (items: readonly ZoteroItemSummary[]) => void
   onReviewItems?: (items: readonly ZoteroItemSummary[]) => void
   onDigestItems?: (items: readonly ZoteroItemSummary[]) => void
 }
@@ -448,6 +453,8 @@ function collectionMenuEntries(
   failed: boolean,
   canReview: boolean,
   canDigest: boolean,
+  canInsertFulltext: boolean,
+  canInsertItems: boolean,
 ): MenuEntry[] {
   const entries: ItemMenuEntry[] = []
   // 群组文库的整目录引用无法解析（引用只认用户文库），那里不给首项。
@@ -461,8 +468,8 @@ function collectionMenuEntries(
       disabled: true,
     })
   } else {
-    entries.push(...itemMenuEntries(t, items, { copying: false, canReview, canDigest })
-      .filter((entry) => entry.id !== ITEM_MENU_INSERT))
+    if (items.length > 0) entries.push(...itemMenuEntries(t, items, { copying: false, canReview, canDigest, canInsertFulltext })
+      .map((entry) => entry.id === ITEM_MENU_INSERT ? { ...entry, label: t('listInsert.collectionMetadata'), disabled: !canInsertItems } : entry))
     if (items.length > MAX_BIBLIOGRAPHY_ITEMS && entries.some(({ id }) => id === ITEM_MENU_COPY)) {
       entries.push({
         id: ITEM_MENU_COPY_LIMIT,
@@ -508,6 +515,8 @@ function CollectionContextMenu({ ctx, collection, point, onClose }: {
     failed,
     ctx.onReviewItems !== undefined,
     ctx.onDigestItems !== undefined,
+    ctx.onInsertFulltexts !== undefined,
+    ctx.onInsertItems !== undefined,
   )
 
   function select(id: string): void {
@@ -517,6 +526,14 @@ function CollectionContextMenu({ ctx, collection, point, onClose }: {
       return
     }
     if (items === null) return
+    if (id === ITEM_MENU_INSERT) {
+      ctx.onInsertItems?.(items)
+      return
+    }
+    if (id === ITEM_MENU_FULLTEXT) {
+      ctx.onInsertFulltexts?.(items)
+      return
+    }
     if (id === ITEM_MENU_DIGEST) {
       ctx.onDigestItems?.(items)
       return
@@ -743,6 +760,8 @@ export function CollectionTree(props: Props): ReactElement {
     searches,
     onSelectCollection,
     onInsertCollection,
+    onInsertFulltexts,
+    onInsertItems,
     onReviewItems,
     onDigestItems,
   } = props
@@ -783,6 +802,8 @@ export function CollectionTree(props: Props): ReactElement {
     toggle: toggleTreeNode,
     select: onSelectCollection,
     onInsertCollection,
+    onInsertFulltexts,
+    onInsertItems,
     onReviewItems,
     onDigestItems,
     onToggleGroup: toggleGroup,
