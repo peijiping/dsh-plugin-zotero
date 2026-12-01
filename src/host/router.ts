@@ -982,7 +982,7 @@ async function handleItemCollection(req: IncomingMessage, res: ServerResponse): 
     const collections = operation === 'add'
       ? [...new Set([...current.collections, collectionKey!])]
       : current.collections.filter((entry) => entry !== collectionKey)
-    await patchItem(key, { collections }, current.version)
+    await patchItem(current.key, { collections }, current.version)
     ok(res, { collections })
     return
   }

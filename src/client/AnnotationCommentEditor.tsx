@@ -23,6 +23,7 @@ function CommentEditor({ t, annotation, onChanged }: Props): ReactElement {
   const [draft, setDraft] = useState(initial)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [notice, setNotice] = useState<string | null>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
   const saved = useRef(initial)
   const dirty = useRef(false)
   const version = useRef(annotation.version)
@@ -39,6 +40,25 @@ function CommentEditor({ t, annotation, onChanged }: Props): ReactElement {
     saved.current = comment
     callbacks.current.onChanged()
   })
+
+  useLayoutEffect(() => {
+    const element = textarea.current
+    if (!element) return
+    const fitHeight = (): void => {
+      // 20px 行高，另加上下内边距 12px 和边框 2px；先收起才能随删字缩小。
+      element.style.height = '34px'
+      element.style.height = `${Math.min(element.scrollHeight + 2, 94)}px`
+    }
+    fitHeight()
+    let width = element.clientWidth
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return
+      width = element.clientWidth
+      fitHeight()
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [draft])
 
   useEffect(() => {
     if (annotation.version < version.current) return
@@ -93,8 +113,9 @@ function CommentEditor({ t, annotation, onChanged }: Props): ReactElement {
   return (
     <div style={{ marginTop: 6 }}>
       <textarea
+        ref={textarea}
         value={draft}
-        rows={3}
+        rows={1}
         placeholder={t('annotation.commentPlaceholder')}
         aria-label={t('annotation.comment')}
         onChange={(event) => {
@@ -110,10 +131,11 @@ function CommentEditor({ t, annotation, onChanged }: Props): ReactElement {
         onCompositionEnd={() => { composing.current = false; if (dirty.current) schedule() }}
         onBlur={() => { void flush() }}
         style={{
-          width: '100%', minHeight: 60, boxSizing: 'border-box', padding: '6px 8px',
-          fontSize: 12.5, lineHeight: 1.6, borderRadius: 6,
+          display: 'block', width: '100%', height: 34, minHeight: 34, maxHeight: 94,
+          boxSizing: 'border-box', padding: '6px 8px', overflowY: 'auto',
+          fontSize: 12.5, lineHeight: '20px', borderRadius: 6,
           border: '1px solid rgba(127,127,127,0.35)', background: 'Canvas',
-          color: 'inherit', fontFamily: 'inherit', resize: 'vertical',
+          color: 'inherit', fontFamily: 'inherit', resize: 'none',
         }}
       />
       <div role="status" style={{ fontSize: 10.5, opacity: 0.65 }}>

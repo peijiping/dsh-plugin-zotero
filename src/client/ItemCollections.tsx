@@ -4,6 +4,7 @@ import { fetchLibraryTree, updateItemCollection } from './api'
 import { libraryOfItem } from './library'
 import { tpl, type Translate } from './locales'
 import { loadTree } from './paneStore'
+import { collectionHierarchy } from './collectionHierarchy'
 
 const button: CSSProperties = { color: 'inherit', background: 'transparent', border: 0, cursor: 'pointer', padding: '4px 6px', textAlign: 'left' }
 
@@ -69,9 +70,18 @@ export function ItemCollections({ detail, t, adding, onAddingChange, onChanged }
       </div>, ...rows(entry.key, depth + 1, next)]
     })
   }
+  const memberRows = collectionHierarchy(tree?.collections ?? [], members,
+    new Map(detail.collections.map((key, index) => [key, detail.collectionNames[index] ?? key])))
   return <div>
-    <div style={{ padding: '4px 6px', color: '#4381ed' }}>▥ {tree?.libraryName ?? (library === '' ? '我的文库' : library)}</div>
-    {members.map((key) => <div key={key} style={{ display: 'flex', alignItems: 'center', paddingLeft: 20 }}><span style={{ flex: 1, overflowWrap: 'anywhere' }}>📁 {path(key)}</span>{writable && <button type="button" disabled={busy} style={button} title={t('collection.remove')} aria-label={`${t('collection.remove')}: ${path(key)}`} onClick={() => void run({ key: detail.key, operation: 'remove', collectionKey: key })}>⊖</button>}</div>)}
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 6px' }}>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4381ed" strokeWidth="1.5"><path d="M3 8 12 3l9 5H3Zm0 12h18M5 22h14M6 10v8m4-8v8m4-8v8m4-8v8" /></svg>
+      {tree?.libraryName ?? (library === '' ? '我的文库' : library)}
+    </div>
+    {memberRows.map((row) => <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 6px', paddingLeft: 6 + row.depth * 24, color: row.member ? 'inherit' : 'var(--muted-foreground, #777)' }}>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4381ed" strokeWidth="1.5" style={{ flexShrink: 0, opacity: row.member ? 1 : 0.55 }}><path d="M3 7V4h6l2 3h10v13H3V7Zm0 0h18" /></svg>
+      <span style={{ flex: 1, overflowWrap: 'anywhere' }}>{row.name}</span>
+      {writable && row.member && <button type="button" disabled={busy} style={button} title={t('collection.remove')} aria-label={`${t('collection.remove')}: ${path(row.key)}`} onClick={() => void run({ key: detail.key, operation: 'remove', collectionKey: row.key })}>⊖</button>}
+    </div>)}
     {adding && writable && <div style={{ marginTop: 5, border: '1px solid rgba(127,127,127,.35)', borderRadius: 6, maxHeight: 280, overflowY: 'auto' }}>
       <button type="button" style={button} disabled={busy} onClick={() => setForm({ kind: 'create', parentKey: false, name: '' })}>＋ {t('collection.create')}</button>
       {tree === null && !error && <div>{t('collection.loading')}</div>}

@@ -449,7 +449,7 @@ export interface ZoteroItemDetail {
    * 只在当前文库能解析到的条目才在列表里（别库 / 已删除的关联静默跳过）。
    */
   related?: ZoteroRelatedItem[]
-  /** 所属分类 key 列表。 */
+  /** 所属分类 key 列表；子条目继承父文献的分类。 */
   collections: string[]
   /** 所属分类的完整路径（如「博士论文 / 方法」），由 Host 解析好。 */
   collectionNames: string[]

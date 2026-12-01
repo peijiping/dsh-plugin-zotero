@@ -577,9 +577,24 @@ export async function getNoteParent(key: string): Promise<string> {
   return parent
 }
 
-export async function getItemCollectionState(key: string): Promise<{ version: number; collections: string[] }> {
+/** 子附件、子笔记的分类归属父文献；独立条目仍使用自身。 */
+async function collectionOwner(raw: RawItem): Promise<RawItem> {
+  const seen = new Set<string>()
+  let current = raw
+  while (parentKeyOf(current)) {
+    seen.add(current.key)
+    const parent = parentKeyOf(current)
+    if (seen.has(parent)) throw new ZoteroError('bad_request', '条目父级关系异常，无法读取分类。')
+    const { body } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(parent)}`)
+    current = body
+  }
+  return current
+}
+
+export async function getItemCollectionState(key: string): Promise<{ key: string; version: number; collections: string[] }> {
   const { body: raw } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(key)}`)
-  return { version: versionOf(raw), collections: raw.data?.collections ?? [] }
+  const owner = await collectionOwner(raw)
+  return { key: owner.key, version: versionOf(owner), collections: owner.data?.collections ?? [] }
 }
 
 export async function getCollectionVersion(key: string): Promise<number> {
@@ -1928,11 +1943,12 @@ export async function getItemDetail(key: string, style: string): Promise<ZoteroI
   const noteParentItem = noteParentKeyOf(raw)
 
   // 顶层条目可能是附件本身（直接导入的 PDF），此时把自己也算作附件。
-  const [children, rawAnnotations, collections, related] = await Promise.all([
+  const [children, rawAnnotations, collections, related, owner] = await Promise.all([
     isAttachment ? Promise.resolve<RawItem[]>([]) : getItemChildren(key),
     itemType === 'note' ? Promise.resolve<RawAnnotation[]>([]) : getItemAnnotations(key),
     cachedCollections().catch(() => [] as ZoteroCollection[]),
     getRelatedItems(data.relations, raw.key),
+    collectionOwner(raw),
   ])
   const childAttachments = children.filter((c) => c.data?.itemType === 'attachment')
   const attachments =
@@ -1998,8 +2014,8 @@ export async function getItemDetail(key: string, style: string): Promise<ZoteroI
     fields: itemFieldMap(data),
     tags: (data.tags ?? []).map((tag) => tag.tag ?? '').filter((tag) => tag !== ''),
     related,
-    collections: data.collections ?? [],
-    collectionNames: collectionPaths(collections, data.collections ?? []),
+    collections: owner.data?.collections ?? [],
+    collectionNames: collectionPaths(collections, owner.data?.collections ?? []),
     attachments,
     notes,
     noteParentItem,
