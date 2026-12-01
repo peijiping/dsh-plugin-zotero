@@ -17,6 +17,7 @@
 
 import type { ZoteroAnnotation, ZoteroNote } from '../zotero/types'
 import { commentPlain, hasComment } from './annotationComment'
+import { annotationTagNames } from './annotationTagsText'
 import { noteHtmlToText } from './compose'
 
 /** 单批正文字符预算（约 4k token）。 */
@@ -106,6 +107,7 @@ export function annotationChars(annotation: ZoteroAnnotation): number {
     + annotation.text.length
     + commentPlain(annotation.comment).length
     + annotation.pageLabel.length
+    + annotationTagNames(annotation).reduce((cost, tag) => cost + tag.length + 2, 0)
     + EVIDENCE_COST
 }
 

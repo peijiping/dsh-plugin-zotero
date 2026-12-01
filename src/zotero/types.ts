@@ -620,6 +620,9 @@ export interface ZoteroItemBoxes {
   info?: ZoteroPanelBox
 }
 
+/** 信息浮层的顶层页签。 */
+export type ZoteroInfoTab = 'details' | 'notes' | 'annotations'
+
 /**
  * 本插件的「视图状态」。
  *
@@ -627,6 +630,7 @@ export interface ZoteroItemBoxes {
  * 信息浮层各区块的开合（全局一份），`boxes` 是每个条目上浮层被拖到哪、拉多大。
  */
 export interface ZoteroViewState {
+  infoTab?: ZoteroInfoTab
   sections: Record<string, boolean>
   boxes: Record<string, ZoteroItemBoxes>
 }

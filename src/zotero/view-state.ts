@@ -28,6 +28,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import type {
+  ZoteroInfoTab,
   ZoteroItemBoxes,
   ZoteroPanelBox,
   ZoteroPanelKind,
@@ -59,6 +60,7 @@ interface StoredPosition {
 }
 
 interface StoredFile {
+  infoTab?: ZoteroInfoTab
   positions: Record<string, StoredPosition>
   sections: Record<string, boolean>
   boxes: Record<string, ZoteroItemBoxes>
@@ -114,6 +116,10 @@ function parseSections(raw: unknown): Record<string, boolean> {
     if (typeof value === 'boolean') result[key] = value
   }
   return result
+}
+
+function parseInfoTab(raw: unknown): ZoteroViewState['infoTab'] {
+  return raw === 'details' || raw === 'notes' || raw === 'annotations' ? raw : undefined
 }
 
 function finiteIn(value: unknown, min: number, max: number): number | null {
@@ -173,6 +179,7 @@ async function loadAll(): Promise<StoredFile> {
     ? emptyState()
     : {
       positions: parsePositions((parsed as { positions?: unknown }).positions),
+      infoTab: parseInfoTab((parsed as { infoTab?: unknown }).infoTab),
       sections: parseSections((parsed as { sections?: unknown }).sections),
       boxes: parseBoxes((parsed as { boxes?: unknown }).boxes),
     }
@@ -290,6 +297,7 @@ export interface PanelBoxPatch {
 
 /** 视图状态写请求：`sections` 整表替换，`boxes` 逐条合并。 */
 export interface ViewStatePatch {
+  infoTab?: ZoteroInfoTab
   sections?: Record<string, boolean>
   boxes?: PanelBoxPatch[]
 }
@@ -297,7 +305,7 @@ export interface ViewStatePatch {
 /** 信息浮层开合 + 每个条目的浮层几何。 */
 export async function loadViewState(): Promise<ZoteroViewState> {
   const all = await loadAll()
-  return { sections: { ...all.sections }, boxes: { ...all.boxes } }
+  return { infoTab: all.infoTab, sections: { ...all.sections }, boxes: { ...all.boxes } }
 }
 
 /**
@@ -327,6 +335,7 @@ export function saveViewState(patch: ViewStatePatch): Promise<{ saved: boolean }
     }
     cache = {
       positions: all.positions,
+      infoTab: parseInfoTab(patch.infoTab) ?? all.infoTab,
       sections: patch.sections === undefined ? all.sections : { ...patch.sections },
       boxes: trimmedBoxes(boxes),
     }

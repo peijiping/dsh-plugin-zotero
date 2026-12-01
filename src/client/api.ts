@@ -17,6 +17,7 @@ import type {
   ZoteroHealth,
   JournalRankOutcome,
   JournalTagsOutcome,
+  ZoteroInfoTab,
   ZoteroItemDetail,
   ZoteroItemScope,
   ZoteroItems,
@@ -342,6 +343,7 @@ export interface PanelBoxPatch {
 }
 
 export interface ViewStatePatch {
+  infoTab?: ZoteroInfoTab
   /** 信息浮层六块的开合，整表替换。 */
   sections?: Record<string, boolean>
   /** 目录 / 信息浮层的几何，逐条合并。 */

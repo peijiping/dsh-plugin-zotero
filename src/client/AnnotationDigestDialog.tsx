@@ -29,6 +29,7 @@ import {
   type DigestPaperInput,
 } from './annotationDigest'
 import { hasComment } from './annotationComment'
+import { AnnotationTagBadges } from './AnnotationTagBadges'
 import { fetchItem } from './api'
 import { annotationSetText, annotationSetChipLabel, noteHtmlToText } from './compose'
 import { tpl, type Translate } from './locales'
@@ -421,6 +422,7 @@ export function AnnotationDigestDialog({ t, items, onClose, onInsert }: Props): 
                             {row.annotation.text === '' ? t('digest.commentOnly') : row.annotation.text}
                           </span>
                           {comment !== '' && <span style={commentStyle}>{comment}</span>}
+                          <AnnotationTagBadges t={t} annotation={row.annotation} />
                         </span>
                       </label>
                     )

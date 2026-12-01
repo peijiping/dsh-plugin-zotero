@@ -11,6 +11,7 @@ import type { ShotMeta } from './viewer/shot/types'
 import type { FulltextSlice } from './fulltextRange'
 import type { DigestBatch, DigestPaper } from './annotationDigest'
 import { commentPlain } from './annotationComment'
+import { annotationTagNames } from './annotationTagsText'
 import { evidenceLink, makeEvidence } from './evidence'
 import type {
   ZoteroAnnotation,
@@ -206,7 +207,7 @@ export function tidyAnnotation(text: string): string {
     .trim()
 }
 
-/** 一条标注的引用文本：原文 + 类型 + 页码 + 评论 + 标注 key。 */
+/** 一条标注的引用文本：原文 + 类型 + 页码 + 评论 + 标签 + 标注 key。 */
 export function annotationText(
   t: Translate,
   detail: ZoteroItemDetail,
@@ -221,6 +222,8 @@ export function annotationText(
   ]
   if (annotation.pageLabel !== '') lines.push(tpl(t('cmp.annotation.page'), { value: annotation.pageLabel }))
   if (comment !== '' && quote !== comment) lines.push(tpl(t('cmp.annotation.comment'), { value: comment }))
+  const tags = annotationTagNames(annotation)
+  if (tags.length > 0) lines.push(tpl(t('cmp.annotation.tags'), { value: tags.join('、') }))
   lines.push(tpl(t('cmp.annotation.key'), { value: annotation.key }))
   return lines.join('\n')
 }
@@ -509,6 +512,8 @@ function digestPaperText(t: Translate, paper: DigestPaper, number: number): { te
       if (comment !== '' && quote !== comment) {
         lines.push(`  ${tpl(t('digest.cmp.comment'), { value: comment })}`)
       }
+      const tags = annotationTagNames(annotation)
+      if (tags.length > 0) lines.push(`  ${tpl(t('cmp.annotation.tags'), { value: tags.join('、') })}`)
       const location = {
         attachmentKey: annotation.attachmentKey,
         annotationKey: annotation.key,

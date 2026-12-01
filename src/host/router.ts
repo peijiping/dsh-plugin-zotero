@@ -817,6 +817,12 @@ async function handleViewState(res: ServerResponse): Promise<void> {
 async function handleViewStateSave(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const record = await readJsonBody(req, VIEW_STATE_BODY_LIMIT)
   const patch: ViewStatePatch = {}
+  if (record.infoTab !== undefined) {
+    if (record.infoTab !== 'details' && record.infoTab !== 'notes' && record.infoTab !== 'annotations') {
+      throw new ZoteroError('bad_request', 'infoTab 必须是 details、notes 或 annotations')
+    }
+    patch.infoTab = record.infoTab
+  }
   const sections = optionalSections(record.sections)
   if (sections !== undefined) patch.sections = sections
   if (record.boxes !== undefined) {
@@ -845,7 +851,7 @@ async function handleViewStateSave(req: IncomingMessage, res: ServerResponse): P
       }
     })
   }
-  if (patch.sections === undefined && patch.boxes === undefined) {
+  if (patch.infoTab === undefined && patch.sections === undefined && patch.boxes === undefined) {
     throw new ZoteroError('bad_request', '没有要保存的内容')
   }
   ok(res, await saveViewState(patch))

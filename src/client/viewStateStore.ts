@@ -1,13 +1,13 @@
 /**
- * 视图状态：**信息浮层六块的开合** + **每个条目上目录 / 信息浮层被拖到哪、拉多大**。
+ * 视图状态：**信息浮层页签与区块开合** + **每个条目上目录 / 信息浮层被拖到哪、拉多大**。
  *
- * 这两样和「读到第几页」一起存在 Host 的 `<dsh 数据目录>/storages/dsh-plugin-zotero/
+ * 这些状态和「读到第几页」一起存在 Host 的 `<dsh 数据目录>/storages/dsh-plugin-zotero/
  * view-state.json` 里（见 `src/zotero/view-state.ts`）：换台机器、清了浏览器存储都还在，
  * 也能直接打开文件看一眼。
  *
  * 为什么要分两个粒度：
  *
- * - **开合全局一份**：常看标注、从不开摘要，换哪篇文献都一样，按条目存等于每篇都
+ * - **页签与开合全局一份**：常看标注、从不开摘要，换哪篇文献都一样，按条目存等于每篇都
  *   得重新折一遍；
  * - **几何按条目一份**：这篇的目录窗口摆在左边，下一篇可能就得挪到别处。
  *
@@ -18,7 +18,7 @@
 
 import { useEffect, useState } from 'react'
 
-import type { ZoteroItemBoxes, ZoteroPanelKind, ZoteroPanelPos, ZoteroPanelSize } from '../zotero/types'
+import type { ZoteroInfoTab, ZoteroItemBoxes, ZoteroPanelKind, ZoteroPanelPos, ZoteroPanelSize } from '../zotero/types'
 import { fetchViewState, saveViewState, type PanelBoxPatch } from './api'
 
 /** 区块 id；与 InfoPanel 里的渲染顺序一致。 */
@@ -57,6 +57,9 @@ export interface PanelGeometry {
 /** 写请求合并窗口：拖完手一松就到点，感觉像即时保存。 */
 const SAVE_DELAY_MS = 500
 
+let infoTab: ZoteroInfoTab = 'details'
+let tabTouched = false
+let pendingInfoTab: ZoteroInfoTab | null = null
 let sections: InfoSections = { ...DEFAULTS }
 let boxes: Record<string, ZoteroItemBoxes> = {}
 const listeners = new Set<() => void>()
@@ -165,6 +168,9 @@ export function bootstrapViewState(): void {
   if (loaded || loading !== null) return
   loading = fetchViewState()
     .then((state) => {
+      if (!tabTouched && (state.infoTab === 'details' || state.infoTab === 'notes' || state.infoTab === 'annotations')) {
+        infoTab = state.infoTab
+      }
       if (!touched) {
         sections = normalizeSections(state.sections)
         // 老用户从 0.8.1 升上来：折叠状态原先只在浏览器里，搬进 Host 存档。
@@ -191,6 +197,27 @@ export function bootstrapViewState(): void {
     .finally(() => {
       loading = null
     })
+}
+
+/** 页签与折叠状态一样全局记忆；与窗口几何共用防抖写入。 */
+export function setInfoTab(tab: ZoteroInfoTab): void {
+  if (infoTab === tab) return
+  tabTouched = true
+  infoTab = tab
+  pendingInfoTab = tab
+  notify()
+  schedule()
+}
+
+export function useInfoTab(): ZoteroInfoTab {
+  const [snapshot, setSnapshot] = useState(infoTab)
+  useEffect(() => {
+    const listener = (): void => setSnapshot(infoTab)
+    listeners.add(listener)
+    listener()
+    return () => { listeners.delete(listener) }
+  }, [])
+  return snapshot
 }
 
 export function getInfoSections(): InfoSections {
@@ -236,12 +263,15 @@ export function flushViewState(): void {
     window.clearTimeout(timer)
     timer = null
   }
+  const tabPatch = pendingInfoTab
+  pendingInfoTab = null
   const sectionsPatch = pendingSections
   const boxesPatch = [...pendingBoxes.values()]
   pendingSections = null
   pendingBoxes.clear()
-  if (sectionsPatch === null && boxesPatch.length === 0) return
+  if (tabPatch === null && sectionsPatch === null && boxesPatch.length === 0) return
   void saveViewState({
+    ...(tabPatch === null ? {} : { infoTab: tabPatch }),
     ...(sectionsPatch === null ? {} : { sections: { ...sectionsPatch } }),
     ...(boxesPatch.length === 0 ? {} : { boxes: boxesPatch }),
   }).catch((error: unknown) => {

@@ -1,5 +1,5 @@
 /**
- * 左上角的悬浮信息菜单：文献信息 / 摘要 / 标注 / 笔记 / 附件 / 标签 / 相关 / 参考文献。
+ * 左上角的悬浮信息菜单：详情 / 笔记 / 注释三个页签，详情内保留其余可折叠区块。
  *
  * 文档占满整版面，元数据类内容收进这个按钮背后的浮层，每块都可折叠。
  * 「加入对话」是这一行里的独立按钮（`i` 右侧），不放浮层里：它是每次读文献都要点的
@@ -22,6 +22,7 @@
 
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -58,6 +59,8 @@ import { ACCENT, journalChipStyle, SECTION_TOGGLE_CLASS, TREE_ORANGE } from './s
 import { estimateTokens } from './tokens'
 import { OpenInZoteroIcon } from './viewer/OpenInZoteroIcon'
 import {
+  setInfoTab,
+  useInfoTab,
   setInfoSection,
   toggleInfoSection,
   useInfoSections,
@@ -305,6 +308,13 @@ export function InfoPanel({
   const rowRef = useRef<HTMLDivElement | null>(null)
   /** 各区块开合来自持久状态，不放在组件里：换条目/重开/重启都是同一份。 */
   const sections = useInfoSections()
+  const activeTab = useInfoTab()
+  const tabId = useId()
+  const tabs = [
+    { id: 'details', label: t('detail.tab.details') },
+    { id: 'notes', label: t('detail.notes') },
+    { id: 'annotations', label: t('detail.tab.annotations') },
+  ] as const
   /** 「笔记」新建框是否打开：加号在区块标题行，编辑器在区块内，状态只能放在这里。 */
   const [composingNote, setComposingNote] = useState(false)
   const [addingTag, setAddingTag] = useState(false)
@@ -677,7 +687,41 @@ export function InfoPanel({
             </button>
           </div>
 
-          <div style={bodyStyle}>
+          <div role="tablist" aria-label={t('detail.info')} style={tabListStyle}>
+            {tabs.map((tab, index) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`${tabId}-${tab.id}-tab`}
+                aria-controls={`${tabId}-${tab.id}-panel`}
+                aria-selected={activeTab === tab.id}
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                onClick={() => setInfoTab(tab.id)}
+                onKeyDown={(event) => {
+                  let next: number
+                  if (event.key === 'ArrowRight') next = (index + 1) % tabs.length
+                  else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length
+                  else if (event.key === 'Home') next = 0
+                  else if (event.key === 'End') next = tabs.length - 1
+                  else return
+                  event.preventDefault()
+                  setInfoTab(tabs[next].id)
+                  document.getElementById(`${tabId}-${tabs[next].id}-tab`)?.focus()
+                }}
+                style={{ ...tabStyle, color: activeTab === tab.id ? ACCENT : 'inherit', borderBottomColor: activeTab === tab.id ? ACCENT : 'transparent' }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div
+            role="tabpanel"
+            id={`${tabId}-details-panel`}
+            aria-labelledby={`${tabId}-details-tab`}
+            hidden={activeTab !== 'details'}
+            style={{ ...bodyStyle, display: activeTab === 'details' ? 'block' : 'none' }}
+          >
             <Block t={t} label={t('detail.metadata')} open={sections.metadata} onToggle={() => toggle('metadata')}>
               {metaRows.map((row, index) => (
                 'block' in row
@@ -701,76 +745,6 @@ export function InfoPanel({
                 onToggle={() => toggle('abstract')}
               >
                 <p style={paragraphStyle}>{detail.abstract}</p>
-              </Block>
-            )}
-
-            {detail.annotations.length > 0 && (
-              <Block
-                t={t}
-                label={t('detail.annotations')}
-                hint={String(detail.annotations.length)}
-                open={sections.annotations}
-                onToggle={() => toggle('annotations')}
-              >
-                <AnnotationList
-                  t={t}
-                  annotations={detail.annotations}
-                  hasFulltext={detail.fulltext !== null}
-                  truncated={detail.fulltext?.truncated === true}
-                  filter={annotationFilter}
-                  canWrite={detail.writeEnabled}
-                  onFilterChange={onAnnotationFilterChange}
-                  onLocate={onLocateAnnotation}
-                  onInsert={onInsertAnnotation}
-                  onChanged={onChanged}
-                />
-              </Block>
-            )}
-
-            {(notes.length > 0 || (detail.writeEnabled && noteParentItem !== null)) && (
-              <Block
-                t={t}
-                label={t('detail.notes')}
-                hint={String(notes.length)}
-                open={sections.notes}
-                onToggle={() => {
-                  // 区块折叠会卸载编辑器；同时结束新建，展开时只展示已保存的笔记。
-                  if (sections.notes) setComposingNote(false)
-                  toggle('notes')
-                }}
-                action={
-                  detail.writeEnabled && noteParentItem !== null ? (
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => {
-                        // 区块收着就先摊开再出新笔记框，别让用户点了没反应。
-                        if (!sections.notes) {
-                          setInfoSection('notes', true)
-                          setComposingNote(true)
-                          return
-                        }
-                        setComposingNote((previous) => !previous)
-                      }}
-                      title={composingNote ? t('note.done') : t('note.new')}
-                      aria-label={t('note.new')}
-                      style={blockActionStyle}
-                    >
-                      {composingNote ? '×' : '+'}
-                    </button>
-                  ) : undefined
-                }
-              >
-                <NoteList
-                  t={t}
-                  notes={notes}
-                  parentItem={noteParentItem}
-                  canWrite={detail.writeEnabled}
-                  composing={composingNote}
-                  onComposingChange={setComposingNote}
-                  onInsert={onInsertNote}
-                  onChanged={onChanged}
-                />
               </Block>
             )}
 
@@ -854,6 +828,89 @@ export function InfoPanel({
             {isBibliographicItem(detail.itemType) && (
               <BibliographyBlock key={detail.key} t={t} detail={detail} open={sections.bib} onToggle={() => toggle('bib')} />
             )}
+          </div>
+          <div
+            role="tabpanel"
+            id={`${tabId}-notes-panel`}
+            aria-labelledby={`${tabId}-notes-tab`}
+            hidden={activeTab !== 'notes'}
+            style={{ ...bodyStyle, display: activeTab === 'notes' ? 'block' : 'none' }}
+          >
+            <Block
+              t={t}
+              label={t('detail.notes')}
+              hint={String(notes.length)}
+              open={sections.notes}
+              onToggle={() => {
+                // 区块折叠会卸载编辑器；同时结束新建，展开时只展示已保存的笔记。
+                if (sections.notes) setComposingNote(false)
+                toggle('notes')
+              }}
+              action={
+                detail.writeEnabled && noteParentItem !== null ? (
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      // 区块收着就先摊开再出新笔记框，别让用户点了没反应。
+                      if (!sections.notes) {
+                        setInfoSection('notes', true)
+                        setComposingNote(true)
+                        return
+                      }
+                      setComposingNote((previous) => !previous)
+                    }}
+                    title={composingNote ? t('note.done') : t('note.new')}
+                    aria-label={t('note.new')}
+                    style={blockActionStyle}
+                  >
+                    {composingNote ? '×' : '+'}
+                  </button>
+                ) : undefined
+              }
+            >
+              {notes.length === 0 && !composingNote && <p style={paragraphStyle}>{t('detail.noNotes')}</p>}
+              <NoteList
+                t={t}
+                notes={notes}
+                parentItem={noteParentItem}
+                canWrite={detail.writeEnabled}
+                composing={composingNote}
+                onComposingChange={setComposingNote}
+                onInsert={onInsertNote}
+                onChanged={onChanged}
+              />
+            </Block>
+          </div>
+          <div
+            role="tabpanel"
+            id={`${tabId}-annotations-panel`}
+            aria-labelledby={`${tabId}-annotations-tab`}
+            hidden={activeTab !== 'annotations'}
+            style={{ ...bodyStyle, display: activeTab === 'annotations' ? 'block' : 'none' }}
+          >
+            {detail.annotations.length > 0 ? (
+              <Block
+                t={t}
+                label={t('detail.annotations')}
+                hint={String(detail.annotations.length)}
+                open={sections.annotations}
+                onToggle={() => toggle('annotations')}
+              >
+                <AnnotationList
+                  t={t}
+                  annotations={detail.annotations}
+                  hasFulltext={detail.fulltext !== null}
+                  truncated={detail.fulltext?.truncated === true}
+                  filter={annotationFilter}
+                  canWrite={detail.writeEnabled}
+                  onFilterChange={onAnnotationFilterChange}
+                  onLocate={onLocateAnnotation}
+                  onInsert={onInsertAnnotation}
+                  onChanged={onChanged}
+                />
+              </Block>
+            ) : <p style={paragraphStyle}>{t('detail.noAnnotations')}</p>}
           </div>
 
           <span
@@ -1030,6 +1087,23 @@ const panelStyle = {
   overscrollBehavior: 'contain',
   zIndex: 300,
 } as const
+
+const tabListStyle: CSSProperties = {
+  display: 'flex',
+  flexShrink: 0,
+  gap: 16,
+  borderBottom: '1px solid rgba(127,127,127,0.2)',
+}
+
+const tabStyle: CSSProperties = {
+  padding: '8px 4px 6px',
+  border: 'none',
+  borderBottom: '2px solid transparent',
+  background: 'transparent',
+  font: 'inherit',
+  fontWeight: 600,
+  cursor: 'pointer',
+}
 
 /** 区块区：自己滚，别把标题栏与把手一起卷走。 */
 const bodyStyle = {
