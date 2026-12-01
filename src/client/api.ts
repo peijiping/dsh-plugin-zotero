@@ -33,6 +33,7 @@ import type {
   ZoteroWriteStatus,
 } from '../zotero/types'
 import { getActiveLibrary, itemLibraryQuery, libraryOfItem, rememberItemLibrary } from './library'
+import { createAnnotationWriteQueue } from './annotationWriteQueue'
 
 const BASE = '/dsh-zotero/api'
 
@@ -213,6 +214,7 @@ export async function fetchItem(key: string, style = 'apa', signal?: AbortSignal
   // 附件详情中的父文献与笔记可能未在列表出现；切库后仍须向原文库保存。
   if (detail.noteParentItem) rememberItemLibrary(detail.noteParentItem, library)
   for (const note of detail.notes) rememberItemLibrary(note.key, library)
+  for (const annotation of detail.annotations) rememberItemLibrary(annotation.key, library)
   return detail
 }
 
@@ -401,17 +403,21 @@ export function updateItemCollection(input: { key: string; operation: 'add' | 'r
  *
  * 只发想改的字段，Host 按字段 PATCH；标签是整表替换，所以要给全表。
  */
+const enqueueAnnotationWrite = createAnnotationWriteQueue()
+
 export function patchAnnotation(input: {
   key: string
   version: number
   patch: ZoteroAnnotationPatch
 }): Promise<ZoteroWriteRef> {
-  return post<ZoteroWriteRef>('annotation-patch', input)
+  return enqueueAnnotationWrite(`${libraryOfItem(input.key)}:${input.key}`, input.version,
+    (version) => post<ZoteroWriteRef>('annotation-patch', { ...input, version }))
 }
 
 /** 删除标注。硬删，不进回收站。 */
 export function deleteAnnotation(input: { key: string; version: number }): Promise<ZoteroWriteRef> {
-  return post<ZoteroWriteRef>('annotation-delete', input)
+  return enqueueAnnotationWrite(`${libraryOfItem(input.key)}:${input.key}`, input.version,
+    (version) => post<ZoteroWriteRef>('annotation-delete', { ...input, version }))
 }
 
 /**

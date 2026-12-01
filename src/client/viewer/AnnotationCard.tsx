@@ -17,7 +17,8 @@ import { useEffect, useState, type CSSProperties, type ReactElement, type RefObj
 
 import { ANNOTATION_COLORS } from '../../zotero/palette'
 import type { ZoteroAnnotation, ZoteroAnnotationPatch } from '../../zotero/types'
-import { commentForEditor, hasComment, parseComment } from '../annotationComment'
+import { hasComment, parseComment } from '../annotationComment'
+import { AnnotationCommentEditor } from '../AnnotationCommentEditor'
 import { annotationColor } from '../annotationRuns'
 import { deleteAnnotation, patchAnnotation } from '../api'
 import { ChatIcon, CopyIcon } from '../actionIcons'
@@ -80,18 +81,15 @@ export function AnnotationCard({
   onOpenInZotero,
   onChanged,
 }: Props): ReactElement {
-  /** 非 null 即评论编辑器打开着，值就是草稿。 */
-  const [commentDraft, setCommentDraft] = useState<string | null>(null)
   /** 任何一次写入失败的原因，就地摊在卡片底部。 */
   const [notice, setNotice] = useState<string | null>(null)
-  /** 换色 / 换类型 / 删除 / 存评论正在路上：期间禁掉卡片里所有会落库的按钮。 */
+  /** 换色 / 换类型 / 删除正在路上：期间禁掉对应操作按钮。 */
   const [busy, setBusy] = useState(false)
   /** 已点过一次「删除」、正在等第二次确认。 */
   const [armed, setArmed] = useState(false)
 
-  // 换一条标注（或关掉再开）时，未提交的草稿、错误提示与二次确认都不能串过去。
+  // 换一条标注时，错误提示与二次确认不能串过去。
   useEffect(() => {
-    setCommentDraft(null)
     setNotice(null)
     setArmed(false)
   }, [annotation.key])
@@ -112,10 +110,6 @@ export function AnnotationCard({
     }
   }
 
-  async function saveComment(comment: string): Promise<void> {
-    if (await patch({ comment }, t('annotation.saved'))) setCommentDraft(null)
-  }
-
   async function remove(): Promise<void> {
     setArmed(false)
     setNotice(null)
@@ -132,7 +126,6 @@ export function AnnotationCard({
     }
   }
 
-  const originalComment = commentForEditor(annotation.comment)
   const currentColor = annotationColor(annotation).toLowerCase()
 
   return (
@@ -150,56 +143,9 @@ export function AnnotationCard({
         <p style={quoteStyle}>{annotation.text.trim()}</p>
       )}
 
-      {hasComment(annotation.comment) && commentDraft === null && <CommentBody comment={annotation.comment} />}
-
-      {canEdit && commentDraft === null && (
-        <button
-          type="button"
-          onClick={() => {
-            setNotice(null)
-            setCommentDraft(originalComment)
-          }}
-          style={linkStyle}
-        >
-          {hasComment(annotation.comment) ? t('annotation.editComment') : t('annotation.addComment')}
-        </button>
-      )}
-
-      {canEdit && commentDraft !== null && (
-        <div style={{ marginTop: 6 }}>
-          <textarea
-            value={commentDraft}
-            rows={3}
-            disabled={busy}
-            placeholder={t('annotation.commentPlaceholder')}
-            aria-label={t('annotation.comment')}
-            onChange={(event) => setCommentDraft(event.target.value)}
-            style={textareaStyle}
-          />
-          <div style={hintStyle}>{t('annotation.commentHint')}</div>
-          <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-            <button
-              type="button"
-              disabled={busy || commentDraft === originalComment}
-              onClick={() => void saveComment(commentDraft)}
-              style={smallButtonStyle}
-            >
-              {t('annotation.save')}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setCommentDraft(null)
-                setNotice(null)
-              }}
-              style={smallButtonStyle}
-            >
-              {t('annotation.closeEdit')}
-            </button>
-          </div>
-        </div>
-      )}
+      {canEdit
+        ? <AnnotationCommentEditor t={t} annotation={annotation} onChanged={onChanged} />
+        : hasComment(annotation.comment) && <CommentBody comment={annotation.comment} />}
 
       {canEdit && (
         <div style={rowStyle} aria-label={t('annotation.color')}>
@@ -334,19 +280,6 @@ const commentStyle = {
   wordBreak: 'break-word',
 } as const
 
-/** 「添加评论 / 改评论」入口：卡片里不想要一个抢眼的按钮，文字链就够。 */
-const linkStyle = {
-  marginTop: 4,
-  padding: 0,
-  fontSize: 11.5,
-  border: 'none',
-  background: 'transparent',
-  color: 'inherit',
-  opacity: 0.7,
-  cursor: 'pointer',
-  textAlign: 'left',
-} as const
-
 const rowStyle = {
   display: 'flex',
   flexWrap: 'wrap',
@@ -377,28 +310,6 @@ const iconButtonStyle = {
   background: 'transparent',
   color: 'inherit',
   cursor: 'pointer',
-} as const
-
-const textareaStyle = {
-  width: '100%',
-  minHeight: 60,
-  boxSizing: 'border-box',
-  padding: '6px 8px',
-  fontSize: 12.5,
-  lineHeight: 1.6,
-  borderRadius: 6,
-  border: '1px solid rgba(127,127,127,0.35)',
-  background: 'Canvas',
-  color: 'inherit',
-  fontFamily: 'inherit',
-  resize: 'vertical',
-} as const
-
-const hintStyle = {
-  marginTop: 4,
-  fontSize: 10.5,
-  lineHeight: 1.5,
-  opacity: 0.6,
 } as const
 
 const footStyle = {

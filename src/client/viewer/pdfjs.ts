@@ -31,10 +31,38 @@ export const PDF_CSS = `
   height: 100%;
   min-height: 0;
   overflow: auto;
+  scrollbar-color: light-dark(#858b93, #9299a3) transparent;
   background: rgba(127,127,127,0.10);
   overscroll-behavior: contain;
   /* 滚动位置由我们自己锚定（缩放定点、续读跳页），别让浏览器顺带再调一次。 */
   overflow-anchor: none;
+}
+.dsh-zotero-pdf-scroll:hover {
+  scrollbar-color: light-dark(#656c76, #adb4be) transparent;
+}
+/* Chromium / WebKit 用显式宽度扩大拖动区域。 */
+@supports selector(::-webkit-scrollbar) {
+  .dsh-zotero-pdf-scroll,
+  .dsh-zotero-pdf-scroll:hover {
+    /* 使用伪元素配色，让自定义宽度生效。 */
+    scrollbar-color: auto;
+  }
+  .dsh-zotero-pdf-scroll::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
+  .dsh-zotero-pdf-scroll::-webkit-scrollbar-thumb {
+    background: light-dark(#858b93, #9299a3);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 999px;
+  }
+  .dsh-zotero-pdf-scroll:hover::-webkit-scrollbar-thumb {
+    background-color: light-dark(#656c76, #adb4be);
+  }
+  .dsh-zotero-pdf-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }
 /* pdf.js 的页面尺寸由它自己算；这里只调页间距、阴影，并让标注层有定位基准。 */
 .dsh-zotero-pdf-scroll .pdfViewer {

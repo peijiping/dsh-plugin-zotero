@@ -1018,8 +1018,8 @@ async function handleAnnotationPatch(req: IncomingMessage, res: ServerResponse):
   const record = await readJsonBody(req, ANNOTATION_BODY_LIMIT)
   const key = requireKey(record, 'key')
   // `patch` 的字段白名单与取值规则都在 annotation-writes 里查：面板和模型工具共用同一套。
-  await patchAnnotation({ key, version: requireVersion(record), patch: record.patch })
-  ok(res, { key, version: null })
+  const version = await patchAnnotation({ key, version: requireVersion(record), patch: record.patch })
+  ok(res, { key, version })
 }
 
 async function handleAnnotationDelete(req: IncomingMessage, res: ServerResponse): Promise<void> {

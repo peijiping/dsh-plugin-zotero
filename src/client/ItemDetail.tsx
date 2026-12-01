@@ -407,7 +407,6 @@ export function ItemDetail({ t, detail, evidence, onInsertItem, onInsertExcerpt,
   }, [evidence, attachmentKey, attachments, readyDocumentKey, documentKey, renderer.id, t])
 
   function locateAnnotation(annotation: ZoteroAnnotation): void {
-    setInfoOpen(false)
     const shownKey = source?.attachmentKey ?? null
     // 网页标注的 `position` 恒为 null，只看它会把「切到快照再定位」整条路堵死。
     const onOtherAttachment = isLocatable(annotation)

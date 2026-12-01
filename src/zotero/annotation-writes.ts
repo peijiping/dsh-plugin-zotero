@@ -21,7 +21,7 @@
  */
 
 import { getAnnotationHost, getAnnotationState, ZoteroError } from './client.js'
-import { createItems, deleteItem, patchItem } from './write.js'
+import { createItems, deleteItem, requestWrite } from './write.js'
 import { isPaletteColor } from './palette.js'
 import type { ZoteroAnnotationPatch, ZoteroTagRef } from './types.js'
 
@@ -176,11 +176,15 @@ function assertEditable(type: string, action: string): void {
  * `patch` 声明成 `unknown`：它可能来自面板，也可能来自模型工具，两条路都必须经过
  * 这里的同一套校验。
  */
-export async function patchAnnotation(input: { key: string; version: number; patch: unknown }): Promise<void> {
+export async function patchAnnotation(input: { key: string; version: number; patch: unknown }): Promise<number> {
   const fields = toZoteroFields(readPatch(input.patch))
   const state = await getAnnotationState(input.key)
   assertEditable(state.type, '修改')
-  await patchItem(input.key, fields, input.version)
+  const result = await requestWrite('PATCH', `/items/${encodeURIComponent(input.key)}`, {
+    body: fields, version: input.version,
+  })
+  // 连续自动保存不能等待详情刷新，更不能猜测 version + 1。
+  return result.version ?? (await getAnnotationState(input.key)).version
 }
 
 /** 删除一条标注。**硬删**，不进 Zotero 回收站，撤销不了。 */

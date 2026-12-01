@@ -24,7 +24,8 @@ import type { ZoteroAnnotation, ZoteroAnnotationPatch } from '../zotero/types'
 import { ANNOTATION_COLORS } from '../zotero/palette'
 import { deleteAnnotation, patchAnnotation } from './api'
 import { ChatIcon } from './actionIcons'
-import { commentForEditor, hasComment, parseComment } from './annotationComment'
+import { hasComment, parseComment } from './annotationComment'
+import { AnnotationCommentEditor } from './AnnotationCommentEditor'
 import {
   annotationColor,
   EDITABLE_TYPES,
@@ -73,12 +74,11 @@ interface ColorChip {
 
 /** 展开的那条标注的草稿；每一项都是「将要原样写回 Zotero」的形态。 */
 interface Draft {
-  comment: string
   pageLabel: string
   tags: string
 }
 
-const EMPTY_DRAFT: Draft = { comment: '', pageLabel: '', tags: '' }
+const EMPTY_DRAFT: Draft = { pageLabel: '', tags: '' }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -291,7 +291,6 @@ export function AnnotationList({
     }
     setEditingKey(annotation.key)
     setDraft({
-      comment: commentForEditor(annotation.comment),
       pageLabel: annotation.pageLabel,
       tags: tagsToText(annotation.tags),
     })
@@ -350,12 +349,11 @@ export function AnnotationList({
    * 一条标注的编辑区。
    *
    * 色块与类型 chip 点一下就写（改的是「选一个值」这类单选项，不需要再按保存）；
-   * 评论、页码、标签是自由文本，各带一个保存按钮，内容没变时保存是灰的——
+   * 评论在列表中直接自动保存；页码、标签各带一个保存按钮，内容没变时保存是灰的——
    * 省掉一次「什么都没改但版本号涨了」的写。
    */
   function editor(annotation: ZoteroAnnotation): ReactElement {
     const current = annotationColor(annotation).toLowerCase()
-    const originalComment = commentForEditor(annotation.comment)
     const originalTags = tagsToText(annotation.tags)
     // 页码按提交口径 trim 后再比，否则编辑器一开「保存」就是亮的。
     const pageChanged = draft.pageLabel.trim() !== annotation.pageLabel.trim()
@@ -393,29 +391,6 @@ export function AnnotationList({
               {typeLabel(t, type)}
             </Chip>
           ))}
-        </div>
-
-        <div style={fieldBlockStyle}>
-          <span style={fieldLabelStyle}>{t('annotation.comment')}</span>
-          <textarea
-            value={draft.comment}
-            placeholder={t('annotation.commentPlaceholder')}
-            disabled={busy}
-            onChange={(event) => setDraft((prev) => ({ ...prev, comment: event.target.value }))}
-            style={textareaStyle}
-            aria-label={t('annotation.comment')}
-          />
-          <div style={editorFootStyle}>
-            <span style={editorHintStyle}>{t('annotation.commentHint')}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || draft.comment === originalComment}
-              onClick={() => save(annotation, { comment: draft.comment })}
-            >
-              {t('annotation.save')}
-            </Button>
-          </div>
         </div>
 
         <div style={fieldRowStyle}>
@@ -559,7 +534,9 @@ export function AnnotationList({
                 </button>
               )}
 
-              {hasComment(annotation.comment) && <CommentBody comment={annotation.comment} />}
+              {canWrite && EDITABLE_TYPES.has(annotation.type)
+                ? <AnnotationCommentEditor t={t} annotation={annotation} onChanged={onChanged} />
+                : hasComment(annotation.comment) && <CommentBody comment={annotation.comment} />}
 
               {editingKey === key && editor(annotation)}
             </div>
@@ -698,21 +675,6 @@ const swatchButtonStyle = {
   borderRadius: 3,
   border: 'none',
   cursor: 'pointer',
-} as const
-
-const textareaStyle = {
-  width: '100%',
-  minHeight: 64,
-  boxSizing: 'border-box',
-  padding: '6px 8px',
-  fontSize: 12.5,
-  lineHeight: 1.6,
-  borderRadius: 6,
-  border: '1px solid rgba(127,127,127,0.35)',
-  background: 'Canvas',
-  color: 'inherit',
-  fontFamily: 'inherit',
-  resize: 'vertical',
 } as const
 
 const inputStyle = {
