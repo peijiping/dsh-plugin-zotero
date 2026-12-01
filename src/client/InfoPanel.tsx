@@ -48,7 +48,7 @@ import { useFloatingBox } from './floatingBox'
 import { itemFieldRows } from './itemFields'
 import { itemTypeLabel } from './itemType'
 import { tpl, type Translate } from './locales'
-import { NoteList } from './NoteList'
+import { NoteSections } from './NoteSections'
 import { ItemCollections } from './ItemCollections'
 import { libraryOfItem } from './library'
 import { fetchBibliography, fetchJournalTags, openJournalUrl, updateItemTag } from './api'
@@ -315,8 +315,6 @@ export function InfoPanel({
     { id: 'notes', label: t('detail.notes') },
     { id: 'annotations', label: t('detail.tab.annotations') },
   ] as const
-  /** 「笔记」新建框是否打开：加号在区块标题行，编辑器在区块内，状态只能放在这里。 */
-  const [composingNote, setComposingNote] = useState(false)
   const [addingTag, setAddingTag] = useState(false)
   const [addingCollection, setAddingCollection] = useState(false)
   /** 钉住：点浮层外 / 点正文都不收，`Esc` 与再点 `i` 仍关。 */
@@ -334,9 +332,8 @@ export function InfoPanel({
     minHeight: PANEL_MIN_HEIGHT,
   })
 
-  // 换条目 / 收起浮层时丢掉半截的新建草稿，免得带到下一条文献上；全文选择器一并收起。
+  // 换条目 / 收起浮层时一并收起全文选择器。
   useEffect(() => {
-    setComposingNote(false)
     setFulltextOpen(false)
   }, [detail.key, open, currentAttachmentKey])
 
@@ -605,10 +602,6 @@ export function InfoPanel({
   const related = detail.related ?? []
 
   const selfNote = detail.itemType === 'note'
-  const noteParentItem = detail.noteParentItem === undefined
-    ? (isBibliographicItem(detail.itemType) ? detail.key : null)
-    : detail.noteParentItem
-  const notes = detail.notes
 
   return (
     <div ref={rootRef} style={rootStyle}>
@@ -836,51 +829,13 @@ export function InfoPanel({
             hidden={activeTab !== 'notes'}
             style={{ ...bodyStyle, display: activeTab === 'notes' ? 'block' : 'none' }}
           >
-            <Block
+            <NoteSections
               t={t}
-              label={t('detail.notes')}
-              hint={String(notes.length)}
-              open={sections.notes}
-              onToggle={() => {
-                // 区块折叠会卸载编辑器；同时结束新建，展开时只展示已保存的笔记。
-                if (sections.notes) setComposingNote(false)
-                toggle('notes')
-              }}
-              action={
-                detail.writeEnabled && noteParentItem !== null ? (
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      // 区块收着就先摊开再出新笔记框，别让用户点了没反应。
-                      if (!sections.notes) {
-                        setInfoSection('notes', true)
-                        setComposingNote(true)
-                        return
-                      }
-                      setComposingNote((previous) => !previous)
-                    }}
-                    title={composingNote ? t('note.done') : t('note.new')}
-                    aria-label={t('note.new')}
-                    style={blockActionStyle}
-                  >
-                    {composingNote ? '×' : '+'}
-                  </button>
-                ) : undefined
-              }
-            >
-              {notes.length === 0 && !composingNote && <p style={paragraphStyle}>{t('detail.noNotes')}</p>}
-              <NoteList
-                t={t}
-                notes={notes}
-                parentItem={noteParentItem}
-                canWrite={detail.writeEnabled}
-                composing={composingNote}
-                onComposingChange={setComposingNote}
-                onInsert={onInsertNote}
-                onChanged={onChanged}
-              />
-            </Block>
+              detail={detail}
+              active={open && activeTab === 'notes'}
+              onInsert={onInsertNote}
+              onChanged={onChanged}
+            />
           </div>
           <div
             role="tabpanel"

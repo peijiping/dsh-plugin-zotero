@@ -42,14 +42,14 @@ function assertNoteBody(html: string): void {
 }
 
 /**
- * 在父条目下新建一条笔记。
+ * 在父条目下新建笔记；parentItem 为 null 时创建当前文库的独立笔记。
  *
  * `note` 是 HTML 字符串：面板对新笔记会把纯文本按空行切成 `<p>`，因此这里不再加工。
  */
-export async function createNote(input: { parentItem: string; note: string }): Promise<ZoteroWriteRef> {
+export async function createNote(input: { parentItem: string | null; note: string }): Promise<ZoteroWriteRef> {
   assertNoteBody(input.note)
-  const parentItem = await getNoteParent(input.parentItem)
-  const [created] = await createItems([{ itemType: 'note', parentItem, note: input.note }])
+  const parentItem = input.parentItem === null ? null : await getNoteParent(input.parentItem)
+  const [created] = await createItems([{ itemType: 'note', ...(parentItem === null ? {} : { parentItem }), note: input.note }])
   if (created === undefined) {
     throw new ZoteroError('internal_error', 'Zotero 建成了笔记但没回结果，请刷新详情确认。')
   }

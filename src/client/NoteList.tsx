@@ -38,6 +38,8 @@ interface Props {
   notes: ZoteroNote[]
   /** 新建的笔记挂在这个条目下。 */
   parentItem: string | null
+  /** 允许在「所有笔记」中新建独立笔记，文库固定为当前详情所属文库。 */
+  standaloneLibrary?: string
   /** 配置里的「允许写入 Zotero」是否打开；关着时整块保持只读。 */
   canWrite: boolean
   /** 新建框是否打开（入口在区块标题行的加号上，状态由父级持有）。 */
@@ -59,6 +61,7 @@ export function NoteList({
   t,
   notes,
   parentItem,
+  standaloneLibrary,
   canWrite,
   composing,
   onComposingChange,
@@ -71,8 +74,8 @@ export function NoteList({
     <div>
       <style>{NOTE_CSS}</style>
 
-      {canWrite && parentItem !== null && composing && (
-        <NoteComposer key={parentItem} t={t} itemKey={parentItem} onCancel={() => onComposingChange(false)} onCreated={onChanged} onKey={setNewNoteKey} />
+      {canWrite && (parentItem !== null || standaloneLibrary !== undefined) && composing && (
+        <NoteComposer key={parentItem ?? standaloneLibrary} t={t} itemKey={parentItem} library={standaloneLibrary} onCancel={() => onComposingChange(false)} onCreated={onChanged} onKey={setNewNoteKey} />
       )}
 
       {notes.filter((note) => !composing || note.key !== newNoteKey).map((note) => (
@@ -95,12 +98,14 @@ export function NoteList({
 function NoteComposer({
   t,
   itemKey,
+  library,
   onCancel,
   onCreated,
   onKey,
 }: {
   t: Translate
-  itemKey: string
+  itemKey: string | null
+  library?: string
   onCancel(): void
   onCreated(): void
   onKey(key: string): void
@@ -118,7 +123,7 @@ function NoteComposer({
   const saver = useRef<ReturnType<typeof createNoteAutosave> | null>(null)
   if (saver.current === null) saver.current = createNoteAutosave(async (html) => {
     if (key.current === null) {
-      const created = await createNote({ parentItem: itemKey, note: html })
+      const created = await createNote({ parentItem: itemKey, note: html, library })
       key.current = created.key
       version.current = created.version
       if (alive.current) callbacks.current.onKey(created.key)
@@ -397,7 +402,7 @@ function NoteItem({
   const editorVisible = editable && raw !== null
 
   return (
-    <div style={{ marginBottom: 10 }}>
+    <div style={{ marginBottom: 10, border: '1px solid color-mix(in srgb, CanvasText 14%, transparent)', borderRadius: 7, overflow: 'hidden', background: 'Canvas' }}>
       <div style={noteRowStyle}>
         <button type="button" onClick={toggle} style={noteHeaderStyle} aria-expanded={open}>
           <span style={{ flexShrink: 0, opacity: 0.55 }}>{open ? '▾' : '▸'}</span>
@@ -439,6 +444,13 @@ function NoteItem({
             </Button>
           ))}
       </div>
+
+      {!open && (
+        <button type="button" onClick={toggle} style={{ display: 'block', width: '100%', border: 0, borderTop: '1px solid color-mix(in srgb, CanvasText 8%, transparent)', padding: '8px 10px', background: 'transparent', color: 'inherit', textAlign: 'left', cursor: 'pointer' }} aria-label={note.title}>
+          <span style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.6, overflowWrap: 'anywhere' }}>{notePreview(note.html)}</span>
+          {note.dateModified && <time dateTime={note.dateModified} style={{ display: 'block', textAlign: 'right', opacity: 0.55, marginTop: 4, fontSize: 12 }}>{new Date(note.dateModified).toLocaleString()}</time>}
+        </button>
+      )}
 
       {open && loading && <div style={hintStyle}>{t('note.loading')}</div>}
 
@@ -487,6 +499,13 @@ function NoteItem({
       )}
     </div>
   )
+}
+
+/** 预览与搜索共用纯文本，解析实体且不让正文中的链接截走卡片点击。 */
+export function notePreview(html: string): string {
+  const body = new DOMParser().parseFromString(html, 'text/html').body
+  for (const element of body.querySelectorAll('p, div, h1, h2, h3, h4, li, br')) element.append(' ')
+  return (body.textContent ?? '').replace(/\s+/gu, ' ').trim()
 }
 
 /**

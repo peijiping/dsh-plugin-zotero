@@ -922,7 +922,7 @@ async function handleNoteRaw(res: ServerResponse, params: URLSearchParams): Prom
 async function handleNoteCreate(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const record = await readJsonBody(req, NOTE_BODY_LIMIT)
   const data: ZoteroWriteRef = await createNote({
-    parentItem: requireKey(record, 'parentItem'),
+    parentItem: record.parentItem === null ? null : requireKey(record, 'parentItem'),
     note: requireNoteBody(record),
   })
   ok(res, data)
@@ -1165,6 +1165,7 @@ const ROUTE_METHODS = new Map<string, 'GET' | 'POST'>([
   ['view-state', 'GET'],
   ['review-evidence', 'GET'],
   ['note-raw', 'GET'],
+  ['notes', 'GET'],
   ['open-in-zotero', 'POST'],
   ['open-settings', 'POST'],
   ['open-url', 'POST'],
@@ -1300,6 +1301,16 @@ export function createHandler(
           case 'note-raw':
             await handleNoteRaw(res, url.searchParams)
             return
+          case 'notes': {
+            const offset = Number(url.searchParams.get('offset') ?? 0)
+            const limit = Number(url.searchParams.get('limit') ?? 7)
+            if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+              fail(res, 400, 'bad_request', '笔记分页参数不合法')
+              return
+            }
+            ok(res, await zotero.listNotes({ q: url.searchParams.get('q') ?? '', offset, limit }))
+            return
+          }
           case 'note-create':
             await handleNoteCreate(req, res)
             return

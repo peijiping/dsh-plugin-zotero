@@ -552,6 +552,21 @@ export async function getNoteRaw(key: string): Promise<ZoteroNoteRaw> {
   }
 }
 
+/** 当前文库的全部笔记，包含子笔记与独立笔记；按最近修改分页。 */
+export async function listNotes(options: { q?: string; offset: number; limit: number }): Promise<{ notes: ZoteroNote[]; total: number }> {
+  const params = new URLSearchParams({
+    itemType: 'note', sort: 'dateModified', direction: 'desc',
+    start: String(options.offset), limit: String(options.limit),
+  })
+  if (options.q?.trim()) {
+    params.set('q', options.q.trim())
+    params.set('qmode', 'everything')
+  }
+  const { body, total } = await requestJson<RawItem[]>(`${libraryBase()}/items?${params}`)
+  const notes = (Array.isArray(body) ? body : []).filter((raw) => raw.data?.itemType === 'note').map(toNote)
+  return { notes, total: total ?? options.offset + notes.length }
+}
+
 /** 笔记只能挂在普通文献下；附件视图的新笔记归属其父文献。 */
 function noteParentKeyOf(raw: RawItem): string | null {
   const type = raw.data?.itemType

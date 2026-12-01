@@ -1,7 +1,7 @@
 // Run after pnpm build: node --test test/notes.test.mjs
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { getItemCollectionState, getItemDetail } from '../lib/zotero/client.js'
+import { getItemCollectionState, getItemDetail, listNotes } from '../lib/zotero/client.js'
 import { getSettings, runInLibrary, setSettingsReader } from '../lib/zotero/config.js'
 import { createNote } from '../lib/zotero/notes.js'
 import { authorize } from '../lib/zotero/write.js'
@@ -25,6 +25,7 @@ const raws = new Map([article, attachment, standalone, note, badParent,
   item('ANNOT001', 'annotation', { parentItem: attachment.key }),
 ].map(raw => [raw.key, raw]))
 const writes = []
+const noteQueries = []
 globalThis.fetch = async (input, options = {}) => {
   const url = new URL(input)
   if (url.pathname === '/api/') return new Response('', { headers: { 'zotero-server-id': 'test' } })
@@ -33,8 +34,12 @@ globalThis.fetch = async (input, options = {}) => {
     const body = JSON.parse(options.body)
     writes.push({ path: url.pathname, body })
     // Emulate Zotero's constraint: a note cannot have an attachment/note parent.
-    assert.equal(raws.get(body[0].parentItem)?.data.itemType, 'journalArticle')
+    if ('parentItem' in body[0]) assert.equal(raws.get(body[0].parentItem)?.data.itemType, 'journalArticle')
     return Response.json({ successful: { 0: { key: 'NEWNOTE1', version: 2 } } })
+  }
+  if (url.pathname.endsWith('/items') && url.searchParams.get('itemType') === 'note') {
+    noteQueries.push(url)
+    return Response.json([note], { headers: { 'total-results': '12' } })
   }
   const match = url.pathname.match(/\/items\/([^/]+)(.*)$/u)
   if (match) {
@@ -65,6 +70,20 @@ test('笔记保存的父条目与附件详情', async (t) => {
     await runInLibrary('group:123', () => createNote({ parentItem: attachment.key, note: html }))
     assert.equal(writes.at(-1).path, '/api/groups/123/items')
     assert.equal(writes.at(-1).body[0].parentItem, article.key)
+  })
+  await t.test('所有笔记可新建独立笔记，并固定在指定文库', async () => {
+    await runInLibrary('group:123', () => createNote({ parentItem: null, note: html }))
+    assert.equal(writes.at(-1).path, '/api/groups/123/items')
+    assert.deepEqual(writes.at(-1).body, [{ itemType: 'note', note: html }])
+  })
+  await t.test('所有笔记按修改时间分页，搜索正文并保持群组上下文', async () => {
+    const result = await runInLibrary('group:123', () => listNotes({ q: '  研究 & 方法  ', offset: 7, limit: 7 }))
+    assert.equal(result.total, 12)
+    assert.deepEqual(result.notes.map(({ key, parentItem }) => ({ key, parentItem })), [{ key: note.key, parentItem: article.key }])
+    assert.equal(noteQueries.at(-1).pathname, '/api/groups/123/items')
+    assert.deepEqual(Object.fromEntries(noteQueries.at(-1).searchParams), {
+      itemType: 'note', sort: 'dateModified', direction: 'desc', start: '7', limit: '7', q: '研究 & 方法', qmode: 'everything',
+    })
   })
   await t.test('独立附件、笔记、标注和非法父条目在 POST 前拒绝', async () => {
     const count = writes.length

@@ -27,6 +27,7 @@ export type InfoSectionId =
   | 'abstract'
   | 'annotations'
   | 'notes'
+  | 'allNotes'
   | 'attachments'
   | 'collections'
   | 'tags'
@@ -40,7 +41,8 @@ const DEFAULTS: InfoSections = {
   metadata: true,
   abstract: true,
   annotations: true,
-  notes: false,
+  notes: true,
+  allNotes: true,
   attachments: true,
   collections: true,
   tags: true,

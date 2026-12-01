@@ -22,6 +22,7 @@ import type {
   ZoteroItemScope,
   ZoteroItems,
   ZoteroNoteRaw,
+  ZoteroNote,
   ZoteroPanelKind,
   ZoteroPanelPos,
   ZoteroPanelSize,
@@ -103,6 +104,7 @@ async function get<T>(action: string, query: Query = {}, signal?: AbortSignal): 
  */
 function bodyLibrary(body: unknown): string {
   const record = body as Record<string, unknown> | null
+  if (typeof record?.library === 'string') return record.library
   const key = typeof record?.key === 'string'
     ? record.key
     : typeof record?.parentItem === 'string'
@@ -371,13 +373,19 @@ export function fetchNoteRaw(key: string, signal?: AbortSignal): Promise<ZoteroN
   return get<ZoteroNoteRaw>('note-raw', { key, ...itemLibraryQuery(key) }, signal)
 }
 
-/** 在 `parentItem` 下新建一条笔记；`note` 是 HTML。 */
-export async function createNote(input: { parentItem: string; note: string }): Promise<ZoteroWriteRef> {
-  const library = libraryOfItem(input.parentItem)
+/** 新建子笔记或独立笔记；`note` 是 HTML，独立笔记可显式固定文库。 */
+export async function createNote(input: { parentItem: string | null; note: string; library?: string }): Promise<ZoteroWriteRef> {
+  const library = input.library ?? (input.parentItem === null ? getActiveLibrary() : libraryOfItem(input.parentItem))
   const created = await post<ZoteroWriteRef>('note-create', input)
   // 自动创建后可能立即排队更新，此时详情刷新尚未返回。
   rememberItemLibrary(created.key, library)
   return created
+}
+
+export async function fetchNotes(input: { library: string; q: string; offset: number; limit: number }, signal?: AbortSignal): Promise<{ notes: ZoteroNote[]; total: number }> {
+  const result = await get<{ notes: ZoteroNote[]; total: number }>('notes', input, signal)
+  for (const note of result.notes) rememberItemLibrary(note.key, input.library)
+  return result
 }
 
 /** 替换笔记正文。`version` 必须是面板里那条笔记当前的版本，否则 Host 会报「已被改动」。 */
