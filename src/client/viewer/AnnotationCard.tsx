@@ -19,6 +19,7 @@ import { ANNOTATION_COLORS } from '../../zotero/palette'
 import type { ZoteroAnnotation, ZoteroAnnotationPatch } from '../../zotero/types'
 import { hasComment, parseComment } from '../annotationComment'
 import { AnnotationCommentEditor } from '../AnnotationCommentEditor'
+import { AnnotationTags } from '../AnnotationTags'
 import { annotationColor } from '../annotationRuns'
 import { deleteAnnotation, patchAnnotation } from '../api'
 import { ChatIcon, CopyIcon } from '../actionIcons'
@@ -146,6 +147,8 @@ export function AnnotationCard({
       {canEdit
         ? <AnnotationCommentEditor t={t} annotation={annotation} onChanged={onChanged} />
         : hasComment(annotation.comment) && <CommentBody comment={annotation.comment} />}
+
+      <AnnotationTags t={t} annotation={annotation} canEdit={canEdit} onChanged={onChanged} />
 
       {canEdit && (
         <div style={rowStyle} aria-label={t('annotation.color')}>

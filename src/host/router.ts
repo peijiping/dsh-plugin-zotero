@@ -959,8 +959,9 @@ async function handleItemTag(req: IncomingMessage, res: ServerResponse): Promise
   const tags = operation === 'add'
     ? [...current.tags, { tag: newTag }]
     : current.tags.flatMap((entry) => entry.tag !== oldTag ? [entry] : operation === 'delete' ? [] : [{ tag: newTag }])
-  await patchItem(key, { tags }, current.version)
-  ok(res, { tags: tags.map((entry) => entry.tag) })
+  const written = await requestWrite('PATCH', `/items/${encodeURIComponent(key)}`, { body: { tags }, version: current.version })
+  const version = written.version ?? (await zotero.getItemTagState(key)).version
+  ok(res, { tags: tags.map((entry) => entry.tag), version })
 }
 
 async function handleItemCollection(req: IncomingMessage, res: ServerResponse): Promise<void> {

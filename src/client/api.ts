@@ -388,8 +388,10 @@ export function deleteNote(input: { key: string; version: number }): Promise<Zot
   return post<ZoteroWriteRef>('note-delete', input)
 }
 
-export function updateItemTag(input: { key: string; operation: 'add' | 'edit' | 'delete'; oldTag?: string; newTag?: string }): Promise<{ tags: string[] }> {
-  return post('item-tag', input)
+export function updateItemTag(input: { key: string; operation: 'add' | 'edit' | 'delete'; oldTag?: string; newTag?: string }): Promise<{ tags: string[]; version: number | null }> {
+  // 标注本身也是条目：标签写入与评论自动保存共用队列和写回版本。
+  return enqueueAnnotationWrite(`${libraryOfItem(input.key)}:${input.key}`, 0,
+    () => post<{ tags: string[]; version: number | null }>('item-tag', input))
 }
 
 export function updateItemCollection(input: { key: string; operation: 'add' | 'remove' | 'create' | 'rename' | 'delete'; collectionKey?: string; parentKey?: string | false; name?: string }): Promise<{ collections?: string[]; collectionKey?: string }> {

@@ -11,7 +11,7 @@
  * 开了写入开关后，高亮与划线可以就地改：换色、换类型、评论、页码、标签，以及删除。
  * 三条约定：
  * - 每次只发改动的那一个字段，`text` 与 `position` 绝不过我们的手；
- * - 标签是**整表替换**，所以草稿框里给的是全表、发出去的也是全表；
+ * - 标签按名称增删改，由 Host 读取全表后写回，保留其余标签；
  * - 删除是硬删（不进 Zotero 回收站），因此必须点两次。
  * 写完一律交给 {@link onChanged} 重取详情：版本号以库里那份为准，本地不猜结果。
  */
@@ -26,6 +26,7 @@ import { deleteAnnotation, patchAnnotation } from './api'
 import { ChatIcon } from './actionIcons'
 import { hasComment, parseComment } from './annotationComment'
 import { AnnotationCommentEditor } from './AnnotationCommentEditor'
+import { AnnotationTags } from './AnnotationTags'
 import {
   annotationColor,
   EDITABLE_TYPES,
@@ -75,32 +76,12 @@ interface ColorChip {
 /** 展开的那条标注的草稿；每一项都是「将要原样写回 Zotero」的形态。 */
 interface Draft {
   pageLabel: string
-  tags: string
 }
 
-const EMPTY_DRAFT: Draft = { pageLabel: '', tags: '' }
+const EMPTY_DRAFT: Draft = { pageLabel: '' }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
-}
-
-/**
- * 草稿串 → 标签表。
- *
- * 分隔符容忍全角逗号与换行：中文输入法下逗号天然是「，」。标签本身不含逗号，
- * 真要带就回 Zotero 里加——这里是复刻，不是另立一套标签语法。
- */
-function parseTags(input: string): ZoteroAnnotationPatch['tags'] {
-  const seen: string[] = []
-  for (const part of input.split(/[,，\n]/u)) {
-    const tag = part.trim()
-    if (tag !== '' && !seen.includes(tag)) seen.push(tag)
-  }
-  return seen.map((tag) => ({ tag, type: 1 }))
-}
-
-function tagsToText(tags: ZoteroAnnotation['tags']): string {
-  return tags.map((item) => item.tag).join(', ')
 }
 
 function typeLabel(t: Translate, type: string): string {
@@ -292,7 +273,6 @@ export function AnnotationList({
     setEditingKey(annotation.key)
     setDraft({
       pageLabel: annotation.pageLabel,
-      tags: tagsToText(annotation.tags),
     })
   }
 
@@ -349,12 +329,11 @@ export function AnnotationList({
    * 一条标注的编辑区。
    *
    * 色块与类型 chip 点一下就写（改的是「选一个值」这类单选项，不需要再按保存）；
-   * 评论在列表中直接自动保存；页码、标签各带一个保存按钮，内容没变时保存是灰的——
+   * 评论自动保存，标签单独增删改；页码保留保存按钮，内容没变时保存是灰的——
    * 省掉一次「什么都没改但版本号涨了」的写。
    */
   function editor(annotation: ZoteroAnnotation): ReactElement {
     const current = annotationColor(annotation).toLowerCase()
-    const originalTags = tagsToText(annotation.tags)
     // 页码按提交口径 trim 后再比，否则编辑器一开「保存」就是亮的。
     const pageChanged = draft.pageLabel.trim() !== annotation.pageLabel.trim()
     return (
@@ -414,28 +393,7 @@ export function AnnotationList({
           </Button>
         </div>
 
-        <div style={fieldBlockStyle}>
-          <span style={fieldLabelStyle}>{t('annotation.tags')}</span>
-          <input
-            value={draft.tags}
-            placeholder={t('annotation.tagsPlaceholder')}
-            disabled={busy}
-            onChange={(event) => setDraft((prev) => ({ ...prev, tags: event.target.value }))}
-            style={inputStyle}
-            aria-label={t('annotation.tags')}
-          />
-          <div style={editorFootStyle}>
-            <span style={editorHintStyle}>{t('annotation.tagsHint')}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || draft.tags === originalTags}
-              onClick={() => save(annotation, { tags: parseTags(draft.tags) })}
-            >
-              {t('annotation.save')}
-            </Button>
-          </div>
-        </div>
+
       </div>
     )
   }
@@ -538,6 +496,9 @@ export function AnnotationList({
                 ? <AnnotationCommentEditor t={t} annotation={annotation} onChanged={onChanged} />
                 : hasComment(annotation.comment) && <CommentBody comment={annotation.comment} />}
 
+              <AnnotationTags t={t} annotation={annotation}
+                canEdit={canWrite && EDITABLE_TYPES.has(annotation.type)} onChanged={onChanged} />
+
               {editingKey === key && editor(annotation)}
             </div>
           )
@@ -631,12 +592,6 @@ const fieldRowStyle = {
   gap: 5,
 } as const
 
-const fieldBlockStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-} as const
-
 const fieldLabelStyle = {
   fontSize: 11,
   opacity: 0.65,
@@ -653,20 +608,6 @@ const fieldButtonStyle = {
   whiteSpace: 'nowrap',
 } as const
 
-const editorFootStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-} as const
-
-const editorHintStyle = {
-  flex: 1,
-  fontSize: 10.5,
-  lineHeight: 1.5,
-  opacity: 0.6,
-} as const
-
-/** 色块按钮：颜色本身就是标签，不需要文字；当前色用描边圈出来（禁用态也看得出选了哪个）。 */
 const swatchButtonStyle = {
   width: 16,
   height: 16,
