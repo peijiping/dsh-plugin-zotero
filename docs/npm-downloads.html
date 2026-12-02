@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsh-plugin-zotero · npm 每日下载量</title>
+<style>
+  :root{
+    --bg:#f5f7fa;
+    --card:#ffffff;
+    --ink:#0f172a;
+    --muted:#64748b;
+    --line:#e2e8f0;
+    --accent:#2563eb;
+    --release:#ef4444;
+    --ma:#0d9488;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:32px 28px 48px;
+  }
+  .page{max-width:1680px;margin:0 auto}
+  header{margin-bottom:22px}
+  h1{
+    font-size:21px;
+    font-weight:650;
+    letter-spacing:-.01em;
+    margin:0 0 6px;
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  h1 code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:21px;
+    font-weight:600;
+    color:var(--accent);
+    background:none;
+    padding:0;
+  }
+  h1 span{font-size:14px;font-weight:450;color:var(--muted)}
+  .sub{margin:0;font-size:12.5px;color:var(--muted);line-height:1.6}
+
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(158px,1fr));
+    gap:12px;
+    margin:20px 0;
+  }
+  .stat{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:13px 15px 14px;
+  }
+  .stat .k{font-size:11.5px;color:var(--muted);letter-spacing:.02em}
+  .stat .v{
+    font-size:24px;
+    font-weight:650;
+    letter-spacing:-.02em;
+    margin-top:5px;
+    font-variant-numeric:tabular-nums;
+  }
+  .stat .v small{font-size:12px;font-weight:500;color:var(--muted);margin-left:3px}
+  .stat.hero .v{color:var(--accent)}
+  .stat .n{font-size:11px;color:#94a3b8;margin-top:3px}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px 18px 12px;
+    position:relative;
+    box-shadow:0 1px 2px rgba(15,23,42,.04);
+  }
+  .legend{
+    display:flex;
+    align-items:center;
+    gap:20px;
+    flex-wrap:wrap;
+    font-size:12px;
+    color:var(--muted);
+    padding:0 2px 10px;
+  }
+  .legend i{display:inline-block;vertical-align:middle;margin-right:6px}
+  .lg-line{width:18px;height:0;border-top:2.5px solid var(--accent);border-radius:2px}
+  .lg-ma{width:18px;height:0;border-top:2px dashed var(--ma)}
+  .lg-rel{width:18px;height:12px;border-left:1.5px dashed var(--release)}
+  .legend .spacer{flex:1}
+
+  .chart-wrap{
+    display:flex;
+    align-items:flex-start;
+    position:relative;
+    border-top:1px solid #f1f5f9;
+  }
+  .yaxis{
+    position:relative;
+    flex:0 0 54px;
+    width:54px;
+    background:var(--card);
+    z-index:2;
+  }
+  .ytick{
+    position:absolute;
+    right:8px;
+    font-size:10.5px;
+    color:#94a3b8;
+    font-variant-numeric:tabular-nums;
+    transform:translateY(-50%);
+    white-space:nowrap;
+  }
+  .ytitle{
+    position:absolute;
+    right:4px;
+    font-size:10.5px;
+    color:#cbd5e1;
+    writing-mode:vertical-rl;
+    letter-spacing:.08em;
+  }
+  .scroller{
+    flex:1 1 auto;
+    overflow-x:auto;
+    overflow-y:hidden;
+    cursor:grab;
+    scrollbar-width:thin;
+  }
+  .scroller.dragging{cursor:grabbing}
+  .scroller::-webkit-scrollbar{height:9px}
+  .scroller::-webkit-scrollbar-track{background:#f1f5f9;border-radius:9px}
+  .scroller::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:9px}
+  .scroller::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+  .inner{position:relative}
+  svg{display:block}
+
+  .tip{
+    position:fixed;
+    pointer-events:none;
+    z-index:50;
+    opacity:0;
+    transform:translate(-50%,-100%);
+    transition:opacity .1s;
+    background:rgba(255,255,255,.98);
+    border:1px solid var(--line);
+    border-radius:10px;
+    box-shadow:0 8px 26px rgba(15,23,42,.13);
+    padding:9px 12px 10px;
+    font-size:12px;
+    white-space:nowrap;
+    min-width:118px;
+  }
+  .tip .d{font-weight:600;font-size:12px;color:var(--ink);margin-bottom:4px}
+  .tip .row{color:var(--muted);line-height:1.65;font-variant-numeric:tabular-nums}
+  .tip .row b{color:var(--accent);font-weight:650;font-size:13px}
+  .tip .rel{
+    margin-top:5px;
+    padding-top:5px;
+    border-top:1px dashed var(--line);
+    color:var(--release);
+    font-size:11.5px;
+    line-height:1.5;
+    max-width:240px;
+    white-space:normal;
+  }
+  .hint{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+    padding:8px 2px 0;
+    font-size:11.5px;
+    color:#94a3b8;
+  }
+  .note{
+    font-size:11.5px;
+    color:#94a3b8;
+    line-height:1.75;
+    margin:14px 2px 0;
+  }
+  .note b{color:#64748b;font-weight:600}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1><code>dsh-plugin-zotero</code><span>npm 每日下载量 · 2026-10-19 首发 → 2026-11-30</span></h1>
+    <p class="sub">数据来源 npm downloads API（按天统计，最新一天通常滞后 1–2 天）。红色虚线为发版日，顶部标注该日最新版本号。</p>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="card">
+    <div class="legend">
+      <span><i class="lg-line"></i>每日下载量</span>
+      <span><i class="lg-ma"></i>7 日移动平均</span>
+      <span><i class="lg-rel"></i>版本发布</span>
+      <span class="spacer"></span>
+      <span id="range-tag"></span>
+    </div>
+    <div class="chart-wrap">
+      <div class="yaxis" id="yaxis"></div>
+      <div class="scroller" id="scroller">
+        <div class="inner" id="inner"></div>
+      </div>
+    </div>
+    <div class="hint">
+      <span>按住拖动可左右平移；悬停任一天查看数值与当日发布版本</span>
+      <span id="scrollhint"></span>
+    </div>
+  </section>
+
+  <p class="note">
+    <b>说明：</b>曲线按自然日聚合，未做平滑（仅叠加一条 7 日移动平均辅助看趋势）。<b>0 下载</b>的日子多为 npm 侧统计空窗或插件刚发布尚未被安装；
+    版本号按发布日期聚合，同一天发多个版本时顶部标注当日最后一个版本，悬停可看到完整列表。
+    2026-12-01 发布的 <b>1.8.0 / 1.8.1</b> 暂无完整日数据，未计入曲线。
+  </p>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script>
+(function(){
+  const RAW = [0,0,53,69,39,45,42,264,216,78,377,250,256,75,230,269,261,72,274,466,326,505,506,644,409,490,172,168,827,379,674,391,299,178,128,406,357,674,394,617,230,588,718];
+  const START = Date.UTC(2026,9,19);
+  const DAY = 86400000;
+
+  const RELEASES = {
+    '2026-10-19':['0.0.0-stage','0.1.1','0.1.2'],
+    '2026-10-26':['0.1.3'],
+    '2026-10-27':['0.1.4'],
+    '2026-10-29':['0.1.5','0.1.6'],
+    '2026-10-30':['0.1.7'],
+    '2026-10-31':['0.1.8'],
+    '2026-11-02':['0.1.9'],
+    '2026-11-03':['0.2.0'],
+    '2026-11-04':['0.3.0'],
+    '2026-11-06':['0.4.0'],
+    '2026-11-07':['0.5.0','0.5.1'],
+    '2026-11-08':['0.5.2'],
+    '2026-11-09':['0.6.0','0.6.1'],
+    '2026-11-10':['0.6.5','0.6.6'],
+    '2026-11-11':['0.6.7','0.6.8','0.6.9'],
+    '2026-11-12':['0.7.0'],
+    '2026-11-13':['0.8.0','0.8.1'],
+    '2026-11-16':['0.9.0','0.9.1','0.9.2','0.9.3'],
+    '2026-11-17':['0.9.5'],
+    '2026-11-18':['0.9.6','1.0.0'],
+    '2026-11-19':['1.0.1'],
+    '2026-11-20':['1.1.0'],
+    '2026-11-23':['1.1.5'],
+    '2026-11-24':['1.5.0'],
+    '2026-11-25':['1.5.1','1.5.2','1.5.3'],
+    '2026-11-26':['1.6.0'],
+    '2026-11-27':['1.7.0','1.7.1'],
+    '2026-11-29':['1.7.2','1.7.4'],
+    '2026-11-30':['1.7.5','1.7.6','1.7.7']
+  };
+
+  const N = RAW.length;
+  const TOTAL = RAW.reduce((a,b)=>a+b,0);
+  const AVG = TOTAL / RAW.length;
+  const MAX = 900;
+  const PITCH = 36;
+  const PAD_L = 8, PAD_R = 30;
+  const TOP = 118, PLOT_H = 320, PLOT_BOTTOM = TOP + PLOT_H;
+  const H = PLOT_BOTTOM + 44;
+  const W = PAD_L + N * PITCH + PAD_R;
+
+  const iso = i => new Date(START + i*DAY).toISOString().slice(0,10);
+  const xAt = i => PAD_L + PITCH/2 + i*PITCH;
+  const yAt = v => PLOT_BOTTOM - (Math.min(v,MAX)/MAX) * PLOT_H;
+  const WEEK = ['日','一','二','三','四','五','六'];
+
+  // ---- stats ----
+  let peak = 0, peakIdx = 0;
+  RAW.forEach((v,i)=>{ if(v>peak){peak=v;peakIdx=i;} });
+  const stats = document.getElementById('stats');
+  stats.innerHTML = `
+    <div class="stat hero"><div class="k">总下载量</div><div class="v">${TOTAL.toLocaleString()}</div><div class="n">${iso(0)} 起累计</div></div>
+    <div class="stat"><div class="k">日均下载</div><div class="v">${Math.round(AVG)}<small>/ 天</small></div><div class="n">共 ${N} 天</div></div>
+    <div class="stat"><div class="k">单日峰值</div><div class="v">${peak}</div><div class="n">${iso(peakIdx)}（周${WEEK[new Date(START+peakIdx*DAY).getUTCDay()]}）</div></div>
+    <div class="stat"><div class="k">发布版本</div><div class="v">48<small>个</small></div><div class="n">29 个发版日</div></div>
+    <div class="stat"><div class="k">曲线走势</div><div class="v" style="font-size:19px">持续走高</div><div class="n">后 7 日均值 ${Math.round(RAW.slice(-7).reduce((a,b)=>a+b,0)/7)}</div></div>
+  `;
+
+  // ---- y axis ----
+  const yaxis = document.getElementById('yaxis');
+  const ticks = [0,150,300,450,600,750,900];
+  yaxis.style.height = H + 'px';
+  yaxis.innerHTML = ticks.map(t=>
+    `<div class="ytick" style="top:${yAt(t)}px">${t}</div>`
+  ).join('') + `<div class="ytitle" style="top:${TOP - 4}px">下载量 / 天</div>`;
+
+  // ---- 7-day moving average ----
+  const ma = RAW.map((_,i)=>{
+    const s = Math.max(0, i-6);
+    const seg = RAW.slice(s, i+1);
+    return seg.reduce((a,b)=>a+b,0)/seg.length;
+  });
+
+  // ---- svg ----
+  const pts = RAW.map((v,i)=>[xAt(i), yAt(v)]);
+  const linePath = pts.map((p,i)=> (i? 'L':'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const areaPath = `M${pts[0][0]} ${PLOT_BOTTOM} ` + pts.map(p=>`L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ') + ` L${pts[N-1][0]} ${PLOT_BOTTOM} Z`;
+  const maPath = ma.map((v,i)=> (i? 'L':'M') + xAt(i).toFixed(1) + ' ' + yAt(v).toFixed(1)).join(' ');
+
+  let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="每日下载量曲线">`;
+  svg += `<defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity=".26"/>
+      <stop offset="72%" stop-color="#2563eb" stop-opacity=".05"/>
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+    </linearGradient>
+  </defs>`;
+
+  // grid
+  ticks.forEach(t=>{
+    svg += `<line x1="0" y1="${yAt(t)}" x2="${W - PAD_R}" y2="${yAt(t)}" stroke="${t===0?'#e2e8f0':'#f1f5f9'}" stroke-width="1"/>`;
+  });
+
+  // release markers
+  Object.keys(RELEASES).forEach(d=>{
+    const i = Math.round((Date.parse(d+'T00:00:00Z') - START)/DAY);
+    if(i<0 || i>=N) return;
+    const x = xAt(i);
+    const vs = RELEASES[d];
+    const last = vs[vs.length-1];
+    const milestone = last==='1.0.0' || last==='1.5.0';
+    const label = vs.length>1 ? `${last} +${vs.length-1}` : last;
+    svg += `<line x1="${x}" y1="${TOP-4}" x2="${x}" y2="${PLOT_BOTTOM}" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3" opacity="${milestone ? 0.55 : 0.28}"/>`;
+    svg += `<circle cx="${x}" cy="${TOP-4}" r="2.4" fill="#ef4444" opacity="${milestone ? 0.9 : 0.55}"/>`;
+    svg += `<text x="${x}" y="${TOP-12}" transform="rotate(-70 ${x} ${TOP-12})" fill="${milestone?'#dc2626':'#f87171'}" font-size="10" font-weight="${milestone?650:500}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" text-anchor="start">${label}</text>`;
+  });
+
+  // area + lines
+  svg += `<path d="${areaPath}" fill="url(#g)"/>`;
+  svg += `<path d="${maPath}" fill="none" stroke="#0d9488" stroke-width="1.6" stroke-dasharray="5 4" opacity=".8" stroke-linejoin="round"/>`;
+  svg += `<path d="${linePath}" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+  // hover guide
+  svg += `<line id="guide" x1="0" y1="${TOP}" x2="0" y2="${PLOT_BOTTOM}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 3" opacity="0"/>`;
+
+  // points + x labels
+  RAW.forEach((v,i)=>{
+    const x = xAt(i);
+    const isPeak = i===peakIdx;
+    svg += `<rect class="hit" data-i="${i}" x="${x-PITCH/2}" y="${TOP}" width="${PITCH}" height="${PLOT_H}" fill="transparent"/>`;
+    svg += `<circle class="dot" data-i="${i}" cx="${x}" cy="${yAt(v)}" r="${isPeak?3.6:2.5}" fill="#fff" stroke="#2563eb" stroke-width="1.8"/>`;
+  });
+  RAW.forEach((v,i)=>{
+    const d = new Date(START + i*DAY);
+    const x = xAt(i);
+    const m = d.getUTCMonth()+1, day = d.getUTCDate();
+    const hasRel = RELEASES[iso(i)];
+    svg += `<text x="${x}" y="${PLOT_BOTTOM+16}" text-anchor="middle" font-size="9.5" fill="${hasRel?'#ef4444':'#94a3b8'}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${m}/${day}</text>`;
+  });
+  svg += `</svg>`;
+
+  const inner = document.getElementById('inner');
+  inner.style.width = W + 'px';
+  inner.innerHTML = svg;
+
+  document.getElementById('range-tag').textContent = `${iso(0)} → ${iso(N-1)} · 共 ${N} 天`;
+  document.getElementById('scrollhint').textContent = `图表宽度 ${W}px`;
+
+  // ---- hover ----
+  const tip = document.getElementById('tip');
+  const guide = inner.querySelector('#guide');
+  const dots = [...inner.querySelectorAll('.dot')];
+  const svgEl = inner.querySelector('svg');
+
+  function show(i, ev){
+    const v = RAW[i];
+    const d = new Date(START + i*DAY);
+    const rel = RELEASES[iso(i)];
+    tip.innerHTML =
+      `<div class="d">${iso(i)} 周${WEEK[d.getUTCDay()]}</div>` +
+      `<div class="row">下载量 <b>${v}</b></div>` +
+      `<div class="row">7 日均 <b style="color:#0d9488">${Math.round(ma[i])}</b></div>` +
+      (rel ? `<div class="rel">发布 ${rel.join(' · ')}</div>` : '');
+    const r = tip.getBoundingClientRect();
+    let left = ev.clientX;
+    let top = ev.clientY - 14;
+    left = Math.max(r.width/2 + 8, Math.min(window.innerWidth - r.width/2 - 8, left));
+    top = Math.max(r.height + 10, top);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+    tip.style.opacity = '1';
+    const x = xAt(i);
+    guide.setAttribute('x1', x);
+    guide.setAttribute('x2', x);
+    guide.setAttribute('opacity', '.9');
+    dots.forEach((el,k)=>{
+      el.setAttribute('r', k===i ? 5 : (k===peakIdx?3.6:2.5));
+      el.setAttribute('fill', k===i ? '#2563eb' : '#fff');
+    });
+  }
+  function hide(){
+    tip.style.opacity = '0';
+    guide.setAttribute('opacity','0');
+    dots.forEach((el,k)=>{ el.setAttribute('r', k===peakIdx?3.6:2.5); el.setAttribute('fill','#fff'); });
+  }
+  inner.querySelectorAll('.hit').forEach(el=>{
+    el.addEventListener('mouseenter', ev=>show(+el.dataset.i, ev));
+    el.addEventListener('mousemove', ev=>show(+el.dataset.i, ev));
+  });
+  inner.addEventListener('mouseleave', hide);
+
+  // ---- drag to scroll ----
+  const sc = document.getElementById('scroller');
+  let down=false, sx=0, sl=0;
+  sc.addEventListener('mousedown', e=>{ down=true; sx=e.pageX; sl=sc.scrollLeft; sc.classList.add('dragging'); });
+  window.addEventListener('mouseup', ()=>{ down=false; sc.classList.remove('dragging'); });
+  window.addEventListener('mousemove', e=>{
+    if(!down) return;
+    const dx = e.pageX - sx;
+    if(Math.abs(dx) > 4){ sc.scrollLeft = sl - dx; hide(); }
+  });
+})();
+</script>
+</body>
+</html>
