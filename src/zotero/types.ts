@@ -178,6 +178,8 @@ export type JournalTagsOutcome =
 
 /** 条目下的一个附件。 */
 export interface ZoteroAttachment {
+  /** Canonical Zotero item URI for excerpt backlinks. */
+  uri?: string
   key: string
   title: string
   /** 磁盘文件名，如 `paper.pdf`；缺失时为空串。 */
@@ -277,6 +279,8 @@ export interface ZoteroWebPosition {
  * 覆盖 Zotero 的六种标注类型；高亮与划线可互转，展示时以当前类型为准。
  */
 export interface ZoteroAnnotation {
+  /** Canonical Zotero attachment URI for native note backlinks. */
+  attachmentURI?: string
   key: string
   /** 所属附件 key；用于判断标注是否落在当前展示全文的那份 PDF 上。 */
   attachmentKey: string

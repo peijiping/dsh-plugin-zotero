@@ -29,6 +29,7 @@ import type { ZoteroNote } from '../zotero/types'
 import { ApiFailure, createNote, deleteNote, fetchNoteRaw, updateNote } from './api'
 import { ChatIcon } from './actionIcons'
 import { ChildKindIcon } from './itemType'
+import { useNoteAnnotations } from './NoteAnnotationContext'
 import { NoteEditor, type NoteEditorHandle } from './NoteEditor'
 import { createNoteAutosave } from './noteAutosave'
 import { tpl, type Translate } from './locales'
@@ -117,6 +118,7 @@ function NoteComposer({
   onKey(key: string): void
 }): ReactElement {
   const editor = useRef<NoteEditorHandle | null>(null)
+  const { context: annotationContext } = useNoteAnnotations()
   const root = useRef<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [notice, setNotice] = useState<string | null>(null)
@@ -202,6 +204,8 @@ function NoteComposer({
     if (!await flush() || !alive.current) return
     // 等保存期间若用户又回到编辑器，继续编辑，不打断光标。
     if (root.current?.contains(document.activeElement)) return
+    // Reading annotations in the same reader must not dismiss the append target.
+    if (annotationContext?.keepComposerOnBlur()) return
     onCancel()
   }
 

@@ -26,6 +26,7 @@ import type { InputActions } from './inline'
 import { ensureItemTitle, rememberItemTitle, useItemTitle } from './itemTitles'
 import { dicts, NS, type Translate } from './locales'
 import { resetPaneStore, showToast } from './paneStore'
+import { NOTE_EVIDENCE_EVENT, noteAnnotationTarget } from './noteAnnotation'
 import { EVIDENCE_LINK_PREFIX, evidenceFromHref, type EvidenceTarget } from './evidence'
 import { linkEvidenceAnswers } from './answerEvidenceLinks'
 import { loadReviewEvidence, parseReviewEvidenceHref, type ReviewEvidenceRef } from './reviewEvidence'
@@ -233,9 +234,17 @@ export function apply(ctx: ClientContext): void {
       if (target === null) showToast(t('review.evidenceUnavailable'))
       else openEvidence(target)
     }
+    function onNoteEvidence(event: Event): void {
+      const encoded = (event as CustomEvent<unknown>).detail
+      if (typeof encoded !== 'string') return
+      const target = noteAnnotationTarget(encoded)
+      if (target) openEvidence({...target, id:`N-${target.key}`})
+    }
+    document.addEventListener(NOTE_EVIDENCE_EVENT, onNoteEvidence)
     document.addEventListener('click', onEvidenceClick, true)
     document.addEventListener('auxclick', onEvidenceClick, true)
     return () => {
+      document.removeEventListener(NOTE_EVIDENCE_EVENT, onNoteEvidence)
       document.removeEventListener('click', onEvidenceClick, true)
       document.removeEventListener('auxclick', onEvidenceClick, true)
     }

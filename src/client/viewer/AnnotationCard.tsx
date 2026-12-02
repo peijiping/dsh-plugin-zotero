@@ -15,6 +15,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactElement, type RefObject } from 'react'
 
+import { useNoteAnnotations } from '../NoteAnnotationContext'
 import { ANNOTATION_COLORS } from '../../zotero/palette'
 import type { ZoteroAnnotation, ZoteroAnnotationPatch } from '../../zotero/types'
 import { hasComment, parseComment } from '../annotationComment'
@@ -83,6 +84,7 @@ export function AnnotationCard({
   onChanged,
 }: Props): ReactElement {
   /** 任何一次写入失败的原因，就地摊在卡片底部。 */
+  const noteAnnotations = useNoteAnnotations()
   const [notice, setNotice] = useState<string | null>(null)
   /** 换色 / 换类型 / 删除正在路上：期间禁掉对应操作按钮。 */
   const [busy, setBusy] = useState(false)
@@ -172,6 +174,7 @@ export function AnnotationCard({
         </div>
       )}
 
+      <div style={rowStyle}>
       {canEdit && (
         <button
           type="button"
@@ -185,6 +188,18 @@ export function AnnotationCard({
           {t(annotation.type === 'highlight' ? 'annotation.toUnderline' : 'annotation.toHighlight')}
         </button>
       )}
+
+      <button type="button"
+        disabled={!noteAnnotations.canAppend || busy || (!annotation.text.trim() && !hasComment(annotation.comment))}
+        title={t(noteAnnotations.canAppend ? 'note.addAnnotation' : 'note.openToAdd')}
+        style={{ ...smallButtonStyle, opacity: noteAnnotations.canAppend ? 1 : 0.45 }}
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => {
+          if (noteAnnotations.append(annotation)) showToast(t('note.annotationAdded'))
+        }}>
+        {t('note.addAnnotation')}
+      </button>
+      </div>
 
       {notice !== null && (
         <div role="alert" style={noticeStyle}>

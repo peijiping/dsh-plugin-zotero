@@ -1120,6 +1120,19 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
           x={selection.x}
           y={selection.y}
           onInsert={(text) => onInsertExcerpt(text, selectionLocation(text))}
+          noteSelections={source !== null && !loading ? async (text) => {
+            const range = rangeRef.current?.cloneRange()
+            const container = scrollRef.current
+            if (!range || !container || !pdf) throw new Error('Selection unavailable')
+            const location = selectionLocation(text)
+            const drafts = await draftsFromSelection({range, pdf, pagesRoot:container,
+              viewportOf: page => viewerApiRef.current?.viewer.getPageView(page - 1)?.viewport ?? null,
+              annotationType:'highlight', annotationColor:'#ffd400'})
+            if (drafts.length === 0) throw new Error('Selection unavailable')
+            return drafts.map(draft => ({text:drafts.length === 1 ? text : draft.annotationText, attachmentKey:source.attachmentKey,
+              page:(draft.position?.pageIndex ?? 0) + 1, pageLabel:draft.annotationPageLabel,
+              position:draft.position, pdfRange:drafts.length === 1 ? location.pdfRange : undefined}))
+          } : undefined}
           onDismiss={() => {
             rangeRef.current = null
             setSelection(null)

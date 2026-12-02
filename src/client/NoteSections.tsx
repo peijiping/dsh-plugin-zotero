@@ -4,6 +4,7 @@ import { isBibliographicItem } from '../zotero/bibliography'
 import { fetchNotes } from './api'
 import { libraryOfItem } from './library'
 import { tpl, type Translate } from './locales'
+import { ActiveNoteContext } from './NoteAnnotationContext'
 import { NoteList, notePreview } from './NoteList'
 import { setInfoSection, useInfoSections } from './viewStateStore'
 
@@ -102,7 +103,7 @@ export function NoteSections({ t, detail, active, onInsert, onChanged }: {
   }
 
   return (
-    <div>
+    <ActiveNoteContext.Provider value={active}><div>
       <input type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder={t('note.search')} aria-label={t('note.search')} style={{ boxSizing: 'border-box', width: '100%', padding: '9px 10px', borderRadius: 6, border: '1px solid color-mix(in srgb, CanvasText 15%, transparent)', background: 'Canvas', color: 'CanvasText' }} />
       <Section t={t} label={t('note.itemNotes')} count={itemNotes.length} open={sections.notes} onToggle={() => toggle('notes')} onCreate={detail.writeEnabled && parentItem !== null ? () => create('notes') : undefined} composing={composing === 'notes'}>
         {itemNotes.length === 0 && composing !== 'notes' && <p style={{ opacity: 0.6 }}>{t('detail.noNotes')}</p>}
@@ -115,6 +116,6 @@ export function NoteSections({ t, detail, active, onInsert, onChanged }: {
         <NoteList key={library} t={t} notes={current?.notes ?? []} parentItem={null} standaloneLibrary={library} canWrite={detail.writeEnabled} composing={composing === 'allNotes'} onComposingChange={(open) => setComposing(open ? 'allNotes' : null)} onInsert={onInsert} onChanged={changed} />
         {current && current.notes.length < current.total && <button type="button" disabled={loading} onClick={() => setLimit((value) => value + PAGE_SIZE)} style={{ width: '100%', padding: 7, color: 'inherit', background: 'transparent', border: '1px solid color-mix(in srgb, CanvasText 15%, transparent)', borderRadius: 6 }}>{tpl(t('note.more'), { count: current.total - current.notes.length })}</button>}
       </Section>
-    </div>
+    </div></ActiveNoteContext.Provider>
   )
 }

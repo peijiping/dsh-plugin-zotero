@@ -34,6 +34,7 @@ import {
 
 import type { JournalTags, ZoteroAnnotation, ZoteroItemDetail, ZoteroNote } from '../zotero/types'
 import { isBibliographicItem, isBibliographyStyle, type BibliographyStyle } from '../zotero/bibliography'
+import { useNoteAnnotations } from './NoteAnnotationContext'
 import { AnnotationList } from './AnnotationList'
 import type { AnnotationFilter } from './annotationRuns'
 import { bibliographyStyles, formatBibliography } from './bibliography'
@@ -339,7 +340,8 @@ export function InfoPanel({
 
   // 点浮层外 / 按 Esc 收起。根节点同时包着触发按钮与浮层，点它不会被判成
   // 「外面」，交给 `onToggle` 自己开合。
-  useDismiss(open, rootRef, onClose, { pinned })
+  const { canAppend: hasOpenNote } = useNoteAnnotations()
+  useDismiss(open, rootRef, onClose, { pinned: pinned || hasOpenNote })
 
   // 「加入对话」在 zh / en 下宽度不同；写死 left 或 paddingLeft 必错。
   // 量整行宽度上报，由 ItemDetail 写成 CSS 变量给工具条。

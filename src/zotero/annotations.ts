@@ -10,6 +10,7 @@ import type { ZoteroFulltext, ZoteroTagRef, ZoteroWebPosition } from './types.js
 
 /** Host 侧归一化后的标注。 */
 export interface RawAnnotation {
+  attachmentURI?: string
   key: string
   attachmentKey: string
   type: string

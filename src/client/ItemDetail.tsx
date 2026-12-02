@@ -16,6 +16,9 @@ import { fetchFulltext, fileUrl, openInZotero, snapshotUrl } from './api'
 import { isLocatable, type AnnotationFilter } from './annotationRuns'
 import type { EvidenceLocation, EvidenceTarget } from './evidence'
 import type { AttachmentCitation } from './cite'
+import { NoteAnnotationProvider } from './NoteAnnotationContext'
+import { libraryOfItem } from './library'
+import { NOTE_EVIDENCE_EVENT } from './noteAnnotation'
 import { InfoPanel } from './InfoPanel'
 import { itemTypeLabel } from './itemType'
 import type { InsertOutcome } from './inline'
@@ -122,7 +125,10 @@ function attachmentSource(attachment: ZoteroItemDetail['attachments'][number]): 
   return source
 }
 
-export function ItemDetail({ t, detail, evidence, onInsertItem, onInsertExcerpt, onInsertFulltext, onInsertTranslation, onInsertAnnotation, onInsertNote, onChanged, onOpenItem, onRefresh, onInsertShot, onDigest }: Props): ReactElement {
+export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem, onInsertExcerpt, onInsertFulltext, onInsertTranslation, onInsertAnnotation, onInsertNote, onChanged, onOpenItem, onRefresh, onInsertShot, onDigest }: Props): ReactElement {
+  const [noteEvidence, setNoteEvidence] = useState<EvidenceTarget>()
+  useEffect(() => { setNoteEvidence(undefined) }, [externalEvidence, detail.key])
+  const evidence = noteEvidence ?? externalEvidence
   const [infoOpen, setInfoOpen] = useState(false)
   const [outlineOpen, setOutlineOpen] = useState(false)
   const [outline, setOutline] = useState<OutlineState>({ documentKey: '', items: null })
@@ -458,7 +464,19 @@ export function ItemDetail({ t, detail, evidence, onInsertItem, onInsertExcerpt,
   const status = reviewPosition?.target === evidence ? reviewPosition?.status : undefined
 
   return (
-    <div style={{ ...rootStyle, '--dsh-zp-topbar-pad': `${topbarPad}px` } as CSSProperties}>
+    <NoteAnnotationProvider key={`${libraryOfItem(detail.key)}:${detail.key}`} detail={readingDetail} navigate={(target) => {
+      const annotation = target.library === libraryOfItem(detail.key) && detail.annotations.find(item => item.key === target.annotationKey && item.attachmentKey === target.attachmentKey)
+      if (annotation) locateAnnotation(annotation)
+      else if (target.library === libraryOfItem(detail.key)
+        && (target.key === detail.key || attachments.some(item => item.key === target.attachmentKey))) {
+        setNoteEvidence({...target, key:detail.key, id:`N-${detail.key}`})
+      } else {
+        // Preserve long excerpts when opening their source in another reader.
+        document.dispatchEvent(new CustomEvent(NOTE_EVIDENCE_EVENT, {
+          detail:encodeURIComponent(JSON.stringify({dsh:target})),
+        }))
+      }
+    }}><div style={{ ...rootStyle, '--dsh-zp-topbar-pad': `${topbarPad}px` } as CSSProperties}>
       {evidence?.review !== undefined && (status === 'page' || status === 'excerpt') && (
         <details key={evidence.id} open style={reviewExcerptStyle}>
           <summary>
@@ -548,7 +566,7 @@ export function ItemDetail({ t, detail, evidence, onInsertItem, onInsertExcerpt,
         })}
         onRowWidth={handleRowWidth}
       />
-    </div>
+    </div></NoteAnnotationProvider>
   )
 }
 

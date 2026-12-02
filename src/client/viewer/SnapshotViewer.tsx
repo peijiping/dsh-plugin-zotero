@@ -522,6 +522,7 @@ export function SnapshotViewer({
           x={bar.x}
           y={bar.y}
           onInsert={(text) => onInsertExcerpt(text, evidenceLocation(text))}
+          noteSelections={source ? text => [{...evidenceLocation(text), attachmentKey:source.attachmentKey, text}] : undefined}
           onDismiss={() => {
             selectionRef.current = null
             setSelection(null)

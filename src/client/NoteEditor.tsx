@@ -24,6 +24,7 @@
 
 import {
   forwardRef,
+  useContext,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -32,6 +33,9 @@ import {
   type ReactElement,
 } from 'react'
 
+import { createPortal } from 'react-dom'
+import { ActiveNoteContext, useNoteAnnotations } from './NoteAnnotationContext'
+import { noteAnnotationTarget } from './noteAnnotation'
 import { type Translate } from './locales'
 
 /** 高亮色：与 {@link NOTE_CSS} 里 `.highlight` 的底色一致，取值时按 rgb 认回来。 */
@@ -129,6 +133,10 @@ function readHtml(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement
   for (const node of clone.querySelectorAll('[contenteditable]')) node.removeAttribute('contenteditable')
   for (const node of clone.querySelectorAll('[draggable]')) node.removeAttribute('draggable')
+  for (const node of clone.querySelectorAll('[data-annotation]')) {
+    node.removeAttribute('tabindex')
+    node.removeAttribute('role')
+  }
   wrapLoose(clone)
   return normalizeHtml(clone.innerHTML)
 }
@@ -140,6 +148,10 @@ function decorate(root: HTMLElement): void {
   for (const node of root.querySelectorAll(ATOMIC)) {
     node.setAttribute('contenteditable', 'false')
     if (node instanceof HTMLElement) node.draggable = false
+    if (node.hasAttribute('data-annotation') && noteAnnotationTarget(node.getAttribute('data-annotation') ?? '')) {
+      node.setAttribute('tabindex', '0')
+      node.setAttribute('role', 'button')
+    }
   }
 }
 
@@ -180,6 +192,82 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   ref,
 ): ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null)
+  const internalEdit = useRef(false)
+  const activeNote = useContext(ActiveNoteContext)
+  const { context } = useNoteAnnotations()
+  const targets = context?.targets
+  const callbacks = useRef({ onDirty, onCommit })
+  callbacks.current = { onDirty, onCommit }
+  const [reference, setReference] = useState<HTMLElement | null>(null)
+  const target = useRef({ append(fragment: string) {
+    const root = rootRef.current
+    if (!root) return
+    // Native notes may wrap the complete document in a schema container.
+    const body = root.querySelector(':scope > div[data-schema-version]') ?? root
+    root.focus()
+    const range = document.createRange()
+    range.selectNodeContents(body)
+    range.collapse(false)
+    const selection = document.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    // Use the browser edit transaction so Ctrl+Z can undo the append.
+    let inserted = false
+    const insertion = document.createElement('div')
+    insertion.innerHTML = fragment
+    // Make backlinks atomic before the browser inserts multi-line content.
+    decorate(insertion)
+    internalEdit.current = true
+    try {
+      // insertHTML merges its first paragraph into the current paragraph. Start a
+      // new paragraph first so both annotations and excerpts remain separate.
+      const hasContent = (body.textContent ?? '').trim() !== '' || body.querySelector('img, figure') !== null
+      const separated = !hasContent || document.execCommand('insertParagraph', false)
+      if (separated) inserted = document.execCommand('insertHTML', false, insertion.innerHTML)
+    } catch { /* DOM fallback below. */ }
+    finally { internalEdit.current = false }
+    if (!inserted) body.insertAdjacentHTML('beforeend', fragment)
+    decorate(root)
+    body.lastElementChild?.scrollIntoView({ block: 'nearest' })
+    callbacks.current.onDirty()
+    callbacks.current.onCommit?.()
+  } })
+  useEffect(() => {
+    if (!activeNote || !targets) return
+    return targets.register(target.current)
+  }, [activeNote, targets])
+  useEffect(() => { if (!activeNote) setReference(null) }, [activeNote])
+  useEffect(() => {
+    if (!reference) return
+    const dismiss = (event: Event) => {
+      const node = event.target as Node | null
+      if (node && (reference.contains(node) || popup.current?.contains(node))) return
+      setReference(null)
+    }
+    const keydown = (event: KeyboardEvent) => { if (event.key === 'Escape') setReference(null) }
+    document.addEventListener('pointerdown', dismiss, true)
+    document.addEventListener('keydown', keydown)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true)
+      document.removeEventListener('keydown', keydown)
+    }
+  }, [reference])
+  const popup = useRef<HTMLDivElement | null>(null)
+  const [popupPosition, setPopupPosition] = useState({ left: 0, top: 0 })
+  useEffect(() => {
+    if (!reference) return
+    const position = () => {
+      const box = reference.getBoundingClientRect()
+      setPopupPosition({ left: Math.max(8, Math.min(box.left, window.innerWidth - 260)), top: Math.max(8, Math.min(box.top - 40, window.innerHeight - 50)) })
+    }
+    position()
+    window.addEventListener('scroll', position, true)
+    window.addEventListener('resize', position)
+    return () => {
+      window.removeEventListener('scroll', position, true)
+      window.removeEventListener('resize', position)
+    }
+  }, [reference])
   const initialized = useRef(false)
   const [active, setActive] = useState<Record<string, boolean>>({})
   /** 与 `active` 同步的镜像：`selectionchange` 里比对用，避免闭包读到旧值。 */
@@ -280,7 +368,39 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   )
 
   return (
-    <div style={shellStyle}>
+    <div style={shellStyle} onFocusCapture={() => targets?.select(target.current)}>
+      {reference && context && createPortal(<div ref={popup} role="group" aria-label={t('note.annotationActions')}
+        style={{ position: 'fixed', ...popupPosition, zIndex: 10000, display: 'flex', gap: 6, padding: 6, border: '1px solid rgba(127,127,127,0.3)', borderRadius: 6, background: 'Canvas', color: 'CanvasText', boxShadow: '0 4px 16px rgba(0,0,0,0.2)' }}
+        onMouseDown={event => event.preventDefault()}>
+        <button type="button" onClick={() => {
+          const location = noteAnnotationTarget(reference.getAttribute('data-annotation') ?? '')
+          if (location) context.navigate(location)
+          setReference(null)
+        }}>{t('note.goToAnnotation')}</button>
+        <button type="button" onClick={() => {
+          // Unwrap only the selected backlink; preserve its text and surrounding citation.
+          const root = rootRef.current
+          if (!root || !root.contains(reference)) { setReference(null); return }
+          root.focus()
+          const range = document.createRange()
+          range.selectNode(reference)
+          const selection = document.getSelection()
+          selection?.removeAllRanges()
+          selection?.addRange(range)
+          let replaced = false
+          internalEdit.current = true
+          try { replaced = document.execCommand('insertHTML', false, reference.innerHTML) } catch { /* DOM fallback below. */ }
+          finally { internalEdit.current = false }
+          if (!replaced) reference.replaceWith(...Array.from(reference.childNodes))
+          setReference(null)
+          // Chromium can finish a native edit after its synchronous input callback.
+          // Capture once the edit transaction has settled, including removal of the popup.
+          queueMicrotask(() => {
+            callbacks.current.onDirty()
+            callbacks.current.onCommit?.()
+          })
+        }}>{t('note.unlinkAnnotation')}</button>
+      </div>, document.body)}
       <style>{EDITOR_CSS}</style>
       <div style={toolbarStyle} role="toolbar" aria-label={ariaLabel ?? t('note.new')}>
         {tools.map((tool) => (
@@ -309,7 +429,21 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         aria-label={ariaLabel ?? t('note.new')}
         data-placeholder={placeholder ?? ''}
         style={{ ...bodyStyle, minHeight }}
-        onInput={onDirty}
+        onClick={event => {
+          const node = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-annotation]') : null
+          if (node && noteAnnotationTarget(node.getAttribute('data-annotation') ?? '')) {
+            event.preventDefault()
+            event.stopPropagation()
+            setReference(node)
+          } else setReference(null)
+        }}
+        onKeyDown={event => {
+          if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLElement && event.target.hasAttribute('data-annotation')) {
+            event.preventDefault()
+            setReference(event.target)
+          }
+        }}
+        onInput={() => { if (internalEdit.current) return; if (rootRef.current) decorate(rootRef.current); setReference(null); onDirty() }}
         onBlur={() => {
           onDirty()
           onCommit?.()
@@ -360,6 +494,8 @@ const EDITOR_CSS = `
 .dsh-zpn-body:focus { outline: none; }
 /* 编辑期的锚点节点：看起来像原文，但不让光标进去。 */
 .dsh-zpn-body [contenteditable="false"] { cursor: default; }
+.dsh-zpn-body [data-annotation] { cursor: pointer; }
+.dsh-zpn-body [data-annotation]:hover, .dsh-zpn-body [data-annotation]:focus { outline: 1px dashed #508cff; }
 `
 
 const shellStyle = {

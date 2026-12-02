@@ -163,6 +163,7 @@ interface RawItem {
     numItems?: number
   }
   links?: {
+    alternate?: { href?: string }
     enclosure?: RawEnclosure
   }
   data?: RawItemData
@@ -360,6 +361,7 @@ async function getRelatedItems(relations: RawItemData['relations'], selfKey: str
 
 function toAttachment(raw: RawItem): ZoteroAttachment {
   return {
+    uri: raw.links?.alternate?.href,
     key: raw.key,
     title: attachmentTitle(raw),
     filename: raw.data?.filename ?? '',
@@ -1688,6 +1690,7 @@ function toAnnotation(raw: RawItem): RawAnnotation | null {
   return {
     key: raw.key,
     attachmentKey: parentKeyOf(raw),
+    attachmentURI: raw.links?.alternate?.href?.replace(/\/items\/[^/]+$/u, `/items/${parentKeyOf(raw)}`),
     type,
     text: data.annotationText ?? '',
     comment: data.annotationComment ?? '',
@@ -2000,6 +2003,7 @@ export async function getItemDetail(key: string, style: string): Promise<ZoteroI
   const annotations: ZoteroAnnotation[] = anchorAnnotations(rawAnnotations, fulltext).map((annotation) => ({
     key: annotation.key,
     attachmentKey: annotation.attachmentKey,
+    attachmentURI: annotation.attachmentURI,
     type: annotation.type,
     text: annotation.text,
     comment: annotation.comment,

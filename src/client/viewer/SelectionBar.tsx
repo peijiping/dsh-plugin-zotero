@@ -9,8 +9,10 @@
  * 浮条飘在正文上，能少一个常驻控件就少一个。
  */
 
-import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
 
+import { useNoteAnnotations } from '../NoteAnnotationContext'
+import type { NoteSelection } from '../noteAnnotation'
 import { ANNOTATION_COLORS } from '../../zotero/palette'
 import { ChatIcon, CopyIcon, TranslateIcon } from '../actionIcons'
 import { writeClipboard } from '../clipboard'
@@ -46,17 +48,51 @@ interface Props {
   y: number
   onInsert(text: string): void
   onDismiss(): void
+  noteSelections?(text: string): NoteSelection[] | Promise<NoteSelection[]>
   /** 原生选区所在的正文容器；快照的 iframe 选区仍由桥接消息维护。 */
   selectionRoot?: RefObject<HTMLElement>
   annotate?: Annotate
   translate?: TranslateAction
 }
 
-export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot, annotate, translate }: Props): ReactElement {
+export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot, annotate, translate, noteSelections }: Props): ReactElement {
+  const notes = useNoteAnnotations()
+  const [addingToNote, setAddingToNote] = useState(false)
+  const currentText = useRef(text)
+  currentText.current = text
   const barRef = useRef<HTMLDivElement>(null)
   const [type, setType] = useState<MarkType>('highlight')
   const [comment, setComment] = useState('')
   const [commentOpen, setCommentOpen] = useState(false)
+
+  // Keep the added action reachable near page edges and with cross-page selections.
+  useLayoutEffect(() => {
+    const bar = barRef.current
+    const parent = bar?.offsetParent
+    if (!bar || !(parent instanceof HTMLElement)) return
+    const place = () => {
+      const bounds = parent.getBoundingClientRect()
+      const width = bar.offsetWidth
+      const height = bar.offsetHeight
+      const left = Math.max(8, bounds.left)
+      const right = Math.min(window.innerWidth - 8, bounds.right)
+      const top = Math.max(8, bounds.top)
+      const bottom = Math.min(window.innerHeight - 8, bounds.bottom)
+      bar.style.transform = 'none'
+      bar.style.left = `${Math.max(left, Math.min(bounds.left + x - width / 2, right - width)) - bounds.left}px`
+      bar.style.top = `${Math.max(top, Math.min(bounds.top + y - height * 1.3, bottom - height)) - bounds.top}px`
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(bar)
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [x, y])
 
   useEffect(() => {
     const root = selectionRoot?.current
@@ -108,12 +144,31 @@ export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot
         className={softButtonClass(active)}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => setType(value)}
-        disabled={annotate?.busy === true}
+        disabled={annotate?.busy === true || addingToNote}
         style={{ ...chipStyle, ...(active ? chipActiveStyle : null) }}
       >
         {t(value === 'highlight' ? 'annotation.type.highlight' : 'annotation.type.underline')}
       </button>
     )
+  }
+
+  function noteButton(): ReactElement {
+    const disabled = !notes.canAppend || addingToNote || text.trim() === ''
+    return <button type="button" className={SOFT_BUTTON_CLASS}
+      disabled={disabled} title={t(notes.canAppend ? 'note.addSelection' : 'note.openToAdd')}
+      style={{...chipStyle, opacity:disabled ? 0.45 : 1}}
+      onMouseDown={event => event.preventDefault()}
+      onClick={async () => {
+        if (!noteSelections || disabled) return
+        setAddingToNote(true)
+        try {
+          const appended = await notes.appendSelections(() => noteSelections(text))
+          showToast(t(appended ? 'note.selectionAdded' : 'note.openToAdd'))
+          if (appended && currentText.current === text) onDismiss()
+        } catch {
+          showToast(t('note.selectionUnavailable'))
+        } finally { setAddingToNote(false) }
+      }}>{t('note.addSelection')}</button>
   }
 
   return (
@@ -133,7 +188,7 @@ export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot
               type="button"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => mark(color)}
-              disabled={annotate.busy}
+              disabled={annotate.busy || addingToNote}
               title={t('annotation.markHint')}
               style={{ ...swatchStyle, background: color }}
               aria-label={color}
@@ -149,6 +204,7 @@ export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot
           >
             {t('annotation.commentQuickShort')}
           </button>
+          {noteSelections && noteButton()}
         </div>
       )}
       {annotate !== undefined && commentOpen && (
@@ -170,6 +226,7 @@ export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot
         </div>
       )}
       <div style={groupStyle}>
+        {annotate === undefined && noteSelections && noteButton()}
         <button type="button" className={NEUTRAL_BUTTON_CLASS} onClick={copy} style={toolButtonStyle}>
           <CopyIcon />
           {t('action.copy')}

@@ -30,7 +30,7 @@ import { AnnotationCommentIcon } from './AnnotationCommentIcon'
 import { OUTLINE_ANCHOR_ATTR, offsetIndexAt, parseHtmlHeadings, parseMarkdownHeadings } from './outline'
 import { SelectionBar } from './SelectionBar'
 import { TranslationCard, isInsideTranslation } from './TranslationCard'
-import { revealQuote } from './evidenceSelection'
+import { offsetsWithin, revealOffsets, revealQuote } from './evidenceSelection'
 import { useTranslation } from './useTranslation'
 import type { DocumentRendererProps, OutlineTarget } from './types'
 
@@ -384,7 +384,9 @@ export function TextViewer({
     locate,
     goToEvidence: (target) => {
       const root = contentRef.current
-      if (root !== null && target.quote && revealQuote(root, target.quote, false, target.review !== undefined)) return true
+      if (root !== null && target.quote && (
+        (target.pdfRange && revealOffsets(root, target.pdfRange, target.quote))
+        || revealQuote(root, target.quote, false, target.review !== undefined))) return true
       if (target.anchor === undefined || root === null) return false
       const found = noteParsed !== null
         ? root.querySelector(`[${OUTLINE_ANCHOR_ATTR}="${target.anchor}"]`) !== null
@@ -462,6 +464,10 @@ export function TextViewer({
           x={selection.x}
           y={selection.y}
           onInsert={(text) => onInsertExcerpt(text, { quote: text.slice(0, 240) })}
+          noteSelections={fulltext?.attachmentKey ? text => {
+            const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : undefined
+            return [{text, attachmentKey:fulltext.attachmentKey, pdfRange:range && contentRef.current ? offsetsWithin(contentRef.current, range) : undefined}]
+          } : undefined}
           onDismiss={() => setSelection(null)}
           translate={{ onTranslate: translation.open }}
         />
