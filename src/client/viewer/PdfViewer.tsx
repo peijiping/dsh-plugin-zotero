@@ -43,6 +43,7 @@ import { pageActiveIndex } from './outline'
 import { readPdfOutline } from './pdfOutline'
 import { followPdfTextSelection } from './pdfTextSelection'
 import { alignPdfSelectionBackground } from './pdfSelectionBackground'
+import { pdfSelectionAnchor } from './pdfSelectionAnchor'
 import { PDF_ASSET_BASE, PDF_CSS } from './pdfjs'
 import type { EvidenceLocation, EvidenceTarget } from '../evidence'
 import { offsetsWithin, revealOffsets, revealQuote } from './evidenceSelection'
@@ -844,7 +845,7 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
       setSelection(null)
       return
     }
-    const rect = range.getBoundingClientRect()
+    const rect = pdfSelectionAnchor(selectionObject, range)
     const rootRect = root.getBoundingClientRect()
     rangeRef.current = range.cloneRange()
     setSelection({
