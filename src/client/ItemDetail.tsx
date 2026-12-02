@@ -194,6 +194,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
   const isNote = detail.itemType === 'note'
   const attachments = detail.attachments
   const attachment = attachments.find((item) => item.key === selectedKey)
+    ?? attachments.find((item) => item.key === detail.key)
     ?? attachments.find((item) => item.key === detail.fulltext?.attachmentKey)
     ?? attachments.find((item) => isPdf({ contentType: item.contentType, ext: extensionOf(item.filename || item.title) }))
     ?? attachments[0]

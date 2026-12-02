@@ -1960,9 +1960,10 @@ export async function getItemDetail(key: string, style: string): Promise<ZoteroI
   const isAttachment = itemType === 'attachment'
   const noteParentItem = noteParentKeyOf(raw)
 
-  // 顶层条目可能是附件本身（直接导入的 PDF），此时把自己也算作附件。
+  // 子附件与父文献共用附件、笔记列表；独立附件没有父条目，只展示自身。
+  const childrenKey = isAttachment ? noteParentItem : key
   const [children, rawAnnotations, collections, related, owner] = await Promise.all([
-    isAttachment ? Promise.resolve<RawItem[]>([]) : getItemChildren(key),
+    childrenKey === null ? Promise.resolve<RawItem[]>([]) : getItemChildren(childrenKey),
     itemType === 'note' ? Promise.resolve<RawAnnotation[]>([]) : getItemAnnotations(key),
     cachedCollections().catch(() => [] as ZoteroCollection[]),
     getRelatedItems(data.relations, raw.key),
@@ -1970,14 +1971,13 @@ export async function getItemDetail(key: string, style: string): Promise<ZoteroI
   ])
   const childAttachments = children.filter((c) => c.data?.itemType === 'attachment')
   const attachments =
-    isAttachment ? [toAttachment(raw), ...childAttachments.map(toAttachment)] : childAttachments.map(toAttachment)
+    isAttachment
+      ? [toAttachment(raw), ...childAttachments.filter((child) => child.key !== raw.key).map(toAttachment)]
+      : childAttachments.map(toAttachment)
 
   // 笔记是子条目（itemType=note）；条目本身就是笔记时（独立笔记），正文即自身。
   const childNotes = children.filter((c) => c.data?.itemType === 'note')
-  const noteItems = isAttachment && noteParentItem !== null
-    ? (await getItemChildren(noteParentItem)).filter((c) => c.data?.itemType === 'note')
-    : childNotes
-  const notes = (itemType === 'note' ? [raw] : noteItems).map(toNote)
+  const notes = (itemType === 'note' ? [raw] : childNotes).map(toNote)
 
   // 候选顺序：PDF 优先，其余附件随后；逐份尝试直到拿到全文。
   const candidates =
