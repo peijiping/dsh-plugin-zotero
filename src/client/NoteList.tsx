@@ -28,6 +28,7 @@ import { Button } from './ui'
 import type { ZoteroNote } from '../zotero/types'
 import { ApiFailure, createNote, deleteNote, fetchNoteRaw, updateNote } from './api'
 import { ChatIcon } from './actionIcons'
+import { ChildKindIcon } from './itemType'
 import { NoteEditor, type NoteEditorHandle } from './NoteEditor'
 import { createNoteAutosave } from './noteAutosave'
 import { tpl, type Translate } from './locales'
@@ -408,7 +409,7 @@ function NoteItem({
     <div style={{ marginBottom: 10, border: '1px solid color-mix(in srgb, CanvasText 14%, transparent)', borderRadius: 7, overflow: 'hidden', background: 'Canvas' }}>
       <div style={noteRowStyle}>
         <button type="button" onClick={toggle} style={noteHeaderStyle} aria-expanded={open} title={note.title}>
-          <span style={{ flexShrink: 0, opacity: 0.55 }}>{open ? '▾' : '▸'}</span>
+          <span style={{ display: 'flex', flexShrink: 0, alignSelf: 'center' }}><ChildKindIcon kind="note" /></span>
           <span style={{ flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note.title}</span>
           {note.truncated && <span style={{ opacity: 0.55, flexShrink: 0 }}>{t('detail.noteTruncated')}</span>}
         </button>
