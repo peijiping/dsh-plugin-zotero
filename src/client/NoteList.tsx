@@ -21,7 +21,7 @@
  * 渲染，所以开合状态用 `composing` / `onComposingChange` 受控传入。
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 
 import { Button } from './ui'
 
@@ -69,7 +69,9 @@ export function NoteList({
   onChanged,
 }: Props): ReactElement {
   const [newNoteKey, setNewNoteKey] = useState<string | null>(null)
+  const [openNoteKey, setOpenNoteKey] = useState<string | null>(null)
   useEffect(() => { if (!composing) setNewNoteKey(null) }, [composing])
+  useEffect(() => { if (composing) setOpenNoteKey(null) }, [composing])
   return (
     <div>
       <style>{NOTE_CSS}</style>
@@ -84,10 +86,13 @@ export function NoteList({
           t={t}
           note={note}
           canWrite={canWrite}
+          open={!composing && openNoteKey === note.key}
           onInsert={onInsert}
           onChanged={onChanged}
-          // 展开一条笔记就先把新建框收掉：两个编辑器同时开着只会互相打岔。
-          onOpenEditor={() => onComposingChange(false)}
+          onOpenChange={(open) => {
+            setOpenNoteKey(open ? note.key : null)
+            if (open) onComposingChange(false)
+          }}
         />
       ))}
     </div>
@@ -238,18 +243,19 @@ function NoteItem({
   t,
   note,
   canWrite,
+  open,
   onInsert,
   onChanged,
-  onOpenEditor,
+  onOpenChange,
 }: {
   t: Translate
   note: ZoteroNote
   canWrite: boolean
+  open: boolean
   onInsert(note: ZoteroNote): void
   onChanged(): void
-  onOpenEditor(): void
+  onOpenChange(open: boolean): void
 }): ReactElement {
-  const [open, setOpen] = useState(false)
   /** 原始 HTML：只在展开且可写时按需取一次，之后由编辑器持有。 */
   const [raw, setRaw] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -278,12 +284,12 @@ function NoteItem({
     }
   }, [])
 
-  // 卸载前最后冲一次盘。
-  //
-  // 收起、切换条目、关浮层都有 blur 兜着，但**按 Esc 关浮层不会**——DOM 直接被移除，
-  // 不派发 blur。layout cleanup 是唯一还能读到编辑器 DOM 的时机（ref 尚未 detach、
-  // 节点尚未移除），因此在这里提交最后的正文快照。
-  useLayoutEffect(() => () => void flush(), [])
+  // 受控收起、切换笔记或关闭浮层不一定触发 blur。编辑器解除 ref 时 DOM
+  // 尚未移除，先读取并保存最后的正文，再清掉 handle。
+  const attachEditor = useCallback((handle: NoteEditorHandle | null) => {
+    if (handle === null && editor.current !== null) void flush()
+    editor.current = handle
+  }, [])
 
   // 保存成功后 `onChanged()` 会带回新版本，本地版本号只涨不退。
   useEffect(() => {
@@ -306,14 +312,11 @@ function NoteItem({
 
   function toggle(): void {
     if (!open) {
-      setOpen(true)
-      onOpenEditor()
+      onOpenChange(true)
       if (canWrite && raw === null && !loading) void load()
       return
     }
-    // 收起前必须冲一次：编辑器马上卸载，DOM 一没就再也取不到内容了。
-    void flush()
-    setOpen(false)
+    onOpenChange(false)
   }
 
   function markDirty(): void {
@@ -404,9 +407,9 @@ function NoteItem({
   return (
     <div style={{ marginBottom: 10, border: '1px solid color-mix(in srgb, CanvasText 14%, transparent)', borderRadius: 7, overflow: 'hidden', background: 'Canvas' }}>
       <div style={noteRowStyle}>
-        <button type="button" onClick={toggle} style={noteHeaderStyle} aria-expanded={open}>
+        <button type="button" onClick={toggle} style={noteHeaderStyle} aria-expanded={open} title={note.title}>
           <span style={{ flexShrink: 0, opacity: 0.55 }}>{open ? '▾' : '▸'}</span>
-          <span style={{ flex: 1, textAlign: 'left', wordBreak: 'break-word' }}>{note.title}</span>
+          <span style={{ flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note.title}</span>
           {note.truncated && <span style={{ opacity: 0.55, flexShrink: 0 }}>{t('detail.noteTruncated')}</span>}
         </button>
         <Button
@@ -469,7 +472,7 @@ function NoteItem({
           <NoteEditor
             // 换条目才重建编辑器：光靠 `open` 切换会让同一份 DOM 留着上一条的内容。
             key={note.key}
-            ref={editor}
+            ref={attachEditor}
             html={raw ?? ''}
             t={t}
             minHeight={600}
@@ -479,22 +482,31 @@ function NoteItem({
             // 失焦立刻写：点别处、点「加入对话」、切换条目都是这条路径。
             onCommit={() => void flush()}
           />
-          <div style={editorFootStyle}>
-            <span style={statusStyle}>
-              {status === 'saving' ? t('note.saving') : status === 'saved' ? t('note.savedShort') : t('note.autosaveHint')}
-            </span>
-            {note.anchored && (
-              <span style={anchorHintStyle} title={t('note.anchorWarn')}>
-                {t('note.anchorWarn')}
-              </span>
-            )}
-          </div>
         </>
       )}
 
       {notice !== null && (
         <div role="alert" style={noticeStyle}>
           {notice}
+        </div>
+      )}
+      {open && (
+        <div style={{ ...editorFootStyle, flexWrap: 'nowrap', padding: '0 8px 10px' }}>
+          {editorVisible && (
+            <>
+              <span style={{ ...statusStyle, whiteSpace: 'nowrap' }}>
+                {status === 'saving' ? t('note.saving') : status === 'saved' ? t('note.savedShort') : t('note.autosaveHint')}
+              </span>
+              {note.anchored && (
+                <span style={{ ...anchorHintStyle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={t('note.anchorWarn')}>
+                  {t('note.anchorWarn')}
+                </span>
+              )}
+            </>
+          )}
+          <button type="button" style={collapseLinkStyle} onClick={() => onOpenChange(false)} aria-expanded={open}>
+            {t('note.collapse')}
+          </button>
         </div>
       )}
     </div>
@@ -558,9 +570,8 @@ export const NOTE_CSS = `
 
 const noteRowStyle = {
   display: 'flex',
-  // 三个短按钮（引用 / 删除 + 可能出现的「确认删除」）在右栏宽度下放不下时换行，
-  // 而不是把标题挤没。
-  flexWrap: 'wrap',
+  // 操作按钮保持原宽度，标题随容器宽度缩放并省略，整行不换行。
+  flexWrap: 'nowrap',
   alignItems: 'center',
   gap: 6,
   padding: '4px 2px',
@@ -572,7 +583,9 @@ const noteHeaderStyle = {
   gap: 6,
   alignItems: 'baseline',
   flex: 1,
-  minWidth: 120,
+  minWidth: 0,
+  overflow: 'hidden',
+  whiteSpace: 'nowrap',
   padding: 0,
   fontSize: 12.5,
   lineHeight: 1.6,
@@ -612,6 +625,20 @@ const editorFootStyle = {
   alignItems: 'center',
   gap: 6,
   marginTop: 4,
+} as const
+
+const collapseLinkStyle = {
+  marginLeft: 'auto',
+  flexShrink: 0,
+  padding: 0,
+  border: 'none',
+  background: 'transparent',
+  color: '#3b7de0',
+  fontSize: 11,
+  lineHeight: 1.5,
+  textDecoration: 'underline',
+  whiteSpace: 'nowrap',
+  cursor: 'pointer',
 } as const
 
 /** 保存状态：固定在左侧，别被锚点提示挤动，否则「保存中」一闪就换位置。 */
