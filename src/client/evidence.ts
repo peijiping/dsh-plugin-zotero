@@ -13,6 +13,8 @@ export interface EvidenceLocation {
   anchor?: string
   quote?: string
   pdfRange?: { start: number; end: number }
+  /** Native note references remain navigable after the original annotation is deleted. */
+  position?: { pageIndex: number; rects: [number, number, number, number][] }
   snapshot?: { selector: string; start: number; end: number }
 }
 

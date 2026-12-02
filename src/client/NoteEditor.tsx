@@ -35,7 +35,7 @@ import {
 
 import { createPortal } from 'react-dom'
 import { ActiveNoteContext, useNoteAnnotations } from './NoteAnnotationContext'
-import { noteAnnotationTarget } from './noteAnnotation'
+import { normalizeNoteAnnotation, noteAnnotationTarget } from './noteAnnotation'
 import { type Translate } from './locales'
 
 /** 高亮色：与 {@link NOTE_CSS} 里 `.highlight` 的底色一致，取值时按 rgb 认回来。 */
@@ -138,6 +138,16 @@ function readHtml(root: HTMLElement): string {
     node.removeAttribute('role')
   }
   wrapLoose(clone)
+  // Native Zotero notes declare the schema used by their annotation/citation nodes.
+  if (clone.querySelector('[data-annotation]')) {
+    const schema = clone.querySelector(':scope > div[data-schema-version]')
+    if (!schema) {
+      const container = clone.ownerDocument.createElement('div')
+      container.setAttribute('data-schema-version', '10')
+      container.append(...Array.from(clone.childNodes))
+      clone.append(container)
+    } else if (Number(schema.getAttribute('data-schema-version')) < 10) schema.setAttribute('data-schema-version', '10')
+  }
   return normalizeHtml(clone.innerHTML)
 }
 
@@ -145,6 +155,11 @@ function readHtml(root: HTMLElement): string {
 const ATOMIC = '[data-citation], [data-annotation], .citation, figure, img'
 
 function decorate(root: HTMLElement): void {
+  for (const node of root.querySelectorAll('[data-annotation]')) {
+    const encoded = node.getAttribute('data-annotation') ?? ''
+    const normalized = normalizeNoteAnnotation(encoded)
+    if (normalized !== encoded) node.setAttribute('data-annotation', normalized)
+  }
   for (const node of root.querySelectorAll(ATOMIC)) {
     node.setAttribute('contenteditable', 'false')
     if (node instanceof HTMLElement) node.draggable = false
@@ -373,7 +388,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         style={{ position: 'fixed', ...popupPosition, zIndex: 10000, display: 'flex', gap: 6, padding: 6, border: '1px solid rgba(127,127,127,0.3)', borderRadius: 6, background: 'Canvas', color: 'CanvasText', boxShadow: '0 4px 16px rgba(0,0,0,0.2)' }}
         onMouseDown={event => event.preventDefault()}>
         <button type="button" onClick={() => {
-          const location = noteAnnotationTarget(reference.getAttribute('data-annotation') ?? '')
+          const location = noteAnnotationTarget(reference.getAttribute('data-annotation') ?? '', reference.textContent ?? '')
           if (location) context.navigate(location)
           setReference(null)
         }}>{t('note.goToAnnotation')}</button>

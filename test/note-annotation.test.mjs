@@ -42,7 +42,7 @@ test('插入内容安全转义，保留评论格式、原生标注结构及群�
  assert.equal(payload.attachmentURI, annotation.attachmentURI)
  assert.equal(payload.annotationKey,annotation.key)
  assert.deepEqual(payload.position,annotation.position)
- assert.deepEqual(noteAnnotationTarget(encoded),{key:'PBCE2345',attachmentKey:'FBCE2345',annotationKey:'ABCE2345',library:'group:123',page:3,pageLabel:'ii'})
+ assert.deepEqual(noteAnnotationTarget(encoded),{key:'PBCE2345',attachmentKey:'FBCE2345',annotationKey:'ABCE2345',library:'group:123',page:3,pageLabel:'ii',position:annotation.position})
 })
 
 test('原生笔记反链可解析，印刷页码与实际页面分开', () => {
@@ -66,6 +66,63 @@ test('划线和纯评论标注仍携带关联，评论不重复插入', () => {
 })
 
 const { selectionNoteHtml } = load(resolve('src/client/noteAnnotation.ts'))
+test('原生笔记的摘录随跳转传递，去除模板引号并保留完整跨行原文', () => {
+ const encoded=encodeURIComponent(JSON.stringify({attachmentURI:annotation.attachmentURI,pageLabel:'ii',position:annotation.position}))
+ for (const text of ['“中文第一行\n第二行”','「中文第一行\n第二行」','中文第一行\n第二行']) {
+  const target=noteAnnotationTarget(encoded,text)
+  assert.equal(target.quote,'中文第一行\n第二行')
+  assert.equal(target.page,3)
+  assert.deepEqual(target.position,annotation.position)
+  const routed=noteAnnotationTarget(encodeURIComponent(JSON.stringify({dsh:target})))
+  assert.equal(routed.quote,target.quote)
+ }
+ const html=annotationNoteHtml(annotation,detail,'')
+ const linked=/data-annotation="([^"]+)"/u.exec(html)[1]
+ assert.equal(noteAnnotationTarget(linked,'“原文”').quote,'原文')
+ assert.equal(noteAnnotationTarget(encoded).quote,undefined)
+})
+const { normalizeNoteAnnotation } = load(resolve('src/client/noteAnnotation.ts'))
+const { canonicalItemURI, itemURIFromLinks } = load(resolve('src/zotero/item-uri.ts'))
+
+test('真实问题回归：网页链接转为 Zotero.URI 接受的前缀，原生摘录没有 annotationKey', () => {
+ const uri='https://www.zotero.org/users/123456/items/FBCE2345'
+ const html=selectionNoteHtml({text:'原生摘录',attachmentKey:'FBCE2345',page:3,pageLabel:'ii',position:annotation.position},
+  {...detail,attachments:[{key:'FBCE2345',uri}]},'')
+ const payload=JSON.parse(decodeURIComponent(/data-annotation="([^"]+)"/u.exec(html)[1]))
+ assert.equal(payload.attachmentURI,'http://zotero.org/users/123456/items/FBCE2345')
+ assert.deepEqual(payload.citationItem,{uris:['http://zotero.org/users/123456/items/PBCE2345'],locator:'ii'})
+ assert.match(html,/class="citation" data-citation=/u)
+ // Zotero reserializes its own schema and discards the plugin-only fallback.
+ delete payload.dsh
+ const target=noteAnnotationTarget(encodeURIComponent(JSON.stringify(payload)))
+ assert.equal(target.attachmentKey,'FBCE2345')
+ assert.equal(target.annotationKey,undefined)
+ assert.equal(target.page,3)
+ assert.deepEqual(target.position,annotation.position)
+})
+
+test('修复已有错误反链时保留原文位置及其他元数据，重复读取不变', () => {
+ const payload={attachmentURI:'https://www.zotero.org/groups/123/items/FBCE2345',position:annotation.position,
+  pageLabel:'ii',citationItem:{uris:['http://zotero.org/groups/123/items/PBCE2345']},custom:'保留'}
+ const normalized=normalizeNoteAnnotation(encodeURIComponent(JSON.stringify(payload)))
+ assert.deepEqual(JSON.parse(decodeURIComponent(normalized)),{...payload,attachmentURI:'http://zotero.org/groups/123/items/FBCE2345'})
+ assert.equal(normalizeNoteAnnotation(normalized),normalized)
+ assert.equal(noteAnnotationTarget(normalized).library,'group:123')
+ assert.equal(normalizeNoteAnnotation('%invalid'),'%invalid')
+})
+
+test('未同步文库缺少 alternate 时使用本地 API self，拒绝外站及非法位置', () => {
+ assert.equal(itemURIFromLinks({self:{href:'http://localhost:23119/api/users/0/items/FBCE2345'}}),'http://zotero.org/users/0/items/FBCE2345')
+ assert.equal(itemURIFromLinks({self:{href:'http://127.0.0.1:23119/api/groups/123/items/FBCE2345'}}),'http://zotero.org/groups/123/items/FBCE2345')
+ assert.equal(itemURIFromLinks({self:{href:'https://example.com/api/users/0/items/FBCE2345'}}),undefined)
+ assert.equal(canonicalItemURI('https://www.zotero.org.evil.test/users/123/items/FBCE2345'),undefined)
+ for (const position of [null,{pageIndex:-1,rects:[]},{pageIndex:'1',rects:[]}]) {
+  assert.equal(noteAnnotationTarget(encodeURIComponent(JSON.stringify({attachmentURI:annotation.attachmentURI,position}))),null)
+ }
+ const target=noteAnnotationTarget(encodeURIComponent(JSON.stringify({attachmentURI:annotation.attachmentURI,position:{pageIndex:0,rects:[[1,2,3,4],['1',2,3,4],[1,2,3]]}})))
+ assert.deepEqual(target.position,{pageIndex:0,rects:[[1,2,3,4]]})
+})
+
 test('选中文本直接形成笔记引用，保留完整原文、印刷页码、选区偏移，无虚构标注 key', () => {
  const text='长段原文 '.repeat(100)+'<script> & 末尾'
  const html=selectionNoteHtml({text,attachmentKey:'FBCE2345',page:3,pageLabel:'ii',pdfRange:{start:10,end:10+text.length},position:annotation.position},

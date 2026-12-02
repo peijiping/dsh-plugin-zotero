@@ -986,6 +986,14 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     if (page === undefined || page > pageCount || !pagesSized) return false
     if (positionedEvidence.current !== target) {
       if (!scrollToPage(page)) return false
+      const rect = target.position?.rects[0]
+      const pageView = viewerApiRef.current?.viewer.getPageView(page - 1)
+      const element = scrollRef.current
+      if (rect && pageView && element) {
+        const mark = viewportBox(pageView.viewport, rect)
+        element.scrollTo({top: element.scrollTop + pageView.div.getBoundingClientRect().top
+          - element.getBoundingClientRect().top + mark.top + mark.height / 2 - element.clientHeight / 2})
+      }
       resumedUrlRef.current = url
       positionedEvidence.current = target
     }
@@ -994,7 +1002,8 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     return layer !== null && layer !== undefined
       && (target.review !== undefined ? revealQuote(layer, target.quote, false, true)
         : (target.pdfRange !== undefined && revealOffsets(layer, target.pdfRange, target.quote))
-          || revealQuote(layer, target.quote, true) || revealQuote(layer, target.quote))
+          || revealQuote(layer, target.quote, true) || revealQuote(layer, target.quote)
+          || revealQuote(layer, target.quote, false, true))
   }
 
   function goToPage(page: number): void {

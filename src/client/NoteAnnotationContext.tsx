@@ -62,13 +62,14 @@ export function useNoteAnnotations() {
       const selections = await load()
       // Do not append into a different note if the user closes or switches it while preparing PDF geometry.
       if (current !== context.targets.current() || selections.length === 0) return false
-      current.append(selections.map(selection => selectionNoteHtml(selection, context.detail, libraryOfItem(context.detail.key))).join(''))
+      const source = {...context.detail, ...context.detail.noteSource}
+      current.append(selections.map(selection => selectionNoteHtml(selection, source, libraryOfItem(context.detail.key))).join(''))
       return true
     },
     append(annotation: ZoteroAnnotation): boolean {
       const current = context?.targets.current()
       if (!current || !context) return false
-      current.append(annotationNoteHtml(annotation, context.detail, libraryOfItem(context.detail.key)))
+      current.append(annotationNoteHtml(annotation, context.detail.noteSource ?? context.detail, libraryOfItem(context.detail.key)))
       return true
     },
   }

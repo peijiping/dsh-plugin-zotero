@@ -396,7 +396,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
     function locate(): void {
       const viewer = viewerRef.current
       if (viewer !== null && evidence !== undefined) {
-        const annotated = renderer.id !== 'snapshot' && evidence.annotationKey !== undefined
+        const annotated = !evidence.quote && renderer.id !== 'snapshot' && evidence.annotationKey !== undefined
           && viewer.locate(evidence.annotationKey)
         if (annotated || viewer.goToEvidence?.(evidence) === true) {
           handledEvidence.current = evidence
@@ -467,7 +467,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
   return (
     <NoteAnnotationProvider key={`${libraryOfItem(detail.key)}:${detail.key}`} detail={readingDetail} navigate={(target) => {
       const annotation = target.library === libraryOfItem(detail.key) && detail.annotations.find(item => item.key === target.annotationKey && item.attachmentKey === target.attachmentKey)
-      if (annotation) locateAnnotation(annotation)
+      if (annotation && !target.quote) locateAnnotation(annotation)
       else if (target.library === libraryOfItem(detail.key)
         && (target.key === detail.key || attachments.some(item => item.key === target.attachmentKey))) {
         setNoteEvidence({...target, key:detail.key, id:`N-${detail.key}`})

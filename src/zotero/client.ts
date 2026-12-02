@@ -31,6 +31,7 @@ import {
   zoteroProbeUrl,
 } from './config.js'
 import { readZoteroPaths } from './prefs.js'
+import { itemURIFromLinks } from './item-uri.js'
 import { tagsForSummary } from './journal-tags.js'
 import type {
   ApiErrorCode,
@@ -163,6 +164,7 @@ interface RawItem {
     numItems?: number
   }
   links?: {
+    self?: { href?: string }
     alternate?: { href?: string }
     enclosure?: RawEnclosure
   }
@@ -361,7 +363,7 @@ async function getRelatedItems(relations: RawItemData['relations'], selfKey: str
 
 function toAttachment(raw: RawItem): ZoteroAttachment {
   return {
-    uri: raw.links?.alternate?.href,
+    uri: itemURIFromLinks(raw.links),
     key: raw.key,
     title: attachmentTitle(raw),
     filename: raw.data?.filename ?? '',
@@ -1690,7 +1692,7 @@ function toAnnotation(raw: RawItem): RawAnnotation | null {
   return {
     key: raw.key,
     attachmentKey: parentKeyOf(raw),
-    attachmentURI: raw.links?.alternate?.href?.replace(/\/items\/[^/]+$/u, `/items/${parentKeyOf(raw)}`),
+    attachmentURI: itemURIFromLinks(raw.links)?.replace(/\/items\/[^/]+$/u, `/items/${parentKeyOf(raw)}`),
     type,
     text: data.annotationText ?? '',
     comment: data.annotationComment ?? '',
@@ -2038,6 +2040,12 @@ export async function getItemDetail(key: string, style: string): Promise<ZoteroI
     attachments,
     notes,
     noteParentItem,
+    noteSource: isBibliographicItem(owner.data?.itemType) ? {
+      key: owner.key,
+      title: owner.data?.title ?? '',
+      creators: (owner.data?.creators ?? []).map(creatorName).filter(name => name !== ''),
+      year: yearOf(owner.meta, owner.data ?? {}),
+    } : undefined,
     annotations,
     fulltext,
     bib,

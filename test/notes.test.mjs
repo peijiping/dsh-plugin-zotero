@@ -18,7 +18,7 @@ const item = (key, itemType, extra = {}) => ({ key, version: 1, data: { itemType
 const article = item('ARTICLE1', 'journalArticle', { collections: ['CHILD001', 'OTHER001'] })
 article.version = 7
 const attachment = item('ATTACH01', 'attachment', { parentItem: article.key })
-attachment.links = {alternate:{href:'http://zotero.org/users/local/ABCDEFGH/items/ATTACH01'}}
+attachment.links = {alternate:{href:'https://www.zotero.org/users/local/ABCDEFGH/items/ATTACH01'}}
 const standalone = item('ATTACH02', 'attachment', { parentItem: false, collections: ['ROOT0001'] })
 const note = item('NOTE0001', 'note', { parentItem: article.key, note: '<p>已有笔记</p>' })
 const badParent = item('ATTACH03', 'attachment', { parentItem: note.key })
@@ -29,7 +29,7 @@ const linkedAnnotation = item('ABCE2345', 'annotation', {
   parentItem: attachment.key, annotationType: 'highlight', annotationText: '证据原文',
   annotationPosition: JSON.stringify({pageIndex:2,rects:[[1,2,3,4]]}),
 })
-linkedAnnotation.links = {alternate:{href:'http://zotero.org/users/local/ABCDEFGH/items/ABCE2345'}}
+linkedAnnotation.links = {alternate:{href:'https://www.zotero.org/users/local/ABCDEFGH/items/ABCE2345'}}
 const writes = []
 const noteQueries = []
 globalThis.fetch = async (input, options = {}) => {
@@ -103,11 +103,12 @@ test('笔记保存的父条目与附件详情', async (t) => {
     const detail = await getItemDetail(attachment.key, 'apa')
     assert.equal(detail.annotations[0].attachmentURI, 'http://zotero.org/users/local/ABCDEFGH/items/ATTACH01')
     assert.equal(detail.annotations[0].key, linkedAnnotation.key)
-    assert.equal(detail.attachments[0].uri, attachment.links.alternate.href)
+    assert.equal(detail.attachments[0].uri, 'http://zotero.org/users/local/ABCDEFGH/items/ATTACH01')
   })
   await t.test('附件视图读取父文献的笔记，刷新后能看到保存结果', async () => {
     const detail = await getItemDetail(attachment.key, 'apa')
     assert.equal(detail.noteParentItem, article.key)
+    assert.equal(detail.noteSource.key, article.key)
     assert.deepEqual(detail.notes.map(n => n.key), [note.key])
     assert.deepEqual(detail.attachments.map(a => a.key), [attachment.key])
   })
