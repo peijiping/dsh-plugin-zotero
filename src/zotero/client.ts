@@ -21,6 +21,7 @@ import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { anchorAnnotations, type RawAnnotation } from './annotations.js'
+import { parsePdfPosition } from './pdf-position.js'
 import { isBibliographicItem, type BibliographyStyle, type ZoteroBibliography } from './bibliography.js'
 import {
   currentGroupId,
@@ -142,7 +143,7 @@ interface RawItemData {
   annotationColor?: string
   annotationPageLabel?: string
   annotationSortIndex?: string
-  /** JSON 字符串：`{pageIndex, rects}`；缺失或墨迹标注没有。 */
+  /** PDF 几何或网页选择器的 JSON 字符串；PDF 墨迹使用 paths 而非 rects。 */
   annotationPosition?: string
   dateModified?: string
 }
@@ -1618,37 +1619,13 @@ export async function listRecentItems(
 }
 
 /**
- * 展示的标注类型。`ink` 没有 rects，只能进列表；其余类型都可在 PDF 上叠加。
+ * 展示的标注类型。墨迹通过 paths 在 PDF 上叠加。
  */
 const ANNOTATION_TYPES = new Set(['highlight', 'underline', 'note', 'text', 'image', 'ink'])
 
 /** 标注分页大小（本地 API 单页上限 100）与总量上限。 */
 const ANNOTATION_PAGE_SIZE = 100
 const ANNOTATION_MAX = 1000
-
-function isRect(value: unknown): value is [number, number, number, number] {
-  return Array.isArray(value)
-    && value.length === 4
-    && value.every((item) => typeof item === 'number' && Number.isFinite(item))
-}
-
-/** `annotationPosition` 是 JSON 字符串；结构不符按「无位置」处理。 */
-function toPosition(value: unknown): RawAnnotation['position'] {
-  if (typeof value !== 'string' || value === '') return null
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(value)
-  } catch {
-    return null
-  }
-  if (typeof parsed !== 'object' || parsed === null) return null
-  const { pageIndex, rects } = parsed as { pageIndex?: unknown; rects?: unknown }
-  if (typeof pageIndex !== 'number' || !Number.isInteger(pageIndex) || pageIndex < 0) return null
-  if (!Array.isArray(rects)) return null
-  const valid = rects.filter(isRect)
-  if (valid.length === 0) return null
-  return { pageIndex, rects: valid }
-}
 
 /**
  * 解析网页快照的 `annotationPosition`。
@@ -1699,7 +1676,7 @@ function toAnnotation(raw: RawItem): RawAnnotation | null {
     color: data.annotationColor ?? '',
     pageLabel: data.annotationPageLabel ?? '',
     sortIndex: data.annotationSortIndex ?? '',
-    position: toPosition(data.annotationPosition),
+    position: parsePdfPosition(data.annotationPosition),
     webPosition: toWebPosition(data.annotationPosition),
     version: versionOf(raw),
     tags: (data.tags ?? [])

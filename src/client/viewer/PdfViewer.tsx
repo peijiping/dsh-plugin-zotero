@@ -38,6 +38,7 @@ import { AnnotationCard, ANNOTATION_CARD_OUTER_WIDTH } from './AnnotationCard'
 import { draftsFromSelection } from './annotationFactory'
 import { AnnotationOverlay } from './AnnotationOverlay'
 import { viewportBox } from './geometry'
+import { annotationBoxes, hitAnnotation } from './annotationGeometry'
 import { OpenInZoteroIcon } from './OpenInZoteroIcon'
 import { pageActiveIndex } from './outline'
 import { readPdfOutline } from './pdfOutline'
@@ -779,17 +780,9 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
     for (const annotation of list) {
-      for (const source of annotation.position?.rects ?? []) {
-        const box = viewportBox(pageView.viewport, source)
-        if (
-          x >= box.left
-          && x <= box.left + box.width
-          && y >= box.top
-          && y <= box.top + box.height
-        ) {
-          onAnnotationClick(annotation, event.clientX, event.clientY)
-          return
-        }
+      if (hitAnnotation(annotation, pageView.viewport, x, y)) {
+        onAnnotationClick(annotation, event.clientX, event.clientY)
+        return
       }
     }
   }, [annotationsByPage, onAnnotationClick])
@@ -897,15 +890,15 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
   }
 
   function locate(annotationKey: string): boolean {
-    const position = annotations.find((item) => item.key === annotationKey)?.position
+    const annotation = annotations.find((item) => item.key === annotationKey)
+    const position = annotation?.position
     const element = scrollRef.current
     if (position == null || element === null || !pagesSized) return false
     const page = viewerApiRef.current?.viewer.getPageView(position.pageIndex)
     if (page === undefined) return false
     const targetRect = page.div.getBoundingClientRect()
     const box = element.getBoundingClientRect()
-    const firstRect = position.rects[0]
-    const mark = firstRect === undefined ? undefined : viewportBox(page.viewport, firstRect)
+    const mark = annotation === undefined ? undefined : annotationBoxes(annotation, page.viewport)[0]
     const center = mark === undefined ? targetRect.height / 2 : mark.top + mark.height / 2
     resumedUrlRef.current = url
     element.scrollTo({

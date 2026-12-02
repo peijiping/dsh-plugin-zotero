@@ -273,11 +273,19 @@ export interface ZoteroWebPosition {
   end: number
 }
 
-/**
- * 条目下的一条 PDF 标注（子条目 `itemType: "annotation"`）。
- *
- * 覆盖 Zotero 的六种标注类型；高亮与划线可互转，展示时以当前类型为准。
- */
+/** Zotero PDF 注释的显示几何。 */
+export interface ZoteroPdfPosition {
+  pageIndex: number
+  /** PDF 用户空间矩形；墨迹仅有 paths 时为空数组。 */
+  rects: [number, number, number, number][]
+  paths?: number[][]
+  /** 墨迹线宽（PDF 用户空间）。 */
+  width?: number
+  fontSize?: number
+  rotation?: number
+}
+
+/** 条目下的注释子条目，覆盖 highlight / underline / note / text / image / ink。 */
 export interface ZoteroAnnotation {
   /** Canonical Zotero attachment URI for native note backlinks. */
   attachmentURI?: string
@@ -299,9 +307,9 @@ export interface ZoteroAnnotation {
   pageLabel: string
   /**
    * PDF 中的位置：`pageIndex` 从 0 开始，`rects` 为 PDF 用户空间（左下原点）的
-   * `[x1, y1, x2, y2]`。旧版 Zotero 未提供或墨迹标注时为 `null`。
+   * `[x1, y1, x2, y2]`。墨迹保留 paths、width，文字保留 fontSize、rotation。
    */
-  position: { pageIndex: number; rects: [number, number, number, number][] } | null
+  position: ZoteroPdfPosition | null
   /**
    * 网页快照里的位置。PDF / EPUB 标注为 `null`；两个字段互斥，恰好一个非空。
    *
