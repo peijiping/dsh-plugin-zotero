@@ -9,7 +9,7 @@
  * 浮条飘在正文上，能少一个常驻控件就少一个。
  */
 
-import { useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
 
 import { ANNOTATION_COLORS } from '../../zotero/palette'
 import { ChatIcon, CopyIcon, TranslateIcon } from '../actionIcons'
@@ -46,14 +46,41 @@ interface Props {
   y: number
   onInsert(text: string): void
   onDismiss(): void
+  /** 原生选区所在的正文容器；快照的 iframe 选区仍由桥接消息维护。 */
+  selectionRoot?: RefObject<HTMLElement>
   annotate?: Annotate
   translate?: TranslateAction
 }
 
-export function SelectionBar({ t, text, x, y, onInsert, onDismiss, annotate, translate }: Props): ReactElement {
+export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot, annotate, translate }: Props): ReactElement {
+  const barRef = useRef<HTMLDivElement>(null)
   const [type, setType] = useState<MarkType>('highlight')
   const [comment, setComment] = useState('')
   const [commentOpen, setCommentOpen] = useState(false)
+
+  useEffect(() => {
+    const root = selectionRoot?.current
+    if (root == null) return
+    const document = root.ownerDocument
+    const sync = (): void => {
+      // 输入评论会让正文失去原生选区，仍需保留浮条与阅读器缓存的 Range。
+      if (document.activeElement?.tagName === 'INPUT' && barRef.current?.contains(document.activeElement)) return
+      const selection = document.getSelection()
+      if (
+        selection === null
+        || selection.isCollapsed
+        || selection.rangeCount === 0
+        || selection.toString().trim() !== text
+        || !root.contains(selection.getRangeAt(0).commonAncestorContainer)
+      ) onDismiss()
+    }
+    document.addEventListener('selectionchange', sync)
+    document.addEventListener('focusin', sync)
+    return () => {
+      document.removeEventListener('selectionchange', sync)
+      document.removeEventListener('focusin', sync)
+    }
+  }, [selectionRoot, text, onDismiss])
 
   function finish(): void {
     window.getSelection()?.removeAllRanges()
@@ -90,7 +117,12 @@ export function SelectionBar({ t, text, x, y, onInsert, onDismiss, annotate, tra
   }
 
   return (
-    <div style={{ ...barStyle, left: x, top: y }}>
+    <div
+      ref={barRef}
+      style={{ ...barStyle, left: x, top: y }}
+      onMouseDown={(event) => event.preventDefault()}
+      onMouseUp={(event) => event.stopPropagation()}
+    >
       {annotate !== undefined && (
         <div style={groupStyle}>
           {chipButton('highlight')}

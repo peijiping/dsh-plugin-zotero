@@ -456,6 +456,7 @@ export function TextViewer({
       )}
       {selection !== null && (
         <SelectionBar
+          selectionRoot={contentRef}
           t={t}
           text={selection.text}
           x={selection.x}

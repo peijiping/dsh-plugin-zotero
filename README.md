@@ -23,19 +23,20 @@
 - **最近阅读**：按最后打开时间排序；读过的条目图标与标题淡化，悬停可看最后阅读时间。
 - **独立阅读页**：双击开 tab，PDF 用 pdf.js 连续滚动、高亮原位叠加；网页快照与文本附件也能读，原文 / 译本随时切换。
 - **目录与续读**：左上角目录收拢 PDF 书签、快照标题、笔记标题并随页高亮；PDF 自动记住页码，下次打开接着读。
-- **划选即用**：摘录、翻译、高亮 / 下划线；跨页自动拆条，评论、改色、改页码、加标签、互转、删除都在一处。
-- **笔记**：就地新建 / 编辑 / 删除，正文原样保存；独立笔记可直接引用正文进对话。
-- **期刊指标**：读 `extra` 与标签里的 IF、JCR / 中科院分区、知网 CIF / AIF、核心收录与被引；配 easyScholar 密钥可补查，另给 WoS MJL / LetPub / Scimago 入口。
+- **文献信息浮层**：工具条 `ⓘ` 打开，分「详情 / 笔记 / 注释」三个 tab；可拖可缩、按条目记住位置，资料行对齐 Zotero 信息栏，指标、标签、分类、附件、参考文献都在里面。
+- **划选即用**：摘录、翻译、高亮 / 下划线；跨页自动拆条，评论、改色、改页码、加标签、互转、删除都在一处。评论改完自动保存（无保存按钮），标注标签与 Zotero 一致、可就地增删改。
+- **笔记**：就地新建 / 编辑 / 删除，正文原样保存；独立笔记可直接引用正文进对话。「笔记」tab 分「条目笔记」与「所有笔记」两栏，各自可搜索、分页、新建。
+- **期刊指标**：列表第二行和详情都显示期刊标签，**与 Zotero Style「期刊标签」列同款**（按它当前的 Fields / Map 配置镜像，中科院保留完整学科名如「工程技术3区」）；优先复用 Style 已算好的结果，本机没查过的刊用本地缓存或 easyScholar 密钥补查，未命中留空、不实时刷接口。另读 `extra` 与标签里的 IF、JCR / 中科院分区、知网 CIF / AIF、核心收录作补充，并给 WoS MJL / LetPub / Scimago 三个外部核验入口。
 - **参考文献**：右键按 APA 7 或 GB/T 7714-2025 批量复制，单次最多 50 条。
 - **导出文献**：让模型把一个分类的题录导出成 RIS / EndNote XML / CSV / Excel / BibTeX / BibLaTeX / CSL-JSON，或生成 GB/T 7714 / APA 参考文献 Word / PDF 与 Markdown 阅读清单；文件落在会话工作区。
 - **综述对比**：多选右键进入，逐篇选全文 / 章节 / 字符区间 / 仅书目，预览用量后一次进草稿。
 - **笔记与标注汇总**：右键或「加入对话」下拉进入，弹层里逐条看到并勾选笔记与标注（默认全选，可按篇全选/全不选、只留带评论的），按篇分批插入；单篇放不下时按条续批并标「续」，勾了什么就一定全到。
-- **带进对话**：条目、多选、标签、整目录、摘录、标注、笔记、翻译、全文片段都写成胶囊；发送时才展开，历史可回溯原文。
+- **带进对话**：条目、多选、标签、整目录、摘录、标注、笔记、翻译、全文片段都写成胶囊；发送时才展开，历史可回溯原文。详情工具条是「加入对话｜▾」分裂按钮：左半一键插文献信息，右半下拉可整篇直插全文、按章节 / 字符 / 标题区间选范围、汇总笔记与标注、截图；每项悬停有说明，字数与 token 粗估一并给出，超出上限会明确标「已截断」。
 - **截图**：框选 PDF / 网页正文，图片 + 出处说明（文献、页码、章节、区域文字）同条发出。
-- **建目录与归类**：让模型在「我的文库」下新建 / 重命名 / 移动 / 删除分类，按主题把文献批量放进子目录；可要求先给分类方案与篇数，确认后再写入。
+- **建目录与归类**：让模型在「我的文库」下新建 / 重命名 / 移动 / 删除分类，按主题把文献批量放进子目录；可要求先给分类方案与篇数，确认后再写入。也可以在详情浮层里直接给条目增删标签、加进或移出分类、就地新建分类，改完立即写回 Zotero（个人文库、需写权限）。
 - **导入文献**：单篇按 DOI 入库，或把本地 PDF（单个文件 / 整个文件夹）逐篇导入指定分类，按 DOI / 标题去重并报告跳过项；文件是复制进 Zotero，原文件保留。
 - **让 AI 整理**：批量改标签、回挂译文、整理已有分类；群组文库只读，写操作到 Zotero 里做。
-- **安全可控**：默认纯只读；开启写权限并授权后才能改库，标注 / 笔记走本地 API，其余写操作优先走集成 MCP，模型工具可逐个开关。
+- **安全可控**：默认纯只读；开启写权限并授权后才能改库，标注 / 笔记走本地 API，其余写操作优先走集成 MCP，模型工具可逐个开关。删除 / 移入回收站等破坏性操作会先弹审批卡片，未确认一律不执行；没有审批服务时直接拒绝（fail closed）。
 
 面板布局与 Zotero 本体一致：顶部状态栏显示连接状态、提供刷新与跳回 Zotero 的入口，左侧分类树（「我的文库」+「群组文库」「已保存搜索」两个固定区块）与可拖高、可折叠的标签面板，右侧条目列表（附件数统一显示在副标题最右，读过的条目图标与标题淡化）。条目动作收进右键菜单（加入对话 / 复制参考文献 / 多选综述对比），列表头不再堆按钮。分隔条宽度、选中范围与展开状态按本机记住（含当前文库与已保存搜索，刷新后回到原位）；列表带「最近阅读」入口，单击选中、`Ctrl` / `Cmd` 多选、双击开详情标签页，边读边摘、边问边改。
 
@@ -143,7 +144,7 @@ MCP 插件不是第 2 步那个、或端口不是 23120 时，改「**MCP 设置
 |---|---|---|---|
 | **Zotero 地址** | `http://127.0.0.1:23119` | 本机 Zotero 地址，面板数据都从这里取 | 改过本地 API 端口 |
 | **请求超时（毫秒）** | `5000` | 等 Zotero 响应的上限 | 大库常超时，可调到 10000 |
-| **全文上限（字节）** | `204800` | 单篇附件给 AI 的纯文本上限（约 200 KB） | 想一次读更长全文（更费 token） |
+| **全文上限（字符）** | `204800` | 单篇附件给 AI 的纯文本上限，按字符计（中文不吃亏），≈ 5~6 万英文 / 12~13 万中文 token | 想一次读更长全文（先确认模型上下文放得下） |
 | **每批条目数** | `50` | 列表每批拉取的条目数，上限 200 | 大库想更快出首屏就调小 |
 
 <sub>配置字段：`zoteroBaseUrl`、`requestTimeoutMs`、`fulltextMaxBytes`、`defaultLimit`。</sub>
@@ -165,7 +166,7 @@ MCP 插件不是第 2 步那个、或端口不是 23120 时，改「**MCP 设置
 
 | 界面上的名字 | 默认值 | 说明 | 什么时候才需要改 |
 |---|---|---|---|
-| **默认翻译引擎** | `Bing 免费翻译（快）` | 免密钥、约 1 秒；可换 `DeepSeek 模型精翻（占额度）`，失败自动回落 Bing | 想要更顺的学术译文 |
+| **默认翻译引擎** | `Bing 免费翻译（快）` | 免密钥、约 1 秒；可换 `DeepSeek 模型精翻（占额度）`，失败直接报错、**不会偷偷换成 Bing**，要在浮层里手动换引擎重试 | 想要更顺的学术译文 |
 | **目标语言** | `自动（中→英 / 英→中）` | 按选区语种自动判向 | 想固定译入某语言 |
 
 浮层标题栏可临时换引擎（只影响本次）；单次上限 4000 字；选中文字会发给翻译服务，涉密勿用。
@@ -176,13 +177,14 @@ MCP 插件不是第 2 步那个、或端口不是 23120 时，改「**MCP 设置
 
 | 界面上的名字 | 默认值 | 说明 | 什么时候才需要改 |
 |---|---|---|---|
-| **easyScholar 密钥** | 空 | 填了才能联网补查期刊等级 | 想直接看 IF / 分区 / 核心收录 |
+| **复用 Zotero Style 标签** | 开 | 按 Zotero Style「期刊标签」列当前的 Fields / Map 显示同一批胶囊 | 没装 Style、或不想跟它显示一致的关掉 |
+| **easyScholar 密钥** | 空 | Style 没查过的刊用它补查 IF / 分区，结果写进本插件本地缓存 | 想补全更多刊的标签 |
 
-- 不填时只读条目 `extra` 与标签，读不到就不显示，也不联网。
-- 填了以后自动补查缺失项，同一刊名 24 小时缓存，结果不写回 Zotero。
-- 第三方数据仅供参考；投稿前用 WoS MJL、LetPub、Scimago 核验。
+- 显示优先级：Zotero Style 已算好的结果（`~/Zotero/zoterostyle.json`） → 本插件本地缓存（24 小时、500 刊） → easyScholar 查询并回填缓存；三源都没有就留空，不会在列表里实时查。
+- 只复用 Style 的结果数据，不读它的密钥、不改它的文件；中科院分区按 Style 列的口径显示，保留完整学科名。
+- 密钥只保存在本机配置里；查到的结果不写回 Zotero。第三方数据仅供参考，投稿前用 WoS MJL、LetPub、Scimago 核验。
 
-<sub>配置字段：`easyScholarKey`。</sub>
+<sub>配置字段：`styleJournalTags`、`easyScholarKey`。</sub>
 
 ## 常见问题
 
@@ -201,18 +203,22 @@ MCP 插件不是第 2 步那个、或端口不是 23120 时，改「**MCP 设置
 | 导出的 RIS / Excel 里有些字段是空的 | 源条目的题录本来缺这项，或只有 PDF 没有元数据 | 先在 Zotero 里补全信息再导出；导出不会凭 PDF 猜字段 |
 | 提示「Zotero 里这条已经变了」 | 你（或 AI）在 Zotero 里同时改了同一条 | 刷新后重试；插件宁可报错也不覆盖你的新改动 |
 | 群组文库里的分类、条目改不了 | 群组按只读浏览，面板不提供群组写入口，也不给「整目录引用」 | 到 Zotero 里由有权限的成员操作；阅读、摘录、引用单条不受影响 |
-| 「期刊指标」整块不显示，或提示未配置密钥 | 条目 `extra` 与标签里没有指标，且没填 easyScholar 密钥 | 在「设置 → Zotero文献库 → 期刊指标」填密钥；或点卡片里的外部入口自己核验 |
+| 期刊标签整块不显示，或和 Zotero 列里看到的不一致 | Style 没查过这本刊、且没填 easyScholar 密钥；或关掉了「复用 Zotero Style 标签」 | 在「设置 → Zotero文献库 → 期刊指标」打开复用开关、必要时填密钥；或点卡片里的外部入口自己核验 |
+| 插件里中科院分区和条目 `extra` 里写的不一样（差一档） | `extra` 里常是绿青蛙写回的「升级版」口径，Style 列取的是基础版 / 新锐口径，插件跟 Style 列一致 | 属口径差异、不是数据错误；投稿核验以 WoS MJL 等外部入口为准 |
 | 右键菜单里没有「复制参考文献」 | 选中的是笔记 / 附件等非书目条目，或所选超过 50 项 | 复制参考文献只对书目条目生效、一次最多 50 项；综述对比需要多选 |
 | 已保存搜索里是空的 | Zotero 里这个搜索条件当前没有命中，或搜索保存在别的文库 | 回 Zotero 左栏确认搜索结果；群组文库的搜索需要在对应群组里保存 |
 | 草稿里的引用胶囊发送失败，说找不到来源 | 插件被禁用或卸载了，胶囊没人展开 | 重新启用插件，或把胶囊删掉再发 |
 | 改了设置好像没生效 | 自动保存失败（顶部有红字） | 按红字提示再改一次任意字段触发重试；仍失败就看是不是被更高优先级配置覆盖 |
 | 译文浮层提示「翻译服务还没启动：请重启一次 DSH」 | 升级后宿主 `lib/` 还是旧进程，路由表里没有翻译端点 | 完全退出并重开 DSH（**刷新页面没用**）；重启前面板其余功能不受影响 |
-| 设置里选了 DeepSeek，浮层徽标却显示 Bing | 模型通道不可用或调用失败，已自动回落 | 属正常降级；检查「设置 → 模型」里有没有可用通道，或直接在浮层标题栏换引擎重试 |
+| 划词翻译提示「翻译服务不可用」或红字报错 | 选了 DeepSeek 但模型通道不可用 / 调用失败（不会自动回落 Bing） | 检查「设置 → 模型」里有没有可用通道，或直接在浮层标题栏换成 Bing 重试 |
 | 译文浮层提示「选区过长」 | 单次翻译上限 4000 字（与摘录同口径） | 缩小选区分段翻；整篇交给模型可改用条目引用 |
 | 截图发送被拒，提示「当前模型不支持图片」 | 当前模型没有读图能力（如 `deepseek-v4-pro`） | 换成支持图片的模型（如 `deepseek-flash`）后重发 |
 | 截图提示「会话正忙，图片未挂上」 | 草稿区正在发送 / 上传，暂时不接受新附件 | 等上一次发送结束再截一次 |
 | 网页快照的「截图加入对话」一直灰着 | 正文还没渲染完、桥接脚本没加载，或组件版本过旧 | 等正文出来；提示补构建产物就重新 `pnpm build:client` 后**刷新页面**；只有提示「组件版本过旧」才需要重启 DSH |
 | PDF 页面全白只剩彩色标注块，或网页快照没有高亮 | `client/` 里的运行期资产（PDF 字体 / 快照桥接脚本）丢了 | 重新执行 `pnpm build:client` 后刷新页面即可，**不用重启 DSH** |
+| 详情工具条只有「加入对话」没有箭头下拉，或下拉里没有「按章节」 | 组件版本过旧；或这篇文档没有可解析的章节（无书签 / 无 Markdown 标题） | 先 `pnpm build:client` 刷新；确认有目录后「按章节」才可用，纯文本请改用「字符区间」或菜单里的整篇直插 |
+| 标注评论找不到保存按钮 | 新版改成边打字边自动保存，按钮已去掉 | 停下输入或点别处即写入；Zotero 里同时改过同一条会提示版本冲突，刷新后重试 |
+| 删除条目 / 分类时弹出审批卡片 | 破坏性操作走宿主审批通道，必须确认才执行 | 点是同意、否则选拒绝；没有审批服务时操作直接被拒，不会硬删 |
 
 ---
 
@@ -243,7 +249,7 @@ MCP 没起，面板照常可用；Zotero 没开，模型工具自然也不可用
 模型侧  启动 / 设置页打开 ──sync──▶ 集成 MCP（127.0.0.1:23120）──注册──▶ dsh 工具表（mcp__zotero__*）
 ```
 
-- Host 路由为 `GET /dsh-zotero/api/<action>`（写 action 走 `POST`），读侧主要 action 有 `health` / `tree` / `groups` / `items` / `tags` / `tag-usage` / `item` / `bibliography` / `fulltext` / `file` / `attachment-info` / `journal-rank` / `mcp-tools`。`items` 支持 `library`（`group:<id>` 切群组文库）、`searchKey`（已保存搜索）、`q` / `qmode`（三档搜索口径）与 `tag`（重复出现为 AND，`A || B` 为 OR）组合过滤。
+- Host 路由为 `GET /dsh-zotero/api/<action>`（写 action 走 `POST`），读侧主要 action 有 `health` / `tree` / `groups` / `items` / `tags` / `tag-usage` / `item` / `bibliography` / `collection-bib` / `fulltext` / `file` / `attachment-info` / `notes` / `note-raw` / `read-position` / `view-state` / `auth-status` / `journal-rank` / `journal-tags` / `mcp-tools`；写侧有 `authorize` / `note-create|update|delete` / `item-tag` / `item-collection` / `annotation-create|patch|delete` / `read-position-save` / `view-state-save` / `review-evidence-save` / `translate` / `journal-tags` / `open-url`。`items` 支持 `library`（`group:<id>` 切群组文库）、`searchKey`（已保存搜索）、`q` / `qmode`（三档搜索口径）与 `tag`（重复出现为 AND，`A || B` 为 OR）组合过滤。
 - 请求级文库上下文用 `AsyncLocalStorage` 承载：路由解析一次 `library` 参数，后续 Zotero 读取自动落到 `/api/users/0` 或 `/api/groups/<id>`；群组分类树在展开时才拉取，详情 / PDF / 笔记 / 快照按条目所属文库取数。
 - Host 侧带信任栅栏：读请求仅接受 `GET`，拒绝 `sec-fetch-site: cross-site`，且 `Host` 必须是回环地址（防 DNS rebinding）。
 - 响应统一信封 `{ok:true,data}` / `{ok:false,error:{code,message}}`，错误码见 [src/zotero/types.ts](src/zotero/types.ts)。
@@ -259,8 +265,11 @@ src/                      # 插件源码（主包，ESM / NodeNext / strict）
 ├── host/
 │   ├── router.ts         # HTTP 路由 /dsh-zotero/api/<action>，含回环 + 写头栅栏 + 文库上下文
 │   ├── mcp-bridge.ts     # 自持集成 MCP 连接 + 按开关过滤注册模型工具
+│   ├── approval.ts       # 破坏性操作的宿主审批（取不到服务一律 fail closed）
 │   ├── write-tools.ts    # 模型侧标注 / 笔记写工具（writeEnabled 关时不注册）
-│   ├── easyscholar.ts    # easyScholar 期刊等级查询 + 24 小时缓存
+│   ├── easyscholar.ts    # easyScholar 期刊等级查询 + 限速
+│   ├── journal-tags.ts   # 期刊标签三源归一：Style → 本地缓存 → easyScholar
+│   ├── translate.ts      # 划词翻译宿主代理（bing / deepseek，互不回退）
 │   ├── snapshot.ts       # 网页快照注入与 CSP
 │   └── static.ts         # pdf.js 资源
 ├── zotero/
@@ -271,6 +280,8 @@ src/                      # 插件源码（主包，ESM / NodeNext / strict）
 │   ├── bibliography.ts   # APA 7 / GB/T 7714-2025 参考文献导出
 │   ├── review-evidence.ts # 综述证据索引的落盘与清理
 │   ├── palette.ts        # 从真实库里枚举出的 Zotero 标注色板
+│   ├── journal-tags.ts / publicationTags.ts / prefs.ts  # 期刊标签三源读取、Style Fields/Map 镜像、prefs.js 解析
+│   ├── view-state.ts     # 浮层位置 / 分区开合 / 信息面板 tab 的落盘
 │   ├── config.ts         # 端点 / 超时 / 截断阈值 + 文库上下文 + 运行时设置读取器
 │   └── types.ts          # Host ↔ Client 数据契约
 └── client/               # Client 半（浏览器）
@@ -284,12 +295,18 @@ src/                      # 插件源码（主包，ESM / NodeNext / strict）
     ├── itemType.tsx / readState.tsx       # 文献类型图标与已读标记
     ├── ZoteroItemPane.tsx  # 条目详情 tab 的正文与标题
     ├── ItemDetail.tsx    # 文档优先详情：选附件 / 跨附件定位 / 打开 Zotero
-    ├── InfoPanel.tsx     # 左上角悬浮信息面板（文献信息 / 期刊指标 / 标注 / 笔记 / 附件 / 参考文献）
+    ├── InfoPanel.tsx     # 左上角悬浮信息面板，详情 / 笔记 / 注释三 tab（文献信息 / 期刊指标 / 标签 / 分类 / 附件 / 参考文献）
+    ├── NoteSections.tsx / NoteEditor.tsx  # 条目笔记 + 所有笔记两栏、分页搜索；contenteditable 编辑器
+    ├── AnnotationTags.tsx / AnnotationCommentEditor.tsx  # 标注标签增删改、评论自动保存
+    ├── ItemCollections.tsx  # 详情内条目标签与所属分类的就地管理
     ├── journalMetrics.ts / journalLinks.ts  # 从 extra / 标签读指标、外部核验入口
     ├── ReviewDialog.tsx  # 多篇文献综述对比：逐篇选范围、预览与用量估算
+    ├── InsertMenu.tsx    # 「加入对话｜▾」分裂按钮与下拉五项
+    ├── AnnotationDigestDialog.tsx / annotationDigest.ts  # 笔记与标注汇总：逐条勾选、按篇分批
     ├── fulltextScope.tsx / fulltextPlan.ts / fulltextRange.ts  # 全文按章节 / 字符区间截取
+    ├── ListFulltextDialog.tsx  # 条目列表按附件挑选全文再插入
     ├── OutlinePanel.tsx  # 左上角目录浮层，随页面高亮当前章节
-    ├── NoteEditor.tsx    # 笔记阅读 / 编辑共用的 contenteditable 编辑器
+    ├── floatingBox.ts / viewStateStore.ts  # 浮层定位拖缩、位置 / 开合 / tab 的本地状态
     ├── viewer/           # 渲染器注册表 + pdf.js 官方 Viewer / 文本回退 / 标注叠加与几何换算
     ├── viewer/shot/      # 截图加入对话：状态机 / 定格遮罩 / 裁切水印 / PDF、DOM、iframe 三种采集适配器
     ├── AnnotationList.tsx / NoteList.tsx    # 标注与笔记列表
@@ -363,7 +380,7 @@ dsh --profile zotero                 # 启动
 - 入口是「设置」对话框的 `settings.section` 席位（section id `zotero`，`order: 30`），仅当 Host 服务本插件的 settings 命名空间时才注册。命名空间 id `dsh-plugin-zotero` 必须与 [cordis.patch.yml](cordis.patch.yml) 的 insert 行 id 同步。
 - **表单没有保存按钮**：最后一次改动后防抖 600ms 落盘；离开页面时合法草稿立刻冲盘、非法草稿直接丢弃；写盘失败**不自动重试**（否则每 600ms 打一次后端），等用户下一次编辑。
 - 落盘目标是 profile 的 patch 层 `~/.dsh/profiles/<profile>/cordis.patch.yml`。所有字段走 Schemastery `.volatile()`，只提交新值并唤醒引用，**无需重启**即时生效。「已覆盖」表示该值来自 patch 层而非默认值，「恢复默认」清掉覆盖；若被更高优先级的 patch 层覆盖，保存会报「被覆盖」错误。
-- 表单露出九个字段（`zoteroBaseUrl`、`requestTimeoutMs`、`fulltextMaxBytes`、`defaultLimit`、`mcpUrl`、`mcpProbeTimeoutMs`、`translateProvider`、`translateTarget`、`easyScholarKey`），另有两个不以输入框露出的字段：`writeEnabled`（写权限总开关）、`disabledMcpTools`（被停用的 MCP 工具**原始名**，由「MCP 工具」区开关维护，模型侧据此过滤注册）。实现见 [src/index.ts](src/index.ts)、[src/zotero/config.ts](src/zotero/config.ts)、[src/client/ZoteroCard.tsx](src/client/ZoteroCard.tsx)。
+- 表单露出十个字段（`zoteroBaseUrl`、`requestTimeoutMs`、`fulltextMaxBytes`、`defaultLimit`、`mcpUrl`、`mcpProbeTimeoutMs`、`translateProvider`、`translateTarget`、`easyScholarKey`、`styleJournalTags`），另有两个不以输入框露出的字段：`writeEnabled`（写权限总开关）、`disabledMcpTools`（被停用的 MCP 工具**原始名**，由「MCP 工具」区开关维护，模型侧据此过滤注册）。`fulltextMaxBytes` 是历史键名，单位是字符。实现见 [src/index.ts](src/index.ts)、[src/zotero/config.ts](src/zotero/config.ts)、[src/client/ZoteroCard.tsx](src/client/ZoteroCard.tsx)。
 
 ### 模型侧 MCP 与权限边界
 

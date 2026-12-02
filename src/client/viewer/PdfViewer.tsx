@@ -41,6 +41,8 @@ import { viewportBox } from './geometry'
 import { OpenInZoteroIcon } from './OpenInZoteroIcon'
 import { pageActiveIndex } from './outline'
 import { readPdfOutline } from './pdfOutline'
+import { followPdfTextSelection } from './pdfTextSelection'
+import { alignPdfSelectionBackground } from './pdfSelectionBackground'
 import { PDF_ASSET_BASE, PDF_CSS } from './pdfjs'
 import type { EvidenceLocation, EvidenceTarget } from '../evidence'
 import { offsetsWithin, revealOffsets, revealQuote } from './evidenceSelection'
@@ -476,6 +478,7 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
       eventBus,
       linkService,
       textLayerMode: 1,
+      enableSelectionRendering: true,
       annotationMode: 1,
       imageResourcesPath: `${PDF_ASSET_BASE}images/`,
       abortSignal: abort.signal,
@@ -809,6 +812,17 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     return () => element.removeEventListener('scroll', onScroll)
   }, [])
 
+  useEffect(() => {
+    const container = scrollRef.current
+    if (container === null) return
+    const stopFollowing = followPdfTextSelection(container)
+    const stopAligning = alignPdfSelectionBackground(container)
+    return () => {
+      stopFollowing()
+      stopAligning()
+    }
+  }, [])
+
   function onMouseUp(): void {
     const selectionObject = window.getSelection()
     const root = rootRef.current
@@ -1100,6 +1114,7 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
 
       {selection !== null && (
         <SelectionBar
+          selectionRoot={scrollRef}
           t={t}
           text={selection.text}
           x={selection.x}
