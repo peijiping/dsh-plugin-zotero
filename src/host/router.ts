@@ -931,9 +931,8 @@ async function handleNoteCreate(req: IncomingMessage, res: ServerResponse): Prom
 async function handleNoteUpdate(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const record = await readJsonBody(req, NOTE_BODY_LIMIT)
   const key = requireKey(record, 'key')
-  await updateNote({ key, version: requireVersion(record), note: requireNoteBody(record) })
-  // PATCH 回 204，没有条目版本可报；面板随后整份重取详情。
-  ok(res, { key, version: null })
+  const updated = await updateNote({ key, version: requireVersion(record), note: requireNoteBody(record) })
+  ok(res, updated)
 }
 
 async function handleNoteDelete(req: IncomingMessage, res: ServerResponse): Promise<void> {

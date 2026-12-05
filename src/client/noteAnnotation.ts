@@ -70,6 +70,8 @@ export function annotationNoteHtml(annotation: ZoteroAnnotation, detail: Pick<Zo
 
 /** Accept our payload and native Zotero annotation backlinks, without trusting arbitrary URLs. */
 export function noteAnnotationTarget(encoded: string, excerpt?: string): NoteAnnotationTarget | null {
+  // Evidence numbers label a reference; they are not text to search for in the PDF.
+  if (excerpt && /^\s*\[(?:E\d+\.\d+|E-[\da-f]+|Z\d+\.\d+)\]\s*$/u.test(excerpt)) excerpt = undefined
   try {
     const data = JSON.parse(decodeURIComponent(encoded))
     const target = data.dsh

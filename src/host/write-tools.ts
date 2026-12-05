@@ -24,6 +24,7 @@ import { getSettings } from '../zotero/config.js'
 import { requireApproval, type ApprovalExec, type ApprovalText } from './approval.js'
 import { blocksToText, type ToolsService } from './mcp-bridge.js'
 import { requireKey } from './router.js'
+import { prepareNoteEvidence, noteEvidenceReport } from './note-evidence.js'
 
 /** 每条写工具描述前面都挂的引导语：授权是一次点击，不是重试能解决的事。 */
 const AUTH_HINT =
@@ -46,7 +47,7 @@ interface WriteToolDefinition {
   parameters: Record<string, unknown>
   /** 非空表示破坏性操作，执行前要过对话框审批；文案随调用参数生成。 */
   approval?: (args: unknown) => ApprovalText
-  execute: (args: unknown) => Promise<string>
+  execute: (args: unknown, messages: readonly unknown[]) => Promise<string>
 }
 
 /** 给删除工具用的审批文案：把被删的 key 摆到卡片上，让用户核对具体对象。 */
@@ -105,7 +106,7 @@ const stringSchema = (description: string): Record<string, unknown> => ({ type: 
 const TOOL_DEFINITIONS: WriteToolDefinition[] = [
   {
     name: 'zotero_create_note',
-    description: `${AUTH_HINT}\n\n在某个条目下新建一条 Zotero 笔记。正文是 HTML 字符串，与 Zotero 桌面端写的笔记同构。`,
+    description: `${AUTH_HINT}\n\n在某个条目下新建一条 Zotero 笔记。正文是 HTML 字符串，与 Zotero 桌面端写的笔记同构。保留来源证据编号（如 [E1.19]），工具会根据当前会话已提交的 Zotero 引用从 Zotero 读取真实附件 URI 和完整 position，自动生成 data-annotation 原生标注回链（点击编号后选择“转至指定页”）。不要自行编造附件、标注 key 或定位信息；若结果提示某些编号未补链，必须如实告知用户。`,
     parameters: {
       type: 'object',
       properties: {
@@ -115,16 +116,17 @@ const TOOL_DEFINITIONS: WriteToolDefinition[] = [
       required: ['itemKey', 'note'],
       additionalProperties: false,
     },
-    async execute(args) {
+    async execute(args, messages) {
       const record = readArgs(args)
       assertKnown(record, ['itemKey', 'note'], 'zotero_create_note')
-      const created = await createNote({ parentItem: requireKey(record, 'itemKey'), note: requireText(record, 'note') })
-      return `已新建笔记 ${created.key}。`
+      const result = await prepareNoteEvidence(requireText(record, 'note'), messages)
+      const created = await createNote({ parentItem: requireKey(record, 'itemKey'), note: result.html })
+      return `已新建笔记 ${created.key}。${noteEvidenceReport(result)}`
     },
   },
   {
     name: 'zotero_update_note',
-    description: `${AUTH_HINT}\n\n整篇替换一条 Zotero 笔记的正文。含引文或标注锚点的笔记也能改，但必须把 \`data-citation\` / \`data-annotation\` 这些属性原样带回去，删了指针就失联。`,
+    description: `${AUTH_HINT}\n\n整篇替换一条 Zotero 笔记的正文。含引文或标注锚点的笔记也能改，但必须把 \`data-citation\` / \`data-annotation\` 及已有 zotero:// 链接原样带回去，删了指针就失联。新增的证据编号会根据当前会话引用自动补为 data-annotation 原生标注回链；未补链的编号必须告知用户，不得猜测定位。`,
     parameters: {
       type: 'object',
       properties: {
@@ -134,13 +136,14 @@ const TOOL_DEFINITIONS: WriteToolDefinition[] = [
       required: ['key', 'note'],
       additionalProperties: false,
     },
-    async execute(args) {
+    async execute(args, messages) {
       const record = readArgs(args)
       assertKnown(record, ['key', 'note'], 'zotero_update_note')
       const key = requireKey(record, 'key')
       const current = await getNoteRaw(key)
-      await updateNote({ key, version: current.version, note: requireText(record, 'note') })
-      return `已更新笔记 ${key} 的正文。`
+      const result = await prepareNoteEvidence(requireText(record, 'note'), messages)
+      await updateNote({ key, version: current.version, note: result.html, source: 'model' })
+      return `已更新笔记 ${key} 的正文。${noteEvidenceReport(result)}`
     },
   },
   {
@@ -283,7 +286,9 @@ export class ZoteroWriteToolBridge {
               if (tool.approval) {
                 await requireApproval(ctx, exec, tool.name, tool.approval(args))
               }
-              return resultFor(await tool.execute(args))
+              const session = (exec?.agent as {session?: {deriveMessages?: () => unknown[]}} | undefined)?.session
+              const messages = tool.name === 'zotero_create_note' || tool.name === 'zotero_update_note' ? session?.deriveMessages?.() ?? [] : []
+              return resultFor(await tool.execute(args, messages))
             },
           }),
         )

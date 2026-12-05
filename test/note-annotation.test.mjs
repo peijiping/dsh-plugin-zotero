@@ -31,6 +31,14 @@ const annotation = {
 }
 const detail = {key:'PBCE2345',title:'论文',creators:['张三'],year:'2025'}
 
+test('短证据编号回链按原生坐标定位，不把编号误当作 PDF 原文搜索', () => {
+ const encoded=encodeURIComponent(JSON.stringify({attachmentURI:annotation.attachmentURI,annotationKey:annotation.key,position:annotation.position}))
+ const location=noteAnnotationTarget(encoded,'[E1.19]')
+ assert.equal(location.quote,undefined)
+ assert.equal(location.annotationKey,annotation.key)
+ assert.deepEqual(location.position,annotation.position)
+})
+
 test('插入内容安全转义，保留评论格式、原生标注结构及群组来源', () => {
  const html=annotationNoteHtml(annotation,detail,'group:123')
  assert.match(html,/&lt;script&gt;原文 &amp; 内容&lt;\/script&gt;/u)

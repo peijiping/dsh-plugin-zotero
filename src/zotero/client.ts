@@ -653,6 +653,23 @@ export async function getAnnotationState(key: string): Promise<ZoteroAnnotationS
   }
 }
 
+/** Read native backlink data from Zotero, rather than asking the model to invent coordinates. */
+export async function getNoteAnnotationData(key: string) {
+  const { body: raw } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(key)}`)
+  if (raw.data?.itemType !== 'annotation') return null
+  const attachmentKey = parentKeyOf(raw)
+  const position = parsePdfPosition(raw.data.annotationPosition)
+  if (!attachmentKey || !position?.rects?.length) return null
+  let attachmentURI = itemURIFromLinks(raw.links)?.replace(/\/items\/[^/]+$/u, `/items/${attachmentKey}`)
+  if (!attachmentURI) {
+    const { body: attachment } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(attachmentKey)}`)
+    attachmentURI = itemURIFromLinks(attachment.links)
+  }
+  if (!attachmentURI) return null
+  return {attachmentKey, attachmentURI, annotationKey: raw.key, position,
+    color: raw.data.annotationColor ?? '#ffd400', pageLabel: raw.data.annotationPageLabel ?? ''}
+}
+
 /** 标注挂载点（父条目）的校验信息。 */
 export interface AnnotationHostInfo {
   key: string

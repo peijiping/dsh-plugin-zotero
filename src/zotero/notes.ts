@@ -11,7 +11,8 @@
  * 3. **并发前置条件用调用方给的版本**。比版本号新旧更靠谱的是 Zotero 自己的 412。
  */
 
-import { getNoteParent, ZoteroError } from './client.js'
+import { getNoteParent, getNoteRaw, ZoteroError } from './client.js'
+import { currentLibrary } from './config.js'
 import { createItems, deleteItem, patchItem } from './write.js'
 import type { ZoteroWriteRef } from './types.js'
 
@@ -57,9 +58,31 @@ export async function createNote(input: { parentItem: string | null; note: strin
 }
 
 /** 替换一条笔记的正文。正文原样落库，锚点不做任何改写。 */
-export async function updateNote(input: { key: string; version: number; note: string }): Promise<void> {
+const noteWrites = new Map<string, Promise<unknown>>()
+
+export async function updateNote(input: { key: string; version: number; note: string; source?: 'model' }): Promise<ZoteroWriteRef> {
   assertNoteBody(input.note)
-  await patchItem(input.key, { note: input.note }, input.version)
+  const id = `${currentLibrary()}/${input.key}`
+  const previous = noteWrites.get(id) ?? Promise.resolve()
+  const pending = previous.catch(() => {}).then(async () => {
+    // Editor requests retain their original baseline. Model writes take the latest
+    // version inside this queue, so an older queued editor cannot overwrite them.
+    let version = input.source === 'model' ? (await getNoteRaw(input.key)).version : input.version
+    for (let attempt = 0; ; attempt++) {
+      try { await patchItem(input.key, { note: input.note }, version); break }
+      catch (error) {
+        if (input.source !== 'model' || attempt >= 2 || !(error instanceof ZoteroError) || error.code !== 'zotero_stale') throw error
+        version = (await getNoteRaw(input.key)).version
+      }
+    }
+    // Keep the acknowledgement paired with this write while the queue is held.
+    const fresh = await getNoteRaw(input.key)
+    if (fresh.html !== input.note) throw new ZoteroError('zotero_stale', '笔记已再次更新，请加载最新正文。')
+    return {key: fresh.key, version: fresh.version}
+  })
+  noteWrites.set(id, pending)
+  try { return await pending }
+  finally { if (noteWrites.get(id) === pending) noteWrites.delete(id) }
 }
 
 /** 删除一条笔记。**硬删**，不进 Zotero 回收站，撤销不了。 */

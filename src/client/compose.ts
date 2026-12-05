@@ -13,6 +13,7 @@ import type { DigestBatch, DigestPaper } from './annotationDigest'
 import { commentPlain } from './annotationComment'
 import { annotationTagNames } from './annotationTagsText'
 import { evidenceLink, makeEvidence } from './evidence'
+import { libraryOfItem } from './library'
 import type {
   ZoteroAnnotation,
   ZoteroCollection,
@@ -515,6 +516,7 @@ function digestPaperText(t: Translate, paper: DigestPaper, number: number): { te
       const tags = annotationTagNames(annotation)
       if (tags.length > 0) lines.push(`  ${tpl(t('cmp.annotation.tags'), { value: tags.join('、') })}`)
       const location = {
+        library: libraryOfItem(paper.key),
         attachmentKey: annotation.attachmentKey,
         annotationKey: annotation.key,
         page: annotation.position === null ? undefined : annotation.position.pageIndex + 1,
@@ -537,14 +539,16 @@ function digestPaperText(t: Translate, paper: DigestPaper, number: number): { te
     for (const note of paper.notes) {
       const body = noteHtmlToText(note.html)
       const date = note.dateModified.slice(0, 10)
+      const id = nextId() ?? `N-${note.key}`
       lines.push(tpl(t('digest.cmp.noteMeta'), {
         title: note.title || note.key,
         chars: Array.from(body).length,
         date,
         key: note.key,
-        id: nextId() ?? `N-${note.key}`,
+        id,
       }))
       lines.push(`  ${tpl(t('digest.cmp.noteBody'), { value: body })}`)
+      lines.push(`  ${tpl(t('digest.cmp.evidence'), { link: evidenceLink({key: note.key, id, library: libraryOfItem(paper.key)}), page: '' })}`)
       if (note.truncated) {
         warnings.push(tpl(t('digest.cmp.noteTruncated'), { title: note.title || note.key }))
       }

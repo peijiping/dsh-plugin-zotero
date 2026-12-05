@@ -36,6 +36,7 @@ import {
 import { createPortal } from 'react-dom'
 import { ActiveNoteContext, useNoteAnnotations } from './NoteAnnotationContext'
 import { normalizeNoteAnnotation, noteAnnotationTarget } from './noteAnnotation'
+import { nativeNoteEvidenceTarget } from '../zotero/note-evidence-link'
 import { type Translate } from './locales'
 
 /** 高亮色：与 {@link NOTE_CSS} 里 `.highlight` 的底色一致，取值时按 rgb 认回来。 */
@@ -137,6 +138,9 @@ function readHtml(root: HTMLElement): string {
     node.removeAttribute('tabindex')
     node.removeAttribute('role')
   }
+  for (const anchor of clone.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+    if (nativeNoteEvidenceTarget(anchor.getAttribute('href') ?? '')) anchor.removeAttribute('tabindex')
+  }
   wrapLoose(clone)
   // Native Zotero notes declare the schema used by their annotation/citation nodes.
   if (clone.querySelector('[data-annotation]')) {
@@ -155,6 +159,13 @@ function readHtml(root: HTMLElement): string {
 const ATOMIC = '[data-citation], [data-annotation], .citation, figure, img'
 
 function decorate(root: HTMLElement): void {
+  for (const anchor of root.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+    if (nativeNoteEvidenceTarget(anchor.getAttribute('href') ?? '')) {
+      anchor.tabIndex = 0
+      anchor.contentEditable = 'false'
+      anchor.draggable = false
+    }
+  }
   for (const node of root.querySelectorAll('[data-annotation]')) {
     const encoded = node.getAttribute('data-annotation') ?? ''
     const normalized = normalizeNoteAnnotation(encoded)
@@ -460,7 +471,6 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         }}
         onInput={() => { if (internalEdit.current) return; if (rootRef.current) decorate(rootRef.current); setReference(null); onDirty() }}
         onBlur={() => {
-          onDirty()
           onCommit?.()
         }}
         onPaste={(event) => {

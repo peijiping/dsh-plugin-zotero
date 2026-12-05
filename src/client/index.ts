@@ -27,6 +27,7 @@ import { ensureItemTitle, rememberItemTitle, useItemTitle } from './itemTitles'
 import { dicts, NS, type Translate } from './locales'
 import { resetPaneStore, showToast } from './paneStore'
 import { NOTE_EVIDENCE_EVENT, noteAnnotationTarget } from './noteAnnotation'
+import { installNoteEvidenceNavigation } from './noteEvidenceNavigation'
 import { EVIDENCE_LINK_PREFIX, evidenceFromHref, type EvidenceTarget } from './evidence'
 import { linkEvidenceAnswers } from './answerEvidenceLinks'
 import { loadReviewEvidence, parseReviewEvidenceHref, type ReviewEvidenceRef } from './reviewEvidence'
@@ -219,6 +220,7 @@ export function apply(ctx: ClientContext): void {
   // The host Markdown renderer accepts absolute HTTP(S) links. Handle this reserved
   // address before its normal browser or external-link delegate can run.
   ctx.effect(() => {
+    const disposeNoteLinks = installNoteEvidenceNavigation(openEvidence)
     function onEvidenceClick(event: MouseEvent): void {
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
       const href = anchor?.getAttribute('href') ?? ''
@@ -244,6 +246,7 @@ export function apply(ctx: ClientContext): void {
     document.addEventListener('click', onEvidenceClick, true)
     document.addEventListener('auxclick', onEvidenceClick, true)
     return () => {
+      disposeNoteLinks()
       document.removeEventListener(NOTE_EVIDENCE_EVENT, onNoteEvidence)
       document.removeEventListener('click', onEvidenceClick, true)
       document.removeEventListener('auxclick', onEvidenceClick, true)
