@@ -79,23 +79,36 @@ export function reviewFragments(content: string, range: string): { start: number
 export async function loadReviewEvidence(ref: ReviewEvidenceRef): Promise<EvidenceTarget | null> {
   const record = await fetchReviewEvidence(ref.run, ref.id)
   if (record === null) return null
-  const { key, attachmentKey, ...review } = record
-  return { ...makeEvidence(key, { attachmentKey }), review }
+  const { key, attachmentKey, library, ...review } = record
+  return { ...makeEvidence(key, { attachmentKey, library }), review }
 }
 
 export function reviewEvidenceGroups(text: string): { title: string; links: ReviewEvidenceRef[] }[] {
   const groups: { title: string; links: ReviewEvidenceRef[] }[] = []
   let title = ''
   let group: (typeof groups)[number] | undefined
+  let compact: { run: string; ids: Set<string> } | undefined
+  let expectsIndex = false
   for (const line of text.split('\n')) {
     const heading = /^(?:文献 |Paper )(.+?)(?:｜| \| )Zotero [A-Z2-9]{8}$/u.exec(line)
     if (heading !== null) {
       title = heading[1]
       group = undefined
+      compact = undefined
+      expectsIndex = true
+      continue
     }
+    const index = /^Zotero evidence index: ([a-f0-9_\-]+) (.+)$/u.exec(line)
+    if (expectsIndex && index && isReviewEvidenceRun(index[1])) {
+      const ids = index[2].split(' ')
+      if (ids.every(isReviewEvidenceId)) compact = { run: index[1], ids: new Set(ids) }
+    }
+    expectsIndex = false
+    const short = /^\[(Z[1-9]\d{0,5}\.[1-9]\d{0,5})\]$/u.exec(line)?.[1]
     const match = MARKDOWN.exec(line)
-    const ref = match === null ? null : parseReviewEvidenceHref(match[2])
-    if (ref === null || ref.id !== match?.[1] || title === '') continue
+    const ref = short && compact?.ids.has(short) ? { run: compact.run, id: short }
+      : match === null ? null : parseReviewEvidenceHref(match[2])
+    if (ref === null || (match !== null && ref.id !== match[1]) || title === '') continue
     if (group === undefined) {
       group = { title, links: [] }
       groups.push(group)
@@ -106,5 +119,6 @@ export function reviewEvidenceGroups(text: string): { title: string; links: Revi
 }
 
 export function displayReviewEvidence(text: string): string {
-  return text.split('\n').map((line) => MARKDOWN.exec(line)?.[1] ?? line).join('\n')
+  return text.split('\n').filter((line) => !line.startsWith('Zotero evidence index: '))
+    .map((line) => MARKDOWN.exec(line)?.[1] ?? line).join('\n')
 }

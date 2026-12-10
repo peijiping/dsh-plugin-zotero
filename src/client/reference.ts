@@ -16,6 +16,7 @@
  *    若改名或改语义，全项目只有 {@link insertChip} 这一处需要跟着改。
  */
 
+import { batchCitations, type CitationContext } from './citationOptimization'
 import { isReviewEvidenceRun } from '../zotero/review-evidence-types'
 import type { Translate } from './locales'
 import { makeEvidence, type EvidenceLocation } from './evidence'
@@ -171,20 +172,20 @@ export interface ZoteroTriggerSource {
 }
 
 /** 按 ref 前缀分派到对应的引用文本构建。 */
-export function citationForRef(t: Translate, ref: string, signal: AbortSignal): Promise<string> {
+export function citationForRef(t: Translate, ref: string, signal: AbortSignal, context?: CitationContext): Promise<string> {
   if (ref.startsWith(ITEM_PREFIX)) return itemCitation(t, ref.slice(ITEM_PREFIX.length), signal)
   if (ref.startsWith(ATTACHMENT_FULLTEXT_PREFIX)) {
     const source: AttachmentCitation = JSON.parse(decodeURIComponent(ref.slice(ATTACHMENT_FULLTEXT_PREFIX.length)))
-    return attachmentCitation(t, source, signal)
+    return attachmentCitation(t, source, signal, context)
   }
   if (ref.startsWith(REVIEW_PREFIX)) {
     const value: ReviewSource[] | { run: string; sources: ReviewSource[] } =
       JSON.parse(decodeURIComponent(ref.slice(REVIEW_PREFIX.length)))
-    if (Array.isArray(value)) return reviewCitation(t, value, signal)
+    if (Array.isArray(value)) return reviewCitation(t, value, signal, undefined, context)
     if (!isReviewEvidenceRun(value.run) || !Array.isArray(value.sources)) throw new Error('Invalid review reference')
-    return reviewCitation(t, value.sources, signal, value.run)
+    return reviewCitation(t, value.sources, signal, value.run, context)
   }
-  if (ref.startsWith(FULLTEXT_PREFIX)) return fulltextCitation(t, ref.slice(FULLTEXT_PREFIX.length), signal)
+  if (ref.startsWith(FULLTEXT_PREFIX)) return fulltextCitation(t, ref.slice(FULLTEXT_PREFIX.length), signal, context)
   if (ref.startsWith(COLLECTION_PREFIX)) return collectionCitation(t, ref.slice(COLLECTION_PREFIX.length), signal)
   if (ref.startsWith(NOTE_PREFIX)) return noteCitation(t, ref.slice(NOTE_PREFIX.length), signal)
   if (ref.startsWith(ANNSET_PREFIX)) return annotationSetCitation(t, ref.slice(ANNSET_PREFIX.length), signal)
@@ -210,7 +211,14 @@ export function createZoteroSource(t: Translate): ZoteroTriggerSource {
     onPick: () => undefined,
     codec: {
       clipboardText: (ref) => `@${ref}`,
-      serialize: async (ref, signal) => wrapCitation(await citationForRef(t, ref, signal)),
+      serialize: batchCitations(async (ref, signal, context) => {
+        let text = await citationForRef(t, ref, signal, context)
+        if (!context.sourceRules && [FULLTEXT_PREFIX, ATTACHMENT_FULLTEXT_PREFIX, REVIEW_PREFIX].some((prefix) => ref.startsWith(prefix))) {
+          context.sourceRules = true
+          if (!context.reviewInstructions) text = `${t('cmp.sourceRules')}\n${text}`
+        }
+        return wrapCitation(text)
+      }),
     },
   }
 }

@@ -5,6 +5,7 @@
  * `mcp__zotero__*` 工具跟进。
  */
 
+import { cleanModelText } from './citationOptimization'
 import type { Translate } from './locales'
 import { tpl } from './locales'
 import type { ShotMeta } from './viewer/shot/types'
@@ -88,7 +89,7 @@ export function fulltextText(
   if (slice.fallbackAll) lines.push(t('cmp.fulltext.headingFallback'))
   lines.push(t('cmp.fulltext.noImages'))
   lines.push(t('cmp.fulltext.bodyLabel'))
-  lines.push(slice.text)
+  lines.push(cleanModelText(slice.text))
   return lines.join('\n')
 }
 

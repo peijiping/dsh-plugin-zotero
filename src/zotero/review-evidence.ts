@@ -75,8 +75,9 @@ function parseRecords(value: unknown): ReviewEvidenceRecord[] {
   if (!Array.isArray(value) || value.length === 0) throw new ZoteroError('bad_request', '缺少综述证据')
   const ids = new Set<string>()
   return value.map((entry) => {
-    const { id, key, attachmentKey, revision, start, end, excerpt } = (entry ?? {}) as Partial<ReviewEvidenceRecord>
-    if (!isReviewEvidenceId(id) || ids.has(id)
+    const { id, key, attachmentKey, revision, start, end, excerpt, library } = (entry ?? {}) as Partial<ReviewEvidenceRecord>
+    if ((library !== undefined && library !== '' && (typeof library !== 'string' || !/^group:\d{1,15}$/u.test(library)))
+      || !isReviewEvidenceId(id) || ids.has(id)
       || typeof key !== 'string' || !/^[A-Z2-9]{8}$/u.test(key)
       || typeof attachmentKey !== 'string' || !/^[A-Z2-9]{8}$/u.test(attachmentKey)
       || typeof revision !== 'string' || !/^[a-f0-9]{64}$/u.test(revision)
@@ -87,7 +88,7 @@ function parseRecords(value: unknown): ReviewEvidenceRecord[] {
       throw new ZoteroError('bad_request', '无效的综述证据记录')
     }
     ids.add(id)
-    return { id, key, attachmentKey, revision, start, end, excerpt }
+    return { id, key, attachmentKey, revision, start, end, excerpt, ...(library === undefined ? {} : { library }) }
   })
 }
 

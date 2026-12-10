@@ -79,7 +79,6 @@ export function linkEvidenceAnswers(): () => void {
         }
         if (runs.size === 0 && digest.size === 0) continue
         linked.add(answer)
-        const fallback = runs.size === 1 ? runs.values().next().value : undefined
         for (const anchor of answer.querySelectorAll<HTMLAnchorElement>('a[href]')) {
           const text = anchor.firstChild
           if (!(text instanceof Text) || text !== anchor.lastChild) continue
@@ -107,7 +106,7 @@ export function linkEvidenceAnswers(): () => void {
           for (const match of text.data.matchAll(CITATION)) {
             const id = match[1]
             const source = digest.get(id)
-            const run = id.startsWith('Z') ? (refs.has(id) ? refs.get(id) : fallback) : undefined
+            const run = id.startsWith('Z') ? refs.get(id) : undefined
             const href = source?.href ?? (run ? reviewEvidenceHref({ run, id }) : undefined)
             if (href === undefined) continue
             fragment.append(text.data.slice(end, match.index))

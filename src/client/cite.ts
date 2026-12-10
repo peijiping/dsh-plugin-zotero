@@ -35,7 +35,9 @@ import { decodeRefBody, type AnnotationSetRef } from './reference'
 import type { ShotMeta } from './viewer/shot/types'
 import { evidenceLine, makeEvidence, type EvidenceTarget } from './evidence'
 import { parseFulltextRange, sliceFulltext } from './fulltextRange'
-import { reviewEvidenceHref, reviewFragments } from './reviewEvidence'
+import { createReviewRun, reviewFragments } from './reviewEvidence'
+import { libraryOfItem } from './library'
+import { CitationContext, cleanModelText } from './citationOptimization'
 
 /** 文库里已经没有这个对象（与「连不上 Zotero」区分开）。 */
 function isMissing(error: unknown): boolean {
@@ -66,6 +68,7 @@ export async function fulltextCitation(
   t: Translate,
   body: string,
   signal?: AbortSignal,
+  context?: CitationContext,
 ): Promise<string> {
   const at = body.indexOf(':')
   if (at < 0) throw new Error(`无法识别的全文引用：${body}`)
@@ -84,7 +87,15 @@ export async function fulltextCitation(
 
   if (parseFulltextRange(expr).mode === 'pages') throw new Error(t('review.chapterReselect'))
   const slice = sliceFulltext(detail.fulltext.content, expr)
-  return fulltextText(t, detail, slice, detail.fulltext)
+  let header = ''
+  if (context && detail.fulltext.revision !== undefined && ['all', 'chars', 'offsets', 'segments'].includes(parseFulltextRange(expr).mode)) {
+    const selection = context.select({ library: libraryOfItem(key), attachmentKey: detail.fulltext.attachmentKey,
+      revision: detail.fulltext.revision, range: expr }, detail.fulltext.content.length)
+    header = `Material ${selection.label}\n`
+    if (!selection.range) return header + fulltextText(t, detail, { ...slice, text: `${t('cmp.material.reused')} ${selection.previous}` }, detail.fulltext)
+    if (selection.changed) return header + fulltextText(t, detail, sliceFulltext(detail.fulltext.content, selection.range), detail.fulltext)
+  }
+  return header + fulltextText(t, detail, slice, detail.fulltext)
 }
 
 export interface AttachmentCitation {
@@ -99,12 +110,28 @@ export interface AttachmentCitation {
   chapters?: { start: number; end: number; evidence: EvidenceTarget }[]
 }
 
+/** A pruned slice must not retain a page/quote pointing at text removed from that slice. */
+function narrowedAttachment(source: AttachmentCitation, range: string, fulltext: ZoteroFulltext): AttachmentCitation {
+  const first = reviewFragments(fulltext.content, range)[0]
+  return { ...source, range, evidence: source.evidence === undefined ? undefined : makeEvidence(source.key, {
+    attachmentKey: source.attachmentKey, library: source.library, quote: first?.excerpt.slice(0, 240),
+  }) }
+}
+
 export async function attachmentCitation(
   t: Translate,
   source: AttachmentCitation,
   signal?: AbortSignal,
+  context?: CitationContext,
 ): Promise<string> {
-  return attachmentCitationText(t, source, await verifiedFulltext(t, source, signal))
+  source = { ...source, library: source.library ?? libraryOfItem(source.key) }
+  const fulltext = await verifiedFulltext(t, source, signal)
+  if (!context) return attachmentCitationText(t, source, fulltext)
+  const selection = context.select({ ...source, library: source.library ?? libraryOfItem(source.key) }, fulltext.content.length)
+  const header = `Material ${selection.label}`
+  if (!selection.range) return `${header}\n${fulltextText(t, source, { ...sliceFulltext(fulltext.content, source.range), text: `${t('cmp.material.reused')} ${selection.previous}` }, fulltext, source.attachmentTitle)}`
+  const adjusted = selection.changed ? narrowedAttachment(source, selection.range, fulltext) : source
+  return `${header}\n${attachmentCitationText(t, adjusted, fulltext)}`
 }
 
 async function verifiedFulltext(
@@ -124,17 +151,17 @@ export function attachmentCitationText(t: Translate, source: AttachmentCitation,
   const slice = sliceFulltext(fulltext.content, source.range)
   if (source.chapters?.length) {
     slice.text = source.chapters.map(({ start, end, evidence }) =>
-      `${evidenceLine(t, evidence)}\n${fulltext.content.slice(start, end)}`,
+      `${evidenceLine(t, evidence, true)}\n${fulltext.content.slice(start, end)}`,
     ).join('\n\n')
   }
   const text = fulltextText(t, source, slice, fulltext, source.attachmentTitle)
-  return source.evidence === undefined ? text : withEvidence(t, text, source.evidence)
+  return source.evidence === undefined ? text : withEvidence(t, text, source.evidence, true)
 }
 
-function withEvidence(t: Translate, text: string, target: EvidenceTarget): string {
+function withEvidence(t: Translate, text: string, target: EvidenceTarget, compact = false): string {
   const end = text.indexOf('\n')
-  return end < 0 ? `${text}\n${evidenceLine(t, target)}`
-    : `${text.slice(0, end)}\n${evidenceLine(t, target)}${text.slice(end)}`
+  return end < 0 ? `${text}\n${evidenceLine(t, target, compact)}`
+    : `${text.slice(0, end)}\n${evidenceLine(t, target, compact)}${text.slice(end)}`
 }
 
 export interface ReviewSource {
@@ -159,8 +186,8 @@ export function reviewSourceText(t: Translate, source: ReviewSource, body?: stri
   return [header, attachment, t(`review.coverage.${source.coverage}`), indexStatus].filter(Boolean).join('\n')
 }
 
-export function reviewText(t: Translate, sections: readonly string[]): string {
-  return [t('review.title'), t('review.instructions'), ...sections].join('\n\n')
+export function reviewText(t: Translate, sections: readonly string[], instructions = true): string {
+  return [t('review.title'), ...(instructions ? [t('review.instructions')] : []), ...sections].join('\n\n')
 }
 
 export function reviewEvidenceSource(
@@ -179,10 +206,11 @@ export function reviewEvidenceSource(
     key: source.key,
     attachmentKey: attachment.attachmentKey,
     revision: attachment.revision,
+    ...(attachment.library === undefined ? {} : { library: attachment.library }),
   }))
-  slice.text = records.map(({ id, excerpt }) => `[${id}](${reviewEvidenceHref({ run, id })})\n${excerpt}`).join('\n\n')
+  slice.text = records.map(({ id, excerpt }) => `[${id}]\n${cleanModelText(excerpt)}`).join('\n\n')
   const body = fulltextText(t, source, slice, fulltext, attachment.attachmentTitle)
-  return { section: reviewSourceText(t, source, body), records }
+  return { section: reviewSourceText(t, source, `Zotero evidence index: ${run} ${records.map((record) => record.id).join(' ')}\n${body}`), records }
 }
 
 export async function reviewCitation(
@@ -190,16 +218,34 @@ export async function reviewCitation(
   sources: readonly ReviewSource[],
   signal: AbortSignal,
   run?: string,
+  context?: CitationContext,
 ): Promise<string> {
+  if (context && run !== undefined) run = createReviewRun()
+  const offset = context?.paper ?? 0
+  if (context) context.paper += sources.length
   const sections: string[] = []
   const records: ReviewEvidenceRecord[] = []
   for (let start = 0; start < sources.length; start += 4) {
-    const group = await Promise.all(sources.slice(start, start + 4).map(async (source, index) => {
-      if (source.text === undefined) return { section: reviewSourceText(t, source), records: [] }
-      const fulltext = await verifiedFulltext(t, source.text, signal)
-      if (run !== undefined) return reviewEvidenceSource(t, source, fulltext, run, start + index + 1)
-      return { section: reviewSourceText(t, source, attachmentCitationText(t, source.text, fulltext)), records: [] }
-    }))
+    const batch = sources.slice(start, start + 4).map((source) => source.text === undefined ? source
+      : { ...source, text: { ...source.text, library: source.text.library ?? libraryOfItem(source.key) } })
+    const texts = await Promise.all(batch.map((source) => source.text === undefined ? null : verifiedFulltext(t, source.text, signal)))
+    const group = batch.map((source, index) => {
+      const fulltext = texts[index]
+      if (source.text === undefined || fulltext === null) return { section: reviewSourceText(t, source), records: [] }
+      let selected = source
+      let prefix = ''
+      if (context) {
+        const selection = context.select({ ...source.text, library: source.text.library ?? libraryOfItem(source.key) }, fulltext.content.length)
+        prefix = `Material ${selection.label}\n`
+        if (!selection.range) return { section: reviewSourceText(t, source, `${t('cmp.material.reused')} ${selection.previous}`), records: [] }
+        if (selection.changed) selected = { ...source, text: narrowedAttachment(source.text, selection.range, fulltext) }
+      }
+      if (run !== undefined) {
+        const result = reviewEvidenceSource(t, selected, fulltext, run, offset + start + index + 1)
+        return { ...result, section: prefix + result.section }
+      }
+      return { section: prefix + reviewSourceText(t, source, attachmentCitationText(t, selected.text!, fulltext)), records: [] }
+    })
     for (const entry of group) {
       sections.push(entry.section)
       records.push(...entry.records)
@@ -218,7 +264,9 @@ export async function reviewCitation(
     }
     signal.throwIfAborted()
   }
-  return reviewText(t, sections)
+  const instructions = !context?.reviewInstructions
+  if (context) context.reviewInstructions = true
+  return reviewText(t, sections, instructions)
 }
 
 export async function collectionCitation(

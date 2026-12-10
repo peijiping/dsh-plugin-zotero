@@ -6,6 +6,7 @@ export interface ReviewEvidenceRecord {
   id: string
   key: string
   attachmentKey: string
+  library?: string
   revision: string
   start: number
   end: number

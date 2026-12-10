@@ -95,11 +95,11 @@ export function evidenceFromHref(href: string): EvidenceTarget | null {
   }
 }
 
-export function evidenceLine(t: Translate, target: EvidenceTarget): string {
+export function evidenceLine(t: Translate, target: EvidenceTarget, compact = false): string {
   const link = evidenceLink(target)
   const label = target.pageLabel ?? target.page
   const page = label === undefined ? '' : tpl(t(target.chapterStart ? 'evidence.chapterPage' : 'evidence.page'), { page: label })
-  return tpl(t('evidence.cite'), { link, page })
+  return tpl(t(compact ? 'evidence.compact' : 'evidence.cite'), { link, page })
 }
 
 export function evidenceIn(text: string): EvidenceTarget[] {
