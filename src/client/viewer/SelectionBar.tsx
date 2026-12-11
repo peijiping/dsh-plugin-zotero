@@ -25,6 +25,7 @@ import {
   SOFT_BUTTON_CLASS,
   SOFT_BUTTON_STYLE,
   softButtonClass,
+  UI_COLORS,
 } from '../styles'
 
 /** 本插件能新建的标注类型，与 Zotero 阅读器浮条上的两个按钮同集合。 */
@@ -287,9 +288,9 @@ const groupStyle = {
   overflow: 'hidden',
   width: 'max-content',
   borderRadius: 6,
-  border: '1px solid rgba(127,127,127,0.35)',
-  background: 'Canvas',
-  color: 'CanvasText',
+  border: `1px solid ${UI_COLORS.border}`,
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
   boxShadow: '0 4px 14px rgba(0,0,0,0.18)',
   padding: '2px 3px',
   fontSize: 12,
@@ -354,8 +355,8 @@ const commentInputStyle = {
   padding: '3px 6px',
   fontSize: 12,
   borderRadius: 6,
-  border: '1px solid rgba(127,127,127,0.35)',
-  background: 'Canvas',
-  color: 'CanvasText',
+  border: `1px solid ${UI_COLORS.border}`,
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
   boxShadow: '0 4px 14px rgba(0,0,0,0.18)',
 } as const

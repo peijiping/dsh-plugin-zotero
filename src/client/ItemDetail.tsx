@@ -477,7 +477,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
           detail:encodeURIComponent(JSON.stringify({dsh:target})),
         }))
       }
-    }}><div style={{ ...rootStyle, '--dsh-zp-topbar-pad': `${topbarPad}px` } as CSSProperties}>
+    }}><div className="dsh-zp-surface" style={{ ...rootStyle, '--dsh-zp-topbar-pad': `${topbarPad}px` } as CSSProperties}>
       {evidence?.review !== undefined && (status === 'page' || status === 'excerpt') && (
         <details key={evidence.id} open style={reviewExcerptStyle}>
           <summary>

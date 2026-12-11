@@ -56,7 +56,7 @@ import { fetchBibliography, fetchJournalTags, openJournalUrl, updateItemTag } fr
 import { extraChips, extraSupplementChips, journalTagChips, readJournalMetrics, type MetricChip } from './journalMetrics'
 import { journalLinks } from './journalLinks'
 import { refreshTagData, showToast } from './paneStore'
-import { ACCENT, journalChipStyle, SECTION_TOGGLE_CLASS, TREE_ORANGE } from './styles'
+import { ACCENT, journalChipStyle, SECTION_TOGGLE_CLASS, TREE_ORANGE, UI_COLORS } from './styles'
 import { estimateTokens } from './tokens'
 import { OpenInZoteroIcon } from './viewer/OpenInZoteroIcon'
 import {
@@ -655,6 +655,7 @@ export function InfoPanel({
 
       {open && box.style !== null && (
         <div
+          className="dsh-zp-surface"
           ref={box.panelRef}
           role="dialog"
           aria-label={t('detail.info')}
@@ -675,7 +676,7 @@ export function InfoPanel({
                 ...pinStyle,
                 color: pinned ? ACCENT : 'CanvasText',
                 opacity: pinned ? 1 : 0.5,
-                background: pinHovered ? 'rgba(127,127,127,0.16)' : 'transparent',
+                background: pinHovered ? UI_COLORS.hover : 'transparent',
               }}
             >
               <PinIcon filled={pinned} />
@@ -1007,12 +1008,12 @@ const triggerStyle = {
   padding: 0,
   fontSize: 13,
   fontStyle: 'italic',
-  fontWeight: 700,
+  fontWeight: 600,
   lineHeight: 1,
   borderRadius: '50%',
-  border: '1px solid rgba(127,127,127,0.4)',
-  background: 'Canvas',
-  color: 'CanvasText',
+  border: `1px solid ${UI_COLORS.border}`,
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
   cursor: 'pointer',
   boxShadow: '0 1px 4px rgba(0,0,0,0.18)',
   zIndex: 21,
@@ -1035,10 +1036,10 @@ const panelStyle = {
   flexDirection: 'column',
   padding: '8px 10px 10px',
   borderRadius: 8,
-  border: '1px solid rgba(127,127,127,0.32)',
-  background: 'Canvas',
-  color: 'CanvasText',
-  boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+  border: `1px solid ${UI_COLORS.border}`,
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
+  boxShadow: UI_COLORS.shadow,
   fontSize: 12,
   lineHeight: 1.6,
   overscrollBehavior: 'contain',
@@ -1049,7 +1050,7 @@ const tabListStyle: CSSProperties = {
   display: 'flex',
   flexShrink: 0,
   gap: 16,
-  borderBottom: '1px solid rgba(127,127,127,0.2)',
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
 }
 
 const tabStyle: CSSProperties = {
@@ -1079,7 +1080,7 @@ const panelHeaderStyle = {
   gap: 6,
   flexShrink: 0,
   paddingBottom: 6,
-  borderBottom: '1px solid rgba(127,127,127,0.2)',
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
   cursor: 'move',
   userSelect: 'none',
   touchAction: 'none',
@@ -1111,7 +1112,7 @@ const resizeHandleStyle = {
   justifyContent: 'center',
   width: 16,
   height: 16,
-  color: 'rgba(127,127,127,0.7)',
+  color: UI_COLORS.muted,
   cursor: 'nwse-resize',
   touchAction: 'none',
   userSelect: 'none',
@@ -1120,7 +1121,7 @@ const resizeHandleStyle = {
 const panelTitleStyle = {
   flex: 1,
   minWidth: 0,
-  fontWeight: 700,
+  fontWeight: 600,
   fontSize: 12.5,
   lineHeight: 1.45,
   wordBreak: 'break-word',
@@ -1144,7 +1145,7 @@ const blockHeaderStyle = {
   minWidth: 0,
   padding: '3px 0',
   fontSize: 12.5,
-  fontWeight: 700,
+  fontWeight: 600,
   color: ACCENT,
   background: 'transparent',
   border: 'none',
@@ -1161,9 +1162,9 @@ const bibliographyActionStyle = {
   flexShrink: 0,
   padding: '2px 5px',
   borderRadius: 4,
-  border: '1px solid rgba(127,127,127,0.45)',
-  background: 'Canvas',
-  color: 'CanvasText',
+  border: `1px solid ${UI_COLORS.border}`,
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
   fontSize: 11,
   whiteSpace: 'nowrap',
 } as const
@@ -1176,7 +1177,7 @@ const blockActionStyle = {
   padding: 0,
   marginRight: 2,
   borderRadius: 4,
-  border: '1px solid rgba(127,127,127,0.45)',
+  border: `1px solid ${UI_COLORS.border}`,
   background: 'transparent',
   color: ACCENT,
   fontSize: 12,
@@ -1276,9 +1277,9 @@ const chipStyle = {
   alignItems: 'center',
   gap: 4,
   padding: '1px 7px',
-  border: '1px solid rgba(127,127,127,0.3)',
+  border: `1px solid ${UI_COLORS.border}`,
   borderRadius: 5,
-  background: 'Canvas',
+  background: UI_COLORS.surface,
   fontSize: 12,
   lineHeight: 1.5,
   whiteSpace: 'nowrap',
@@ -1374,7 +1375,7 @@ const attachmentRowStyle = {
   fontSize: 12,
   background: 'transparent',
   border: 'none',
-  borderBottom: '1px solid rgba(127,127,127,0.14)',
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
   color: 'inherit',
   cursor: 'pointer',
 } as const
@@ -1422,7 +1423,7 @@ function ItemTags({ t, detail, adding, onAddingChange, onChanged }: {
   }
   const input = (oldTag?: string): ReactElement => <input
     autoFocus value={draft} disabled={busy} aria-label={t('itemTag.name')}
-    style={{ flex: 1, minWidth: 0, color: 'inherit', background: 'Canvas', border: '1px solid #548dff', borderRadius: 4, padding: '3px 6px' }}
+    style={{ flex: 1, minWidth: 0, color: 'inherit', background: UI_COLORS.surface, border: `1px solid ${UI_COLORS.focus}`, borderRadius: 4, padding: '3px 6px' }}
     onChange={(event) => setDraft(event.target.value)}
     onBlur={() => void save(oldTag === undefined ? 'add' : 'edit', oldTag)}
     onKeyDown={(event) => {
@@ -1458,7 +1459,7 @@ const relatedRowStyle = {
   fontSize: 12,
   background: 'transparent',
   border: 'none',
-  borderBottom: '1px solid rgba(127,127,127,0.14)',
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
   color: 'inherit',
   textAlign: 'left',
 } as const

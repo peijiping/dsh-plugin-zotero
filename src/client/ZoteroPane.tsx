@@ -48,7 +48,7 @@ import { AnnotationDigestDialog } from './AnnotationDigestDialog'
 import { ReviewDialog } from './ReviewDialog'
 import { ListFulltextDialog } from './ListFulltextDialog'
 import { SearchField } from './SearchField'
-import { HELP_BUTTON_CLASS, HELP_PRIMARY_STYLE } from './styles'
+import { HELP_BUTTON_CLASS, HELP_PRIMARY_STYLE, UI_COLORS, ACCENT } from './styles'
 import { TagPanel } from './TagPanel'
 import { Toast } from './Toast'
 import { useInsertion } from './useInsertion'
@@ -237,14 +237,14 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
   }
 
   return (
-    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, fontSize: 13 }}>
+    <div className="dsh-zp-surface" style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, fontSize: 13 }}>
       <header
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 10,
           padding: '8px 10px',
-          borderBottom: '1px solid rgba(127,127,127,0.2)',
+          borderBottom: `1px solid ${UI_COLORS.divider}`,
           flexShrink: 0,
         }}
       >
@@ -262,7 +262,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
             aria-expanded={helpOpen}
             onClick={() => setHelpOpen((open) => !open)}
           >
-            <span aria-hidden="true" style={{ fontWeight: 700, marginRight: 4 }}>?</span>
+            <span aria-hidden="true" style={{ fontWeight: 600, marginRight: 4 }}>?</span>
             {t('help.button')}
           </Button>
         </span>
@@ -375,7 +375,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
             style={{
               width: 1,
               height: '100%',
-              background: splitHover || dragRef.current !== null ? 'rgba(80,140,255,0.75)' : 'rgba(127,127,127,0.2)',
+              background: splitHover || dragRef.current !== null ? ACCENT : UI_COLORS.border,
             }}
           />
         </div>

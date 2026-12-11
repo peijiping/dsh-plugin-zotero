@@ -24,7 +24,7 @@ import { WINDOW_DRAG_EXCLUDE } from './floatingBox'
 import type { Translate } from './locales'
 import { tpl } from './locales'
 import { ChatIcon } from './actionIcons'
-import { ACCENT, MENU_ITEM_CLASS, SOFT_BUTTON_CLASS, SOFT_BUTTON_STYLE } from './styles'
+import { ACCENT, MENU_ITEM_CLASS, SOFT_BUTTON_CLASS, SOFT_BUTTON_STYLE, UI_COLORS } from './styles'
 
 /**
  * 菜单宽度：五条中文项 + 行尾的两行小字（字数 / token，含「已截断」）刚好放下，
@@ -590,10 +590,10 @@ const menuStyle = {
   flexDirection: 'column',
   padding: 5,
   borderRadius: 10,
-  border: '1px solid rgba(127,127,127,0.32)',
-  background: 'Canvas',
-  color: 'CanvasText',
-  boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+  border: `1px solid ${UI_COLORS.border}`,
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
+  boxShadow: UI_COLORS.shadow,
   pointerEvents: 'auto',
 } as const
 
@@ -668,8 +668,8 @@ const tipStyle = {
   padding: '7px 9px',
   borderRadius: 8,
   border: '1px solid rgba(127,127,127,0.30)',
-  background: 'Canvas',
-  color: 'CanvasText',
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
   boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
   fontFamily: 'inherit',
   fontSize: 11.5,

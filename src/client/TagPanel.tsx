@@ -27,6 +27,8 @@ import {
   TAG_SELECTED_STYLE,
   softButtonClass,
   tagButtonClass,
+  UI_COLORS,
+  ACCENT,
 } from './styles'
 
 /** 面板高度与折叠状态的存储键。 */
@@ -262,7 +264,7 @@ export function TagPanel(props: Props): ReactElement {
             width: '100%',
             height: 1,
             background:
-              splitHover || dragRef.current !== null ? 'rgba(80,140,255,0.75)' : 'rgba(127,127,127,0.2)',
+              splitHover || dragRef.current !== null ? ACCENT : UI_COLORS.border,
           }}
         />
       </div>

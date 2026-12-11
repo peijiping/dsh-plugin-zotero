@@ -921,7 +921,7 @@ export function ZoteroSettingsSection(props: CardProps): ReactElement {
   if (!state.available) return <p style={NOTICE_STYLE} role="status">{t('form.unavailable')}</p>
 
   return (
-    <div style={FORM_STYLE}>
+    <div className="dsh-zp-surface" style={FORM_STYLE}>
       {state.writable ? null : <p style={NOTICE_STYLE} role="status">{t('form.readOnly')}</p>}
       <div style={SECTION_HINT_STYLE}>{t('settings.hint')}</div>
       {renderStatus()}

@@ -24,7 +24,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { useDismiss } from './dismiss'
 import { useFloatingBox } from './floatingBox'
 import { tpl, type Translate } from './locales'
-import { ACCENT } from './styles'
+import { ACCENT, UI_COLORS } from './styles'
 import type { DocumentOutlineItem } from './viewer/types'
 
 interface Props {
@@ -139,6 +139,7 @@ export function OutlinePanel({
 
       {open && box.style !== null && (
         <div
+          className="dsh-zp-surface"
           ref={box.panelRef}
           role="dialog"
           aria-label={t('outline.title')}
@@ -163,7 +164,7 @@ export function OutlinePanel({
                 ...pinStyle,
                 color: pinned ? ACCENT : 'CanvasText',
                 opacity: pinned ? 1 : 0.5,
-                background: pinHovered ? 'rgba(127,127,127,0.16)' : 'transparent',
+                background: pinHovered ? UI_COLORS.hover : 'transparent',
               }}
             >
               <PinIcon filled={pinned} />
@@ -300,9 +301,9 @@ const triggerStyle = {
   height: 22,
   padding: 0,
   borderRadius: '50%',
-  border: '1px solid rgba(127,127,127,0.4)',
-  background: 'Canvas',
-  color: 'CanvasText',
+  border: `1px solid ${UI_COLORS.border}`,
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
   cursor: 'pointer',
   boxShadow: '0 1px 4px rgba(0,0,0,0.18)',
   zIndex: 21,
@@ -331,10 +332,10 @@ const panelStyle = {
   flexDirection: 'column',
   padding: '8px 6px 6px',
   borderRadius: 8,
-  border: '1px solid rgba(127,127,127,0.32)',
-  background: 'Canvas',
-  color: 'CanvasText',
-  boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+  border: `1px solid ${UI_COLORS.border}`,
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
+  boxShadow: UI_COLORS.shadow,
   fontSize: 12,
   lineHeight: 1.6,
   overscrollBehavior: 'contain',
@@ -349,8 +350,8 @@ const panelHeaderStyle = {
   flexShrink: 0,
   padding: '0 4px 6px',
   marginBottom: 4,
-  borderBottom: '1px solid rgba(127,127,127,0.2)',
-  fontWeight: 700,
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
+  fontWeight: 600,
   fontSize: 12.5,
   color: ACCENT,
   cursor: 'move',
@@ -411,7 +412,7 @@ const resizeHandleStyle = {
   justifyContent: 'center',
   width: 16,
   height: 16,
-  color: 'rgba(127,127,127,0.7)',
+  color: UI_COLORS.muted,
   cursor: 'nwse-resize',
   touchAction: 'none',
   userSelect: 'none',
@@ -434,7 +435,7 @@ const rowStyle = {
 } as const
 
 /** 正在读的那一条：淡蓝底 + 左侧色条 + 蓝字加粗，蓝底见 {@link ACTIVE_ROW_BACKGROUND}。 */
-const ACTIVE_ROW_BACKGROUND = 'rgba(80,140,255,0.14)'
+const ACTIVE_ROW_BACKGROUND = UI_COLORS.selected
 
 const activeRowStyle = {
   color: ACCENT,

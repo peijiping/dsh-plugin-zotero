@@ -11,6 +11,7 @@
  * 什么反而制造「为什么这次少了」的困惑。
  */
 
+import { UI_COLORS, ACCENT } from './styles'
 import { useEffect, useMemo, useState, type CSSProperties, type ReactElement } from 'react'
 
 import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -485,7 +486,7 @@ const listStyle: CSSProperties = {
 }
 
 const groupStyle: CSSProperties = {
-  borderBottom: '1px solid rgba(127,127,127,0.14)',
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
 }
 
 const groupHeadStyle: CSSProperties = {
@@ -495,7 +496,7 @@ const groupHeadStyle: CSSProperties = {
   padding: '7px 2px',
   position: 'sticky',
   top: 0,
-  background: 'Canvas',
+  background: UI_COLORS.surface,
   zIndex: 1,
 }
 
@@ -533,7 +534,7 @@ function groupMetaStyle(partial: boolean): CSSProperties {
     flexShrink: 0,
     fontSize: 11,
     opacity: partial ? 0.95 : 0.6,
-    color: partial ? '#4a86e8' : 'inherit',
+    color: partial ? ACCENT : 'inherit',
     whiteSpace: 'nowrap',
   }
 }

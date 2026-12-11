@@ -1,29 +1,42 @@
 /**
- * 右栏共用配色中心。
- *
- * 颜色分两类：
- * - 分类树图标用固定的 Zotero 色（蓝 / 绿 / 橙 / 红），深浅主题下都保持彩色；
- *   条目类型图标反过来：主体是随主题的近黑墨色，只给书 / 笔记 / 附件留官方特征色；
- * - 按钮用半透明底色叠在宿主背景上；标题不铺底色，只靠渐变竖条与文字色点缀。
- *   文字取宿主主题变量，避免写死亮/暗两套值。伪类（hover / active /
- *   disabled）没法写进内联 style，统一放在 {@link THEME_CSS}，由客户端入口注入一次。
+ * 插件共用视觉样式。低饱和蓝用于操作与选中态，中性描边用于普通控件。
+ * 配色跟随宿主 color-scheme，样式只作用于本插件的组件与浮层。
  */
 
 import type { CSSProperties } from 'react'
 
 import type { ZoteroChildKind } from '../zotero/types'
 
-/** 蓝色高亮色（详情面板的区块标题、当前附件标记等旧调用）。 */
-export const ACCENT = '#508cff'
+/** 界面字体；保留正文、代码和 PDF 各自显式声明的字体。 */
+export const UI_FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif'
 
-/** Zotero 风格的图标色：固定彩色，不随主题变。 */
-export const TREE_BLUE = '#3b7de0'
-export const TREE_GREEN = '#2f9e63'
-export const TREE_ORANGE = '#e0872f'
-export const TREE_RED = '#dc5a55'
-export const TREE_PURPLE = '#8a63e8'
-/** 中性灰：最近阅读的时钟图标（Zotero 左栏的时钟也是灰色）。 */
-export const TREE_GRAY = '#6f7a86'
+/** 共享配色：浮层也直接引用，避免 portal 丢失父容器的主题变量。 */
+export const UI_COLORS = {
+  text: 'var(--dsw-alias-label-primary, CanvasText)',
+  muted: 'light-dark(#647084, #a8b5c8)',
+  icon: 'light-dark(#6f7f96, #a6b5ca)',
+  surface: 'var(--dsw-alias-background-primary, Canvas)',
+  subtle: 'light-dark(#f7f8fa, #263243)',
+  border: 'light-dark(#dce2ea, #465269)',
+  divider: 'light-dark(#e7ebf0, #354155)',
+  hover: 'light-dark(#f0f3f8, #2a374c)',
+  selected: 'light-dark(#eef3fc, #2b3b55)',
+  selectedBorder: 'light-dark(#b9cbed, #607cae)',
+  focus: 'light-dark(#7796d4, #a1bbef)',
+  shadow: '0 8px 24px light-dark(rgba(38,52,75,.14), rgba(0,0,0,.32))',
+} as const
+
+/** 强调文字跟随主题；实心按钮另用固定蓝色，保证白字对比度。 */
+export const ACCENT = 'light-dark(#4268bc, #9bb8f3)'
+export const BRAND_BLUE = '#4268bc'
+
+/** 保留图标类别的颜色含义，统一为低饱和色。 */
+export const TREE_BLUE = ACCENT
+export const TREE_GREEN = 'light-dark(#397f68, #91cfba)'
+export const TREE_ORANGE = 'light-dark(#96702f, #d8b775)'
+export const TREE_RED = 'light-dark(#ad5a61, #e5a2aa)'
+export const TREE_PURPLE = 'light-dark(#7a65a4, #bca9df)'
+export const TREE_GRAY = UI_COLORS.icon
 
 /**
  * 期刊标签胶囊的固定配色（对齐 Zotero Style 列，不读它的自定义配置）。
@@ -74,11 +87,11 @@ export function journalChipStyle(tone: JournalChipTone, compact = false): CSSPro
   }
 }
 
-/** 标题的蓝→紫点缀。 */
-export const TITLE_BAR_GRADIENT = `linear-gradient(180deg, #4a86e8 0%, ${TREE_PURPLE} 100%)`
+/** 标题沿用竖条结构，统一为同一支强调色。 */
+export const TITLE_BAR_GRADIENT = `linear-gradient(${ACCENT}, ${ACCENT})`
 
 /**
- * 所有按钮的常态配色：浅蓝底 + 蓝色线条轮廓。
+ * 普通按钮的常态配色：中性浅底与细描边，选中时使用蓝色。
  *
  * 用内联样式而非 CSS 类覆盖宿主 Button 的默认 background/border（内联优先级
  * 更高）；hover 等伪类交给 {@link THEME_CSS} 的 `.dsh-zp-soft-btn` 规则。
@@ -86,17 +99,20 @@ export const TITLE_BAR_GRADIENT = `linear-gradient(180deg, #4a86e8 0%, ${TREE_PU
  */
 export const SOFT_BUTTON_STYLE: CSSProperties = {
   color: 'var(--dsw-alias-label-primary, CanvasText)',
-  background: 'rgba(74,134,232,0.10)',
-  border: '1px solid rgba(74,134,232,0.45)',
-  boxShadow: '0 1px 1px rgba(31,64,128,0.05)',
+  background: UI_COLORS.subtle,
+  border: `1px solid ${UI_COLORS.border}`,
+  boxShadow: 'none',
   boxSizing: 'border-box',
+  fontFamily: UI_FONT,
+  fontWeight: 500,
+  borderRadius: 6,
 }
 
 /** 选中 / 激活态：同一套描边，底色与边框加深。 */
 export const SOFT_BUTTON_ACTIVE_STYLE: CSSProperties = {
   ...SOFT_BUTTON_STYLE,
-  background: 'rgba(74,134,232,0.24)',
-  border: '1px solid rgba(74,134,232,0.85)',
+  background: UI_COLORS.selected,
+  border: `1px solid ${UI_COLORS.selectedBorder}`,
 }
 
 /** 所有「浅底 + 描边」按钮共用的 class（primary 实心主操作不加）。 */
@@ -110,10 +126,13 @@ export const SOFT_BUTTON_CLASS = 'dsh-zp-soft-btn'
  */
 export const NEUTRAL_BUTTON_STYLE: CSSProperties = {
   color: 'var(--dsw-alias-label-primary, CanvasText)',
-  background: 'rgba(127,127,127,0.12)',
-  border: '1px solid rgba(127,127,127,0.40)',
+  background: UI_COLORS.subtle,
+  border: `1px solid ${UI_COLORS.border}`,
   boxShadow: 'none',
   boxSizing: 'border-box',
+  fontFamily: UI_FONT,
+  fontWeight: 500,
+  borderRadius: 6,
 }
 
 /** 中性灰按钮的专属 class，供 THEME_CSS 写 hover / active（内联 style 写不了伪类）。 */
@@ -126,13 +145,18 @@ export const NEUTRAL_BUTTON_CLASS = 'dsh-zp-neutral-btn'
  */
 export const HELP_PRIMARY_STYLE: CSSProperties = {
   color: '#ffffff',
-  background: ACCENT,
-  border: `1px solid ${ACCENT}`,
-  boxShadow: '0 1px 3px rgba(31,64,128,0.28)',
+  background: BRAND_BLUE,
+  border: `1px solid ${BRAND_BLUE}`,
+  boxShadow: 'none',
   boxSizing: 'border-box',
-  fontWeight: 600,
+  fontFamily: UI_FONT,
+  fontWeight: 500,
+  borderRadius: 6,
   whiteSpace: 'nowrap',
 }
+/** 实心主操作与帮助按钮共用配色，不改变宿主的尺寸、交互和禁用逻辑。 */
+export const PRIMARY_BUTTON_STYLE: CSSProperties = HELP_PRIMARY_STYLE
+export const PRIMARY_BUTTON_CLASS = 'dsh-zp-primary-btn'
 /** 帮助按钮的专属 class，供 THEME_CSS 写 hover / active（!important 盖住宿主 primary 默认态）。 */
 export const HELP_BUTTON_CLASS = 'dsh-zp-help-btn'
 /** 标题外壳 class；文字色与渐变竖条写在 CSS 里（要做 light/dark 渐进增强）。 */
@@ -149,26 +173,26 @@ export function softButtonClass(active = false): string {
   return active ? `${SOFT_BUTTON_CLASS} is-active` : SOFT_BUTTON_CLASS
 }
 
-/**
- * 标签胶囊的配色，与蓝色系操作按钮分开：
- * 默认**完全无底色**（只留中性灰细描边），选中照 Zotero 标签选择器用
- * **深灰底 + 白字**——全站已经够蓝了，标签选中不再掺蓝。
- * 不复用 `.dsh-zp-soft-btn`，否则它 hover 的 !important 会改掉选中底色。
- */
+/** 标签与模式开关共用蓝灰选中态，保留原有开关行为。 */
 export const TAG_IDLE_STYLE: CSSProperties = {
   color: 'var(--dsw-alias-label-primary, CanvasText)',
   background: 'transparent',
-  border: '1px solid rgba(127,127,127,0.34)',
+  border: `1px solid ${UI_COLORS.border}`,
   boxSizing: 'border-box',
+  fontFamily: UI_FONT,
+  fontWeight: 500,
+  borderRadius: 6,
 }
 
-/** Zotero 风格的选中标签高亮：深灰 #5a5a5a + 白字。 */
+/** 浅蓝底与强调文字，深浅主题下都保持可读。 */
 export const TAG_SELECTED_STYLE: CSSProperties = {
-  color: '#ffffff',
-  background: '#5a5a5a',
-  border: '1px solid #4f4f4f',
-  fontWeight: 600,
+  color: ACCENT,
+  background: UI_COLORS.selected,
+  border: `1px solid ${UI_COLORS.selectedBorder}`,
   boxSizing: 'border-box',
+  fontFamily: UI_FONT,
+  fontWeight: 500,
+  borderRadius: 6,
 }
 
 /**
@@ -177,8 +201,8 @@ export const TAG_SELECTED_STYLE: CSSProperties = {
  */
 export const MODE_BUTTON_ACTIVE_STYLE: CSSProperties = {
   ...SOFT_BUTTON_ACTIVE_STYLE,
-  background: 'rgba(74,134,232,0.32)',
-  border: '1px solid rgba(74,134,232,0.9)',
+  background: UI_COLORS.selected,
+  border: `1px solid ${UI_COLORS.selectedBorder}`,
 }
 
 export const TAG_BUTTON_CLASS = 'dsh-zp-tag'
@@ -220,6 +244,43 @@ export function childKindIconClass(kind: ZoteroChildKind, read = false): string 
 
 /** 全局主题样式：只在入口注入一次，portal / 浮层里的按钮同样生效。 */
 export const THEME_CSS = `
+.dsh-zp-surface,
+.dsh-zp-review-modal,
+.dsh-zp-list-fulltext-modal,
+.dsh-zotero-point-menu,
+.dsh-zp-soft-btn,
+.dsh-zp-neutral-btn,
+.dsh-zp-primary-btn,
+.dsh-zp-help-btn {
+  font-family: ${UI_FONT};
+}
+:is(.dsh-zp-surface, .dsh-zp-review-modal, .dsh-zp-list-fulltext-modal) :is(button, input, select, textarea) {
+  font-family: inherit;
+}
+:is(.dsh-zp-soft-btn, .dsh-zp-neutral-btn, .dsh-zp-tag, .dsh-zp-primary-btn, .dsh-zp-help-btn, .dsh-zp-section-toggle):focus-visible {
+  outline: 2px solid ${UI_COLORS.focus};
+  outline-offset: 2px;
+}
+.dsh-zp-menu-item:focus-visible {
+  outline: 2px solid ${UI_COLORS.focus};
+  outline-offset: -2px;
+}
+.dsh-zp-title-text { font-weight: 600; }
+.dsh-zotero-point-menu [role="menu"] {
+  border-color: ${UI_COLORS.border};
+  border-radius: 8px;
+  box-shadow: ${UI_COLORS.shadow};
+}
+.dsh-zotero-point-menu :is([role="menuitem"], [role="menuitemradio"]):is(:hover, :focus-visible) {
+  background-color: ${UI_COLORS.selected};
+  color: ${ACCENT};
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.dsh-zp-soft-btn, .dsh-zp-neutral-btn, .dsh-zp-tag, .dsh-zp-primary-btn, .dsh-zp-help-btn) {
+    transition: none;
+  }
+}
+
 .dsh-zp-history-chip {
   margin: 0;
   padding: 0;
@@ -276,19 +337,20 @@ export const THEME_CSS = `
   min-width: 0;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid rgba(127,127,127,.35);
+  border: 1px solid ${UI_COLORS.border};
   border-radius: 8px;
   background-color: var(--dsw-alias-background-primary, Canvas);
   color: var(--dsw-alias-label-primary, CanvasText);
   font: inherit;
+  font-family: ${UI_FONT};
   cursor: pointer;
   transition: border-color .15s, box-shadow .15s;
 }
 .dsh-zp-list-fulltext-select:hover {
-  border-color: var(--dsw-alias-link, LinkText);
+  border-color: ${UI_COLORS.focus};
 }
 .dsh-zp-list-fulltext-select:focus-visible {
-  outline: 2px solid var(--dsw-alias-link, LinkText);
+  outline: 2px solid ${UI_COLORS.focus};
   outline-offset: 2px;
 }
 .dsh-zp-review-footer {
@@ -310,20 +372,20 @@ export const THEME_CSS = `
 }
 
 .dsh-zp-soft-btn {
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 .dsh-zp-soft-btn:hover:not(:disabled) {
-  background-color: rgba(74, 134, 232, 0.20) !important;
-  border-color: rgba(74, 134, 232, 0.78) !important;
+  background-color: ${UI_COLORS.hover} !important;
+  border-color: ${UI_COLORS.selectedBorder} !important;
 }
 .dsh-zp-soft-btn.is-active:hover:not(:disabled) {
-  background-color: rgba(74, 134, 232, 0.42) !important;
+  background-color: ${UI_COLORS.selected} !important;
 }
 .dsh-zp-soft-btn:active:not(:disabled) {
-  background-color: rgba(74, 134, 232, 0.26) !important;
+  background-color: ${UI_COLORS.selected} !important;
 }
 .dsh-zp-soft-btn.is-active:active:not(:disabled) {
-  background-color: rgba(74, 134, 232, 0.46) !important;
+  background-color: ${UI_COLORS.selected} !important;
 }
 .dsh-zp-soft-btn:disabled {
   opacity: 0.55 !important;
@@ -331,14 +393,14 @@ export const THEME_CSS = `
 }
 /* 中性灰按钮（复制 / 翻译）：hover / active 只加深灰底，不掺蓝。 */
 .dsh-zp-neutral-btn {
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 .dsh-zp-neutral-btn:hover:not(:disabled) {
-  background-color: rgba(127, 127, 127, 0.22) !important;
-  border-color: rgba(127, 127, 127, 0.60) !important;
+  background-color: ${UI_COLORS.hover} !important;
+  border-color: ${UI_COLORS.selectedBorder} !important;
 }
 .dsh-zp-neutral-btn:active:not(:disabled) {
-  background-color: rgba(127, 127, 127, 0.30) !important;
+  background-color: ${UI_COLORS.selected} !important;
 }
 /* 插入方式菜单项：默认透明底，hover 与键盘聚焦同一套底色，pointer 与 Tab 走哪个都看得见。
    底色必须写在 class 里而不是内联 style —— 内联会盖掉下面这两条伪类规则。 */
@@ -349,72 +411,71 @@ export const THEME_CSS = `
   transition: background-color 120ms ease;
 }
 .dsh-zp-section-toggle:hover {
-  background-color: rgba(127, 127, 127, 0.16);
+  background-color: ${UI_COLORS.hover};
 }
 .dsh-zp-section-toggle:active {
-  background-color: rgba(127, 127, 127, 0.26);
+  background-color: ${UI_COLORS.selected};
 }
 .dsh-zp-menu-item {
   background-color: transparent;
 }
 .dsh-zp-menu-item:hover:not(:disabled),
 .dsh-zp-menu-item:focus-visible {
-  background-color: rgba(127, 127, 127, 0.16);
-  outline: none;
+  background-color: ${UI_COLORS.hover};
 }
 .dsh-zp-tag {
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 .dsh-zp-tag:hover {
-  background-color: rgba(127, 127, 127, 0.10) !important;
-  border-color: rgba(127, 127, 127, 0.60) !important;
+  background-color: ${UI_COLORS.hover} !important;
+  border-color: ${UI_COLORS.selectedBorder} !important;
 }
 .dsh-zp-tag.is-selected:hover {
-  background-color: #4b4b4b !important;
-  border-color: #404040 !important;
+  background-color: ${UI_COLORS.selected} !important;
+  border-color: ${UI_COLORS.selectedBorder} !important;
 }
 .dsh-zp-tag.is-selected:active {
-  background-color: #404040 !important;
+  background-color: ${UI_COLORS.selected} !important;
 }
 /* 帮助按钮：宿主 primary 默认色可能不是这支蓝，用 !important 钉住实心蓝底与 hover/active 加深。 */
-.dsh-zp-help-btn,
-.dsh-zp-help-btn:hover:not(:disabled),
-.dsh-zp-help-btn:active:not(:disabled) {
+:is(.dsh-zp-help-btn, .dsh-zp-primary-btn),
+:is(.dsh-zp-help-btn, .dsh-zp-primary-btn):hover:not(:disabled),
+:is(.dsh-zp-help-btn, .dsh-zp-primary-btn):active:not(:disabled) {
   color: #ffffff !important;
 }
-.dsh-zp-help-btn:hover:not(:disabled) {
-  background-color: #3f7cf0 !important;
-  border-color: #3f7cf0 !important;
+:is(.dsh-zp-help-btn, .dsh-zp-primary-btn):hover:not(:disabled) {
+  background-color: #3659a5 !important;
+  border-color: #3659a5 !important;
 }
-.dsh-zp-help-btn:active:not(:disabled) {
-  background-color: #3669d6 !important;
-  border-color: #3669d6 !important;
+:is(.dsh-zp-help-btn, .dsh-zp-primary-btn):active:not(:disabled) {
+  background-color: #2f4f96 !important;
+  border-color: #2f4f96 !important;
 }
-/* 条目类型图标：近黑墨色为主，只有书 / 笔记 / 附件留 Zotero 特征色。
+/* 条目类型图标：蓝灰色为主，书 / 笔记 / 附件保留类别特征色。
    先给宿主文字色兜底，再用 light-dark() 做深浅两套；老浏览器退成墨色。 */
 .dsh-zp-item-icon {
   color: var(--dsw-alias-label-primary, #3b3b3b);
-  color: light-dark(#3b3b3b, #d0d0d0);
+  color: ${UI_COLORS.icon};
   opacity: 0.95;
 }
 .dsh-zp-item-icon.is-book {
-  color: light-dark(#4072e5, #8eaef5);
+  color: ${ACCENT};
 }
 .dsh-zp-item-icon.is-note {
-  color: light-dark(#b87b06, #eeb23c);
+  color: ${TREE_ORANGE};
 }
 .dsh-zp-item-icon.is-attachment {
-  color: light-dark(#d32f3c, #f0727a);
+  color: ${TREE_RED};
 }
 /* 列表子项：与条目图标共用描边与主题色，只给 PDF / 快照 / 网页 / 笔记分支。 */
 .dsh-zp-item-icon.is-pdf {
-  color: light-dark(#d32f3c, #f0727a);
+  color: ${TREE_RED};
 }
 .dsh-zp-item-icon.is-snapshot {
-  color: light-dark(#4072e5, #8eaef5);
+  color: ${ACCENT};
 }
 .dsh-zp-item-icon.is-webpage {
-  color: light-dark(#2f9e63, #6ec79a);
+  color: ${TREE_GREEN};
 }
 .dsh-zp-item-icon.is-read {
   opacity: 0.5;
@@ -425,13 +486,13 @@ export const THEME_CSS = `
   align-items: center;
   gap: 6px;
   min-width: 0;
-  /* 无底色、无描边：只靠渐变竖条与文字色点缀，避免标题变成色块。 */
+  /* 保留原有竖条结构，统一文字与强调色。 */
   padding: 2px 0;
-  font-weight: 700;
-  letter-spacing: 0.1px;
+  font-weight: 600;
+  letter-spacing: 0;
   /* 老浏览器 / 宿主未声明 color-scheme 时退回主题文字色，仍可读。 */
   color: var(--dsw-alias-label-primary, CanvasText);
-  color: light-dark(#2456ad, #aacaff);
+  color: ${UI_COLORS.text};
 }
 .dsh-zp-title-bar {
   flex: 0 0 auto;

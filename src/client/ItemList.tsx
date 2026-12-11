@@ -36,7 +36,7 @@ import {
 import { journalTagChips } from './journalMetrics'
 import type { Translate } from './locales'
 import { tpl } from './locales'
-import { journalChipStyle } from './styles'
+import { journalChipStyle, UI_COLORS } from './styles'
 import type { ItemSort } from './paneStore'
 import { isRecentSelection, showToast, TREE_ROOT_ID } from './paneStore'
 import { isRead, itemTooltip, readTitleStyle } from './readState'
@@ -114,7 +114,7 @@ const bibliographySkippedStyle: React.CSSProperties = {
 /** 底部分批进度：列表仍在追加后面几批时露一行，取满即消失。 */
 const progressStyle: React.CSSProperties = {
   padding: '6px 8px 2px',
-  opacity: 0.5,
+  color: UI_COLORS.muted,
   fontSize: 11.5,
   textAlign: 'center',
 }
@@ -134,7 +134,7 @@ const headerStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 6,
   padding: '8px 10px 6px',
-  borderBottom: '1px solid rgba(127,127,127,0.2)',
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
   flexShrink: 0,
 }
 
@@ -147,13 +147,13 @@ const titleRowStyle: React.CSSProperties = {
 
 /** 底色（hover / 选中）统一挂在通栏外壳上。 */
 const ITEM_CSS = [
-  '.dsh-zotero-item-shell:hover{background:rgba(127,127,127,0.08)}',
+  `.dsh-zotero-item-shell:hover{background:${UI_COLORS.hover}}`,
   '.dsh-zotero-disclosure:hover{opacity:0.8}',
-  '.dsh-zotero-child-row:hover{background:rgba(127,127,127,0.1)}',
+  `.dsh-zotero-child-row:hover{background:${UI_COLORS.hover}}`,
 ].join('')
 
 /** 选中行底色：整行（外壳）通栏染色，色值与列表 chip 同一支蓝。 */
-const ITEM_SELECTED_BG = 'rgba(80,140,255,0.16)'
+const ITEM_SELECTED_BG = UI_COLORS.selected
 
 /**
  * 行外壳：承载整行底色 + 那条浅色分隔线，通栏铺满。
@@ -166,7 +166,7 @@ const itemShellStyle: React.CSSProperties = {
   width: '100%',
   boxSizing: 'border-box',
   borderRadius: 6,
-  borderBottom: '1px solid rgba(127,127,127,0.14)',
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
 }
 
 const itemRowStyle: React.CSSProperties = {
@@ -207,9 +207,9 @@ const itemMetaStyle: React.CSSProperties = {
 }
 
 /** 类型与年份比作者再淡一点：作者是主要识别信息。 */
-const itemMetaTypeStyle: React.CSSProperties = { flex: '0 0 auto', opacity: 0.425 }
+const itemMetaTypeStyle: React.CSSProperties = { flex: '0 0 auto', color: UI_COLORS.muted }
 
-const itemMetaYearStyle: React.CSSProperties = { flex: '0 0 auto', opacity: 0.425 }
+const itemMetaYearStyle: React.CSSProperties = { flex: '0 0 auto', color: UI_COLORS.muted }
 
 /** 第二行末尾的子项统计：一组「类型图标 + 数字」，靠右且不参与作者截断。 */
 const itemMetaChildKindsStyle: React.CSSProperties = {
@@ -217,7 +217,7 @@ const itemMetaChildKindsStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: 6,
   flex: '0 0 auto',
-  opacity: 0.425,
+  color: UI_COLORS.muted,
 }
 
 /** 单种类型的「图标 + 个数」。 */
@@ -234,7 +234,7 @@ const itemMetaTextStyle: React.CSSProperties = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',
-  opacity: 0.5,
+  color: UI_COLORS.muted,
 }
 
 /**
@@ -402,7 +402,7 @@ const chipStyle: React.CSSProperties = {
   maxWidth: 160,
   padding: '1px 6px',
   borderRadius: 9,
-  background: 'rgba(80,140,255,0.14)',
+  background: UI_COLORS.selected,
   fontSize: 11.5,
   lineHeight: '17px',
 }

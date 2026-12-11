@@ -22,6 +22,7 @@
  * Zotero 认不出的结构，与其清洗不如只要文字。
  */
 
+import { UI_COLORS, ACCENT } from './styles'
 import {
   forwardRef,
   useContext,
@@ -396,7 +397,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   return (
     <div style={shellStyle} onFocusCapture={() => targets?.select(target.current)}>
       {reference && context && createPortal(<div ref={popup} role="group" aria-label={t('note.annotationActions')}
-        style={{ position: 'fixed', ...popupPosition, zIndex: 10000, display: 'flex', gap: 6, padding: 6, border: '1px solid rgba(127,127,127,0.3)', borderRadius: 6, background: 'Canvas', color: 'CanvasText', boxShadow: '0 4px 16px rgba(0,0,0,0.2)' }}
+        style={{ position: 'fixed', ...popupPosition, zIndex: 10000, display: 'flex', gap: 6, padding: 6, border: `1px solid ${UI_COLORS.border}`, borderRadius: 6, background: UI_COLORS.surface, color: UI_COLORS.text, boxShadow: '0 4px 16px rgba(0,0,0,0.2)' }}
         onMouseDown={event => event.preventDefault()}>
         <button type="button" onClick={() => {
           const location = noteAnnotationTarget(reference.getAttribute('data-annotation') ?? '', reference.textContent ?? '')
@@ -508,8 +509,8 @@ const EDITOR_CSS = `
   font-family: inherit;
   opacity: 0.72;
 }
-.dsh-zpn-tool:hover { background: rgba(80,140,255,0.14); opacity: 1; }
-.dsh-zpn-tool[data-on="1"] { background: rgba(80,140,255,0.18); color: #2f6fe0; opacity: 1; }
+.dsh-zpn-tool:hover { background: ${UI_COLORS.hover}; opacity: 1; }
+.dsh-zpn-tool[data-on="1"] { background: ${UI_COLORS.selected}; color: ${ACCENT}; opacity: 1; }
 .dsh-zpn-body:empty::before,
 .dsh-zpn-body:has(> p:only-child:empty)::before {
   content: attr(data-placeholder);
@@ -526,7 +527,7 @@ const EDITOR_CSS = `
 const shellStyle = {
   marginTop: 6,
   boxSizing: 'border-box',
-  border: '1px solid rgba(127,127,127,0.3)',
+  border: `1px solid ${UI_COLORS.border}`,
   borderRadius: 6,
   background: 'rgba(127,127,127,0.04)',
   overflow: 'hidden',
@@ -538,7 +539,7 @@ const toolbarStyle = {
   alignItems: 'center',
   gap: 1,
   padding: '2px 4px',
-  borderBottom: '1px solid rgba(127,127,127,0.2)',
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
 } as const
 
 /**

@@ -60,7 +60,7 @@ import {
   type VirtualCountScope,
 } from './paneStore'
 import { MenuAtPoint, type MenuPoint } from './pointMenu'
-import { TREE_BLUE, TREE_GRAY, TREE_GREEN, TREE_ORANGE, TREE_RED } from './styles'
+import { TREE_BLUE, TREE_GRAY, TREE_GREEN, TREE_ORANGE, TREE_RED, UI_COLORS } from './styles'
 
 /** 每层缩进量（px）。 */
 const INDENT = 14
@@ -326,7 +326,7 @@ function rowIndent(depth: number): React.CSSProperties {
 /** 选中行：浅蓝底 + 蓝色文字，与 Zotero 的灰底相比更贴合整套配色。 */
 function rowBackground(selected: boolean): React.CSSProperties {
   return selected
-    ? { background: 'rgba(74,134,232,0.15)', color: TREE_BLUE, fontWeight: 600 }
+    ? { background: UI_COLORS.selected, color: TREE_BLUE, fontWeight: 600 }
     : { background: 'transparent' }
 }
 

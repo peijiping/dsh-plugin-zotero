@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } fr
 import type { ZoteroSearchMode } from '../zotero/types'
 import { useDismiss } from './dismiss'
 import { WINDOW_DRAG_EXCLUDE } from './floatingBox'
-import { ACCENT } from './styles'
+import { ACCENT, UI_COLORS } from './styles'
 
 /** 输入框整体高度（px）。 */
 const HEIGHT = 24
@@ -50,7 +50,7 @@ function Magnifier(): ReactElement {
       stroke="currentColor"
       strokeWidth={1.6}
       strokeLinecap="round"
-      style={{ flexShrink: 0, color: '#4a86e8', opacity: 0.85 }}
+      style={{ flexShrink: 0, color: ACCENT, opacity: 0.85 }}
     >
       <circle cx="7" cy="7" r="4.4" />
       <path d="m10.4 10.4 3 3" />
@@ -138,8 +138,8 @@ function ModeOption({ item, checked, onSelect }: {
         padding: '5px 7px',
         border: 'none',
         borderRadius: 6,
-        background: checked ? ACCENT : hover ? 'rgba(74,134,232,0.14)' : 'transparent',
-        color: checked ? '#fff' : 'inherit',
+        background: checked ? UI_COLORS.selected : hover ? UI_COLORS.hover : 'transparent',
+        color: checked ? ACCENT : 'inherit',
         fontFamily: 'inherit',
         fontSize: 12,
         lineHeight: 1.25,
@@ -210,8 +210,8 @@ export function SearchField({
           boxSizing: 'border-box',
           padding: '0 7px',
           borderRadius: 6,
-          border: `1px solid ${focused || open ? 'rgba(74,134,232,0.75)' : 'rgba(74,134,232,0.32)'}`,
-          background: 'rgba(74,134,232,0.05)',
+          border: `1px solid ${focused || open ? UI_COLORS.focus : UI_COLORS.border}`,
+          background: UI_COLORS.surface,
           cursor: 'text',
           color: 'inherit',
         }}
@@ -291,10 +291,10 @@ export function SearchField({
             flexDirection: 'column',
             padding: 4,
             borderRadius: 8,
-            border: '1px solid rgba(127,127,127,0.32)',
-            background: 'Canvas',
-            color: 'CanvasText',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
+            border: `1px solid ${UI_COLORS.border}`,
+            background: UI_COLORS.surface,
+            color: UI_COLORS.text,
+            boxShadow: UI_COLORS.shadow,
           }}
         >
           {modeItems.map((item) => (

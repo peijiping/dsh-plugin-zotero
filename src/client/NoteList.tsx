@@ -21,6 +21,7 @@
  * 渲染，所以开合状态用 `composing` / `onComposingChange` 受控传入。
  */
 
+import { UI_COLORS, ACCENT } from './styles'
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 
 import { Button } from './ui'
@@ -238,7 +239,7 @@ function NoteItem({
   const editorVisible = editable && raw !== null
 
   return (
-    <div style={{ marginBottom: 10, border: '1px solid color-mix(in srgb, CanvasText 14%, transparent)', borderRadius: 7, overflow: 'hidden', background: 'Canvas' }}>
+    <div style={{ marginBottom: 10, border: '1px solid color-mix(in srgb, CanvasText 14%, transparent)', borderRadius: 7, overflow: 'hidden', background: UI_COLORS.surface }}>
       <div style={noteRowStyle}>
         <button type="button" onClick={toggle} style={noteHeaderStyle} aria-expanded={open} title={note.title}>
           <span style={{ display: 'flex', flexShrink: 0, alignSelf: 'center' }}><ChildKindIcon kind="note" /></span>
@@ -384,7 +385,7 @@ export const NOTE_CSS = `
   border-radius: 2px;
 }
 .dsh-zotero-note .citation { opacity: 0.75; font-style: italic; }
-.dsh-zotero-note a { color: #3b7de0; text-decoration: none; }
+.dsh-zotero-note a { color: ${ACCENT}; text-decoration: none; }
 .dsh-zotero-note a:hover { text-decoration: underline; }
 .dsh-zotero-note img { max-width: 100%; height: auto; border-radius: 4px; }
 .dsh-zotero-note figure { margin: 6px 0; }
@@ -467,7 +468,7 @@ const collapseLinkStyle = {
   padding: 0,
   border: 'none',
   background: 'transparent',
-  color: '#3b7de0',
+  color: ACCENT,
   fontSize: 11,
   lineHeight: 1.5,
   textDecoration: 'underline',

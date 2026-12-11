@@ -27,6 +27,7 @@ import {
   SOFT_BUTTON_CLASS,
   SOFT_BUTTON_STYLE,
   softButtonClass,
+  UI_COLORS,
 } from './styles'
 
 interface Props {
@@ -118,7 +119,7 @@ export function HelpWindow({ t, open, anchorRef, triggerRef, onClose }: Props): 
   const tab = TABS.find((spec) => spec.id === activeTab) ?? TABS[0]!
 
   return (
-    <div style={rootStyle}>
+    <div className="dsh-zp-surface" style={rootStyle}>
       {open && box.style !== null && (
         <div
           ref={box.panelRef}
@@ -142,7 +143,7 @@ export function HelpWindow({ t, open, anchorRef, triggerRef, onClose }: Props): 
                 ...iconButtonStyle,
                 color: pinned ? ACCENT : 'CanvasText',
                 opacity: pinned ? 1 : 0.55,
-                background: pinHovered ? 'rgba(127,127,127,0.16)' : 'transparent',
+                background: pinHovered ? UI_COLORS.hover : 'transparent',
               }}
             >
               <PinIcon filled={pinned} />
@@ -277,10 +278,10 @@ const panelStyle = {
   flexDirection: 'column',
   padding: '10px 10px 8px',
   borderRadius: 8,
-  border: '1px solid rgba(127,127,127,0.32)',
-  background: 'Canvas',
-  color: 'CanvasText',
-  boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+  border: `1px solid ${UI_COLORS.border}`,
+  background: UI_COLORS.surface,
+  color: UI_COLORS.text,
+  boxShadow: UI_COLORS.shadow,
   fontSize: 12,
   lineHeight: 1.6,
   overscrollBehavior: 'contain',
@@ -294,8 +295,8 @@ const panelHeaderStyle = {
   flexShrink: 0,
   padding: '0 2px 8px',
   marginBottom: 6,
-  borderBottom: '1px solid rgba(127,127,127,0.2)',
-  fontWeight: 700,
+  borderBottom: `1px solid ${UI_COLORS.divider}`,
+  fontWeight: 600,
   fontSize: 13,
   color: ACCENT,
   cursor: 'move',
@@ -351,7 +352,7 @@ const bodyStyle = {
 
 const sectionTitleStyle = {
   fontSize: 12.5,
-  fontWeight: 700,
+  fontWeight: 600,
   color: ACCENT,
   margin: '2px 0 4px',
 } as const
@@ -409,7 +410,7 @@ const promptStyle = {
   padding: '6px 8px',
   whiteSpace: 'pre-wrap',
   wordBreak: 'break-word',
-  color: 'CanvasText',
+  color: UI_COLORS.text,
   userSelect: 'text',
 } as const
 
@@ -433,7 +434,7 @@ const resizeHandleStyle = {
   justifyContent: 'center',
   width: 16,
   height: 16,
-  color: 'rgba(127,127,127,0.7)',
+  color: UI_COLORS.muted,
   cursor: 'nwse-resize',
   touchAction: 'none',
   userSelect: 'none',
