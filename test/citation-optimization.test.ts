@@ -6,7 +6,10 @@ import { CitationContext, cleanModelText, batchCitations } from '../src/client/c
 import { attachmentFulltextReference, createZoteroSource, citationForRef } from '../src/client/reference'
 import { reviewEvidenceSource } from '../src/client/cite'
 import { displayReviewEvidence, loadReviewEvidence, reviewEvidenceGroups, reviewEvidenceHref } from '../src/client/reviewEvidence'
-import { evidenceIn, makeEvidence } from '../src/client/evidence'
+import { digestEvidenceIn } from '../src/client/digestEvidence'
+import { registerReader, targetForOpenReader } from '../src/client/openReaders'
+import { findSavedSelection, findReviewPdfLocation } from '../src/client/viewer/reviewLocation'
+import { evidenceIn, evidenceLink, makeEvidence } from '../src/client/evidence'
 import { dicts } from '../src/client/locales'
 import type { ReviewEvidenceRecord } from '../src/zotero/review-evidence-types'
 
@@ -175,4 +178,47 @@ test('跨学科材料回归与输入长度对照：正文事实和证据位置�
     assert.ok(rendered.includes(body.split('\n')[1]))
   }
   currentText = fulltext.content
+})
+
+test('同编号笔记按本次提交的真实文库解析，短摘录须有唯一上下文', async () => {
+  for (const library of ['', 'group:7']) {
+    const link = evidenceLink({ id:'E1.1', key:'CDEFGHJK', library })
+    const body = `【笔记与标注汇总】 第 1 批
+文献《甲》｜Zotero ABCDEFGH｜笔记
+- 《笔记》· 2 字 · 更新 2026-12-12　笔记 key CDEFGHJK　[E1.1]
+  正文：正文
+  证据：${link}`
+    const target = digestEvidenceIn(t,body)?.[0].target
+    assert.equal(target?.library,library)
+    assert.equal(target?.id,'E1.1')
+    assert.equal(target?.key,'CDEFGHJK')
+  }
+  const signal = new AbortController().signal
+  const context = '这是第一组的临床试验结果降低32%研究者进行了二次复核'
+  assert.equal(await findReviewPdfLocation('32%',2,async()=>context,signal),null)
+  assert.equal(await findReviewPdfLocation(context,2,async()=>context,signal,true),null)
+  assert.equal((await findReviewPdfLocation(context,2,async n=>n===1?'重复32%':context,signal,true))?.page,2)
+})
+
+test('保存的长选区完整跨页匹配，重复段落只接受唯一上下文', async () => {
+  const quote = '原文'.repeat(253)
+  const pages = ['前文' + quote.slice(0, 210), quote.slice(210) + '后文']
+  const match = (context?: string) => findSavedSelection(quote, context, 2, async n => pages[n-1], new AbortController().signal)
+  assert.deepEqual(await match(), {page:1, quote, pdfMatch:{lastPage:2,start:2}})
+  pages[1] += '另一个位置' + quote
+  assert.equal(await match(), null)
+  assert.equal((await match('前文' + quote + '后文'))?.quote, quote)
+})
+
+test('定位优先复用同库附件，关闭后回退父条目，不复用跨库同键页签', () => {
+  const target = { key:'ABCDEFGH', attachmentKey:'BCDEFGHJ', id:'test', library:'' }
+  const closeGroup = registerReader({library:'group:7', key:target.attachmentKey})
+  const closeParent = registerReader(target)
+  const closeFile = registerReader({library:'', key:target.attachmentKey})
+  assert.equal(targetForOpenReader(target).key, target.attachmentKey)
+  closeFile()
+  assert.equal(targetForOpenReader(target).key, target.key)
+  closeParent()
+  assert.equal(targetForOpenReader(target).key, target.key)
+  closeGroup()
 })

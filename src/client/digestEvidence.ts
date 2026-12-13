@@ -22,6 +22,7 @@ function excerpt(text: string): string {
 export function digestEvidenceIn(t: Translate, body: string): DigestSource[] | null {
   if (!DIGEST_HEADER.test(body)) return null
   const sources: DigestSource[] = []
+  const submitted = evidenceIn(body)
   const lines = body.split('\n')
   let paper: RegExpExecArray | null = null
   let annotation: RegExpExecArray | null = null
@@ -43,7 +44,10 @@ export function digestEvidenceIn(t: Translate, body: string): DigestSource[] | n
         ?.replace(/^- /u, '').trim()
       const label = title === paperTitle ? title : [paperTitle, title].filter(Boolean).join(' · ')
       const id = note[4]?.startsWith('E') ? note[4] : undefined
-      sources.push({ paperKey: paper[3], target: noteEvidence(note[3], quote || undefined, id), label: [t('type.note'), label].join(' · ') })
+      const target = noteEvidence(note[3], quote || undefined, id)
+      const link = submitted.find(s => s.key === target.key && s.id === target.id)
+      if (link?.library !== undefined) target.library = link.library
+      sources.push({ paperKey: paper[3], target, label: [t('type.note'), label].join(' · ') })
       annotation = null
       continue
     }

@@ -16,7 +16,9 @@ import { fetchFulltext, fileUrl, openInZotero, snapshotUrl } from './api'
 import { isLocatable, type AnnotationFilter } from './annotationRuns'
 import type { EvidenceLocation, EvidenceTarget } from './evidence'
 import type { AttachmentCitation } from './cite'
+import { EvidenceReader, ReaderEvidence } from './research/EvidencePanel'
 import { NoteAnnotationProvider } from './NoteAnnotationContext'
+import { registerReader } from './openReaders'
 import { libraryOfItem } from './library'
 import { NOTE_EVIDENCE_EVENT } from './noteAnnotation'
 import { InfoPanel } from './InfoPanel'
@@ -111,7 +113,7 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-function attachmentSource(attachment: ZoteroItemDetail['attachments'][number]): DocumentSource {
+function attachmentSource(attachment: ZoteroItemDetail['attachments'][number], library: string): DocumentSource {
   const ext = extensionOf(attachment.filename || attachment.title)
   const source: DocumentSource = {
     attachmentKey: attachment.key,
@@ -121,7 +123,7 @@ function attachmentSource(attachment: ZoteroItemDetail['attachments'][number]): 
     url: '',
   }
   // 网页快照走目录形路由（iframe 直接指过来），其余仍是原始文件流。
-  source.url = isHtml(source) ? snapshotUrl(attachment.key) : fileUrl(attachment.key)
+  source.url = isHtml(source) ? snapshotUrl(attachment.key, library) : fileUrl(attachment.key, library)
   return source
 }
 
@@ -191,6 +193,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
     bootstrapViewState()
   }, [])
 
+  const library = detail.library ?? evidence?.library ?? libraryOfItem(detail.key)
   const isNote = detail.itemType === 'note'
   const attachments = detail.attachments
   const attachment = attachments.find((item) => item.key === selectedKey)
@@ -203,7 +206,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
   const source: DocumentSource | null = isNote
     ? null
     : attachment !== null
-      ? attachmentSource(attachment)
+      ? attachmentSource(attachment, library)
       : detail.fulltext !== null
         ? {
             attachmentKey: detail.fulltext.attachmentKey,
@@ -215,6 +218,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
         : null
 
   const attachmentKey = source?.attachmentKey
+  useEffect(() => registerReader({ library, key: detail.key, attachmentKey }), [library, detail.key, attachmentKey])
   const fromDetail = detail.fulltext?.attachmentKey === attachmentKey ? detail.fulltext : null
   const [index, setIndex] = useState<{
     key: string; owner: ZoteroItemDetail; data: ZoteroFulltext | null; failed: boolean
@@ -222,13 +226,13 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
   useEffect(() => {
     if (attachmentKey === undefined || fromDetail?.revision !== undefined) return
     const controller = new AbortController()
-    fetchFulltext(attachmentKey, controller.signal).then((data) => {
+    fetchFulltext(attachmentKey, controller.signal, library).then((data) => {
       if (!controller.signal.aborted) setIndex({ key: attachmentKey, owner: detail, data, failed: false })
     }).catch(() => {
       if (!controller.signal.aborted) setIndex({ key: attachmentKey, owner: detail, data: null, failed: true })
     })
     return () => controller.abort()
-  }, [attachmentKey, fromDetail, detail])
+  }, [attachmentKey, fromDetail, detail, library])
   const currentIndex = index !== null && index.key === attachmentKey && index.owner === detail ? index : null
   const fulltext = fromDetail?.revision !== undefined ? fromDetail : currentIndex?.data ?? fromDetail
   const readingDetail = useMemo(
@@ -465,10 +469,12 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
   const status = reviewPosition?.target === evidence ? reviewPosition?.status : undefined
 
   return (
-    <NoteAnnotationProvider key={`${libraryOfItem(detail.key)}:${detail.key}`} detail={readingDetail} navigate={(target) => {
-      const annotation = target.library === libraryOfItem(detail.key) && detail.annotations.find(item => item.key === target.annotationKey && item.attachmentKey === target.attachmentKey)
+    <EvidenceReader key={`${library}:${detail.key}`}
+      library={library} paper={detail.key} attachment={attachmentKey} note={isNote}>
+    <NoteAnnotationProvider key={`${library}:${detail.key}`} detail={readingDetail} navigate={(target) => {
+      const annotation = target.library === library && detail.annotations.find(item => item.key === target.annotationKey && item.attachmentKey === target.attachmentKey)
       if (annotation && !target.quote) locateAnnotation(annotation)
-      else if (target.library === libraryOfItem(detail.key)
+      else if (target.library === library
         && (target.key === detail.key || attachments.some(item => item.key === target.attachmentKey))) {
         setNoteEvidence({...target, key:detail.key, id:`N-${detail.key}`})
       } else {
@@ -510,6 +516,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
         captureRef={captureRef}
         onCaptureChange={handleCaptureChange}
       />
+      <ReaderEvidence target={evidence}/>
       {/*
         采集中的短暂提示。故意挂在正文容器**外面**：`html-to-image` 会克隆
         contentRef 子树，提示层若在里面就会被拍进定格图。
@@ -568,6 +575,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
         onRowWidth={handleRowWidth}
       />
     </div></NoteAnnotationProvider>
+    </EvidenceReader>
   )
 }
 

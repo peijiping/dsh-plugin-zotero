@@ -21,6 +21,7 @@
  * 渲染，所以开合状态用 `composing` / `onComposingChange` 受控传入。
  */
 
+import { SaveEvidence } from './research/EvidencePanel'
 import { UI_COLORS, ACCENT } from './styles'
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 
@@ -246,6 +247,10 @@ function NoteItem({
           <span style={{ flex: 1, minWidth: 0, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{note.title}</span>
           {note.truncated && <span style={{ opacity: 0.55, flexShrink: 0 }}>{t('detail.noteTruncated')}</span>}
         </button>
+        <SaveEvidence
+          source={{ kind: 'note', sourceKey: note.key, version: note.version, paperKey: note.parentItem || undefined }}
+          style={insertButtonStyle}
+        />
         <Button
           variant="outline"
           size="sm"
@@ -256,30 +261,31 @@ function NoteItem({
         >
           {t('action.insertItemShort')}
         </Button>
-        {canWrite &&
-          (armed ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => void remove()}
-              title={t('note.deleteWarn')}
-              style={insertButtonStyle}
-            >
-              {t('note.confirmDelete')}
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => setArmed(true)}
-              title={t('note.deleteWarn')}
-              style={insertButtonStyle}
-            >
-              {t('note.delete')}
-            </Button>
-          ))}
+        {canWrite && (armed ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void remove()}
+            title={t('note.deleteWarn')}
+            style={{ ...insertButtonStyle, marginLeft: 'auto', color: deleteColor }}
+          >
+            {t('note.confirmDelete')}
+          </Button>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setArmed(true)}
+            title={t('note.deleteWarn')}
+            aria-label={t('note.delete')}
+            style={{ ...deleteButtonStyle, opacity: busy ? 0.45 : 1, cursor: busy ? 'default' : 'pointer' }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7M14 10v7" />
+            </svg>
+          </button>
+        ))}
       </div>
 
       {!open && (
@@ -405,11 +411,10 @@ export const NOTE_CSS = `
 
 const noteRowStyle = {
   display: 'flex',
-  // 操作按钮保持原宽度，标题随容器宽度缩放并省略，整行不换行。
-  flexWrap: 'nowrap',
+  flexWrap: 'wrap',
   alignItems: 'center',
   gap: 6,
-  padding: '4px 2px',
+  padding: '6px 8px',
   borderBottom: '1px solid rgba(127,127,127,0.18)',
 } as const
 
@@ -417,7 +422,7 @@ const noteHeaderStyle = {
   display: 'flex',
   gap: 6,
   alignItems: 'baseline',
-  flex: 1,
+  flex: '0 0 100%',
   minWidth: 0,
   overflow: 'hidden',
   whiteSpace: 'nowrap',
@@ -430,11 +435,24 @@ const noteHeaderStyle = {
   cursor: 'pointer',
 } as const
 
+const deleteColor = 'light-dark(#c53737, #ff8585)'
+const deleteButtonStyle = {
+  display: 'grid',
+  placeItems: 'center',
+  marginLeft: 'auto',
+  width: 26,
+  height: 24,
+  padding: 0,
+  background: 'transparent',
+  border: 0,
+  color: deleteColor,
+} as const
+
 const insertButtonStyle = {
   flexShrink: 0,
-  height: 20,
+  height: 24,
   padding: '0 6px',
-  fontSize: 11,
+  fontSize: 12,
   lineHeight: 1.2,
   whiteSpace: 'nowrap',
 } as const

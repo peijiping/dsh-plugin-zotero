@@ -15,6 +15,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactElement, type RefObject } from 'react'
 
+import { SaveEvidence } from '../research/EvidencePanel'
 import { useNoteAnnotations } from '../NoteAnnotationContext'
 import { ANNOTATION_COLORS } from '../../zotero/palette'
 import type { ZoteroAnnotation, ZoteroAnnotationPatch } from '../../zotero/types'
@@ -208,6 +209,7 @@ export function AnnotationCard({
       )}
 
       <div style={footStyle}>
+        <SaveEvidence style={smallButtonStyle} source={{ kind: 'annotation', sourceKey: annotation.key, attachmentKey: annotation.attachmentKey, version: annotation.version }}/>
         <button type="button" onClick={() => onInsert(annotation)} style={labeledButtonStyle}>
           <ChatIcon size={12} />
           {t('action.insertItemShort')}

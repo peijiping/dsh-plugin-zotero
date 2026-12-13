@@ -21,6 +21,10 @@ export interface EvidenceLocation {
 export interface EvidenceTarget extends EvidenceLocation {
   key: string
   id: string
+  run?: string
+  savedId?: string
+  contextQuote?: string
+  pdfMatch?: { lastPage: number; start: number }
   review?: Omit<ReviewEvidenceRecord, 'key' | 'attachmentKey'>
 }
 

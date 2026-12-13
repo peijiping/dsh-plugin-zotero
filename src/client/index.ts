@@ -27,6 +27,7 @@ import { ensureItemTitle, rememberItemTitle, useItemTitle } from './itemTitles'
 import { dicts, NS, type Translate } from './locales'
 import { resetPaneStore, showToast } from './paneStore'
 import { NOTE_EVIDENCE_EVENT, noteAnnotationTarget } from './noteAnnotation'
+import { OPEN_SAVED } from './research/EvidencePanel'
 import { installNoteEvidenceNavigation } from './noteEvidenceNavigation'
 import { EVIDENCE_LINK_PREFIX, evidenceFromHref, type EvidenceTarget } from './evidence'
 import { linkEvidenceAnswers } from './answerEvidenceLinks'
@@ -38,6 +39,7 @@ import { bootstrapViewState } from './viewStateStore'
 import { ZoteroCardController, ROW_ID, ZoteroSettingsSection } from './ZoteroCard'
 import { ITEM_ADDRESS_PREFIX, itemKeyFromAddress, ZoteroItemPane } from './ZoteroItemPane'
 import { ZoteroPane } from './ZoteroPane'
+import { targetForOpenReader } from './openReaders'
 import { rememberItemLibrary } from './library'
 
 /** locale 服务中本插件用到的那部分。 */
@@ -163,6 +165,8 @@ export function apply(ctx: ClientContext): void {
     () => ctx.sidebarRightTabs.register({
       id: TAB_ID,
       kind: 'zotero',
+      // 切换页签时保留证据详情、未保存的编辑、折叠状态及各层滚动位置。
+      keepMounted: true,
       title: () => t('tab.title'),
       guide: [{
         id: TAB_ID,
@@ -199,7 +203,8 @@ export function apply(ctx: ClientContext): void {
   }
 
   let evidenceRequest = 0
-  function openEvidence(target: EvidenceTarget): void {
+  function openEvidence(source: EvidenceTarget): void {
+    const target = targetForOpenReader(source)
     evidenceRequest += 1
     if (target.library !== undefined) {
       rememberItemLibrary(target.key, target.library)
@@ -242,11 +247,14 @@ export function apply(ctx: ClientContext): void {
       const target = noteAnnotationTarget(encoded)
       if (target) openEvidence({...target, id:`N-${target.key}`})
     }
+    const onSaved = (event: Event) => openEvidence((event as CustomEvent<EvidenceTarget>).detail)
+    document.addEventListener(OPEN_SAVED, onSaved)
     document.addEventListener(NOTE_EVIDENCE_EVENT, onNoteEvidence)
     document.addEventListener('click', onEvidenceClick, true)
     document.addEventListener('auxclick', onEvidenceClick, true)
     return () => {
       disposeNoteLinks()
+      document.removeEventListener(OPEN_SAVED, onSaved)
       document.removeEventListener(NOTE_EVIDENCE_EVENT, onNoteEvidence)
       document.removeEventListener('click', onEvidenceClick, true)
       document.removeEventListener('auxclick', onEvidenceClick, true)

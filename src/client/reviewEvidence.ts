@@ -80,7 +80,7 @@ export async function loadReviewEvidence(ref: ReviewEvidenceRef): Promise<Eviden
   const record = await fetchReviewEvidence(ref.run, ref.id)
   if (record === null) return null
   const { key, attachmentKey, library, ...review } = record
-  return { ...makeEvidence(key, { attachmentKey, library }), review }
+  return { ...makeEvidence(key, { attachmentKey, library }), run: ref.run, review }
 }
 
 export function reviewEvidenceGroups(text: string): { title: string; links: ReviewEvidenceRef[] }[] {

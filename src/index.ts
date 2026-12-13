@@ -14,6 +14,7 @@
  * 强转（与社区插件 dshmarket 同法）。
  */
 
+import { registerResearchTools } from './host/research-tools.js'
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
 
@@ -108,6 +109,7 @@ export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): v
   let bridge: McpToolBridge | undefined
   let writeBridge: ZoteroWriteToolBridge | undefined
   ctx.inject(['tools'], (toolCtx: Context) => {
+    toolCtx.effect(() => registerResearchTools(toolCtx), 'dsh-plugin-zotero: research tools')
     const instance = new McpToolBridge(toolCtx)
     const writeInstance = new ZoteroWriteToolBridge(toolCtx)
     bridge = instance

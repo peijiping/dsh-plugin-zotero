@@ -411,6 +411,8 @@ export interface ZoteroWriteRef {
 
 /** 详情页数据。 */
 export interface ZoteroItemDetail {
+  /** The library captured when fetching this reader, even after the tree switches. */
+  library?: string
   /** Bibliographic source of note citations, including when reading a child attachment. */
   noteSource?: { key: string; title: string; creators: string[]; year: string }
   key: string

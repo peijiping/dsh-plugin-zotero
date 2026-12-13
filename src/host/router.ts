@@ -30,6 +30,7 @@ import {
   WRITE_HEADER,
 } from '../zotero/config.js'
 import { createNote, deleteNote, updateNote } from '../zotero/notes.js'
+import { evidenceAction } from '../research/evidence.js'
 import { getReviewEvidence, requireReviewEvidenceId, requireReviewRun, saveReviewEvidence } from '../zotero/review-evidence.js'
 import { listRecent, loadPosition, loadViewState, RECENT_LIMIT, savePosition, saveViewState, type ViewStatePatch } from '../zotero/view-state.js'
 import { authorize, patchItem, requestWrite, writeChannelStatus } from '../zotero/write.js'
@@ -125,6 +126,7 @@ const WRITE_ACTIONS = new Set([
   'annotation-create',
   'read-position-save',
   'view-state-save',
+  'research-evidence',
   'review-evidence-save',
   // 不改 Zotero 数据，但会代表用户外发选中文本，同样要求「本插件的界面在操作」。
   'translate',
@@ -1179,6 +1181,7 @@ const ROUTE_METHODS = new Map<string, 'GET' | 'POST'>([
   ['annotation-create', 'POST'],
   ['read-position-save', 'POST'],
   ['view-state-save', 'POST'],
+  ['research-evidence', 'POST'],
   ['review-evidence-save', 'POST'],
   ['translate', 'POST'],
   ['journal-rank', 'POST'],
@@ -1287,6 +1290,9 @@ export function createHandler(
               requireReviewRun(url.searchParams.get('run')),
               requireReviewEvidenceId(url.searchParams.get('id')),
             ))
+            return
+          case 'research-evidence':
+            ok(res, await evidenceAction(await readJsonBody(req, 256 * 1024)))
             return
           case 'review-evidence-save': {
             const body = await readJsonBody(req, 16 * 1024 * 1024)

@@ -104,7 +104,7 @@ export function ZoteroItemPane(props: Props): ReactElement {
     const current = ++seq.current
     setLoading(true)
     setError(null)
-    fetchItem(itemKey, 'apa', signal)
+    fetchItem(itemKey, 'apa', signal, evidence?.library)
       .then((data) => {
         if (current !== seq.current) return
         // 正文拿到详情就顺手补齐 tab 标题：布局恢复后 params 已丢，标题席位靠这份缓存。
@@ -137,7 +137,7 @@ export function ZoteroItemPane(props: Props): ReactElement {
     if (itemKey === null) return
     const current = ++seq.current
     try {
-      const data = await fetchItem(itemKey, 'apa', signal)
+      const data = await fetchItem(itemKey, 'apa', signal, evidence?.library)
       if (current !== seq.current) return
       rememberItemTitle(data.key, data.title)
       setDetail(data)
@@ -147,7 +147,7 @@ export function ZoteroItemPane(props: Props): ReactElement {
       const key = source === 'manual' ? 'detail.refreshFailedManual' : 'detail.refreshFailed'
       showToast(tpl(t(key), { message: errorMessage(err) }))
     }
-  }, [itemKey, signal, t])
+  }, [itemKey, signal, t, evidence?.library])
 
   const {
     insertItem,

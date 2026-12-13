@@ -6,6 +6,7 @@
  * `inputActions` 缺失表示当前面板不在会话上下文。
  */
 
+import { libraryOfItem } from './library'
 import { useCallback } from 'react'
 
 import type { ZoteroAnnotation, ZoteroCollection, ZoteroItemDetail, ZoteroNote } from '../zotero/types'
@@ -173,7 +174,7 @@ export function useInsertion(
       target.title,
       quote,
       excerptChipLabel(t, quote),
-      location,
+      { ...location, library: target.library ?? libraryOfItem(target.key) },
     ))
   }, [insertReference, t])
 
@@ -206,7 +207,7 @@ export function useInsertion(
       quote,
       translated,
       translationChipLabel(t, translated),
-      location,
+      { ...location, library: target.library ?? libraryOfItem(target.key) },
     ))
   }, [insertReference, t])
 
@@ -215,6 +216,7 @@ export function useInsertion(
     annotation: ZoteroAnnotation,
   ): void => {
     insertReference(annotationReference(target.key, annotation.key, annotationChipLabel(t, annotation), {
+      library: target.library ?? libraryOfItem(target.key),
       attachmentKey: annotation.attachmentKey,
       page: annotation.position === null ? undefined : annotation.position.pageIndex + 1,
       pageLabel: annotation.pageLabel || undefined,

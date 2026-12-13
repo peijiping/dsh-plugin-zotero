@@ -131,6 +131,7 @@ const zh: Record<string, string> = {
 
   'tree.library': '我的文库',
   'tree.recent': '最近阅读',
+  'tree.savedEvidence': '已保存证据',
   'tree.publications': '我的出版物',
   'tree.unfiled': '未分类条目',
   'tree.trash': '回收站',
@@ -696,8 +697,8 @@ const zh: Record<string, string> = {
   'note.undo': '撤销',
   'note.redo': '重做',
 
-  'annotation.edit': '改',
-  'annotation.editTitle': '改这条标注（颜色 / 类型 / 评论 / 页码 / 标签）',
+  'annotation.edit': '编辑',
+  'annotation.editTitle': '编辑这条标注（颜色 / 类型 / 评论 / 页码 / 标签）',
   'annotation.closeEdit': '收起',
   'annotation.color': '颜色',
   'annotation.setColor': '换成这个颜色',
@@ -1087,6 +1088,7 @@ const en: Record<string, string> = {
 
   'tree.library': 'My Library',
   'tree.recent': 'Recently Read',
+  'tree.savedEvidence': 'Saved Evidence',
   'tree.publications': 'My Publications',
   'tree.unfiled': 'Unfiled Items',
   'tree.trash': 'Trash',

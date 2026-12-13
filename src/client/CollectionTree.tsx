@@ -14,7 +14,7 @@
  *   「已保存搜索」—— 橙色放大镜，选中后列表直接展示 Zotero 求值好的结果。
  * - 顶部筛选框只筛目录名（同 Zotero 左栏）：命中分类保留、非命中的祖先作为
  *   上下文行保留、未命中的子分类隐藏；筛选期间自动展开命中路径。
- * - 展开状态放在 {@link paneStore}：右侧栏切 tab 时正文会被卸载重挂，
+ * - 展开状态放在 {@link paneStore}：跨会话共享目录状态，
  *   只有模块级 store 能让树保持原样；store 再把「选中 + 展开」写进 localStorage，
  *   页面刷新后也能回到上次的位置。
  */
@@ -128,6 +128,8 @@ interface TreeCtx {
   groupTrees: Readonly<Record<string, GroupTreeState>>
   toggle(nodeId: string): void
   select(collection: ZoteroCollection): void
+  evidenceLibrary: string | null
+  onOpenEvidence(library: string): void
   onInsertCollection(collection: ZoteroCollection): void
   onInsertFulltexts?: (items: readonly ZoteroItemSummary[]) => void
   onInsertItems?: (items: readonly ZoteroItemSummary[]) => void
@@ -157,6 +159,8 @@ interface Props {
   /** 已保存搜索。 */
   searches: ZoteroSavedSearch[]
   onSelectCollection(collection: ZoteroCollection): void
+  evidenceLibrary: string | null
+  onOpenEvidence(library: string): void
   onInsertCollection(collection: ZoteroCollection): void
   onInsertFulltexts?: (items: readonly ZoteroItemSummary[]) => void
   onInsertItems?: (items: readonly ZoteroItemSummary[]) => void
@@ -628,6 +632,27 @@ function virtualCollection(node: VirtualNode, t: Translate, library?: string): Z
   }
 }
 
+const EVIDENCE_ICON: TreeIcon = {
+  path: 'M4 2.2h8v11.6L8 11l-4 2.8zM6.2 5.4h3.6M6.2 7.8h2.4',
+  color: TREE_ORANGE,
+}
+
+function EvidenceRow({ ctx, library }: { ctx: TreeCtx; library: string }): ReactElement {
+  const label = ctx.t('tree.savedEvidence')
+  return (
+    <button
+      type="button"
+      aria-current={ctx.evidenceLibrary === library ? true : undefined}
+      onClick={() => ctx.onOpenEvidence(library)}
+      style={{ border: 0, padding: 0, color: 'inherit', textAlign: 'left', ...rowStyle, ...rowIndent(1), ...rowBackground(ctx.evidenceLibrary === library) }}
+    >
+      <span style={iconBox} />
+      <span style={iconBox}>{glyph(EVIDENCE_ICON)}</span>
+      <span style={titleStyle} title={label}>{label}</span>
+    </button>
+  )
+}
+
 function VirtualRows(
   { ctx, node, depth, library }: { ctx: TreeCtx; node: VirtualNode; depth: number; library?: string },
 ): ReactElement {
@@ -700,6 +725,7 @@ function GroupRows({ ctx, group, depth }: { ctx: TreeCtx; group: ZoteroGroup; de
         <span style={titleStyle} title={group.name}>{group.name}</span>
         {group.itemCount !== undefined && <span style={countStyle}>{group.itemCount}</span>}
       </div>
+      {open && (nameHit || nameMatches(ctx.t('tree.savedEvidence'), ctx.filter)) && <EvidenceRow ctx={ctx} library={library} />}
       {open && (tree === undefined || (tree.loading && !loaded) ? (
         <div style={{ ...hintStyle, paddingLeft: BASE_INDENT + (depth + 1) * INDENT }}>{ctx.t('status.loading')}</div>
       ) : tree.error !== null ? (
@@ -775,10 +801,11 @@ export function CollectionTree(props: Props): ReactElement {
   const virtuals = filtering
     ? VIRTUAL_NODES.filter((node) => nameMatches(t(node.labelKey), filter))
     : VIRTUAL_NODES
+  const evidenceVisible = !filtering || nameMatches(t('tree.savedEvidence'), filter)
   const recentVisible = !filtering || nameMatches(t(RECENT_NODE.labelKey), filter)
 
   const visibleGroups = filtering
-    ? groups.filter((group) => groupVisible(group, groupTrees[group.id], filter))
+    ? groups.filter((group) => groupVisible(group, groupTrees[group.id], filter) || (evidenceVisible && expanded.has(`group:${group.id}`)))
     : groups
   const visibleSearches = filtering
     ? searches.filter((search) => nameMatches(search.name, filter))
@@ -788,6 +815,7 @@ export function CollectionTree(props: Props): ReactElement {
     && forest.length === 0
     && virtuals.length === 0
     && !recentVisible
+    && !evidenceVisible
     && visibleGroups.length === 0
     && visibleSearches.length === 0
 
@@ -795,12 +823,14 @@ export function CollectionTree(props: Props): ReactElement {
     t,
     expanded,
     filter,
-    selected: selectedCollection,
+    selected: props.evidenceLibrary === null ? selectedCollection : null,
+    evidenceLibrary: props.evidenceLibrary,
     recentCount,
     virtualCounts,
     groupTrees,
     toggle: toggleTreeNode,
     select: onSelectCollection,
+    onOpenEvidence: props.onOpenEvidence,
     onInsertCollection,
     onInsertFulltexts,
     onInsertItems,
@@ -834,6 +864,7 @@ export function CollectionTree(props: Props): ReactElement {
           {recentVisible && (
             <VirtualRows key={RECENT_NODE.key} ctx={ctx} node={RECENT_NODE} depth={1} />
           )}
+          {evidenceVisible && <EvidenceRow ctx={ctx} library="" />}
           {forest.map((node) => (
             <CollectionRows key={node.collection.key} ctx={ctx} node={node} depth={1} />
           ))}

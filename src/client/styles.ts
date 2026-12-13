@@ -244,6 +244,99 @@ export function childKindIconClass(kind: ZoteroChildKind, read = false): string 
 
 /** 全局主题样式：只在入口注入一次，portal / 浮层里的按钮同样生效。 */
 export const THEME_CSS = `
+.zp-ev {
+  container: evidence / inline-size;
+  scroll-padding-top: 88px;
+}
+.zp-ev :is(button,select,summary,input[type=checkbox]):not(:disabled) { cursor: pointer; }
+.zp-ev :is(button,select,summary,input,textarea):focus-visible {
+  outline: 2px solid ${ACCENT}; outline-offset: 2px;
+}
+.zp-ev :is(input,select,textarea) { max-width: 100%; box-sizing: border-box; }
+.zp-ev summary { color: ${ACCENT}; font-size: 12px; padding-block: 4px; }
+.zp-ev-filters, .zp-ev-actions {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px;
+}
+.zp-ev-filters > div { flex: 1 1 360px; min-width: 0; }
+.zp-ev-search {
+  display: flex; align-items: center; gap: 6px; color: ${UI_COLORS.muted};
+  border: 1px solid ${UI_COLORS.border}; border-radius: 9px; padding-inline: 10px;
+  flex: 1 1 280px; min-width: 0;
+}
+.zp-ev-search:focus-within { border-color: ${ACCENT}; box-shadow: 0 0 0 2px ${UI_COLORS.selected}; }
+.zp-ev .zp-ev-search input {
+  background: transparent; flex: 1; min-width: 0; color: ${UI_COLORS.text};
+  padding: 6px 0; border: none; font: inherit; outline: none;
+}
+.zp-ev-result {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; width: 100%;
+  font: inherit; color: inherit; text-align: left; white-space: normal;
+  margin-top: 10px; padding: 14px; border-radius: 10px;
+  border: 1px solid ${UI_COLORS.border}; background: ${UI_COLORS.surface};
+}
+.zp-ev-result:hover, .zp-ev-result:focus-visible {
+  border-color: ${UI_COLORS.selectedBorder}; background: ${UI_COLORS.subtle};
+}
+.zp-ev-result:hover .zp-ev-title { color: ${ACCENT}; }
+.zp-ev-title { display: block; font-size: 14px; line-height: 1.5; font-weight: 650; }
+.zp-ev-line, .zp-ev-tag, button.zp-ev-tag > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zp-ev-tag, .zp-ev-status, .zp-ev-reset {
+  max-width: 100%; border: 0; border-radius: 5px; background: ${UI_COLORS.subtle};
+  color: ${UI_COLORS.muted}; font-size: 12px; line-height: 20px; padding: 1px 7px;
+}
+.zp-ev-tag { display: inline-block; max-width: min(100%, 18em); box-sizing: border-box; }
+.zp-ev-reset, button.zp-ev-tag { padding: 3px 9px; color: ${UI_COLORS.text}; }
+.zp-ev-reset { color: ${ACCENT}; background: transparent; }
+.zp-ev-reset:hover, button.zp-ev-tag:hover { background: ${UI_COLORS.hover}; }
+button.zp-ev-tag[aria-pressed=true] { color: white; background: ${BRAND_BLUE}; }
+.zp-ev-status { color: light-dark(#885401,#ffce80); background: light-dark(#fff4da,#473921); }
+.zp-ev-status[data-status=confirmed] { color: light-dark(#17664d,#98e2be); background: light-dark(#e5f6ee,#183e35); }
+.zp-ev-status[data-status=rejected] { color: ${UI_COLORS.muted}; background: ${UI_COLORS.hover}; }
+.zp-ev-excerpt, .zp-ev-quote {
+  padding-left: 10px; border-left: 3px solid ${UI_COLORS.selectedBorder}; line-height: 1.8;
+}
+.zp-ev-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.zp-ev-source { display: grid; gap: 5px; margin: 14px 0 6px; grid-template-columns: minmax(0,1fr); }
+.zp-ev-quote {
+  white-space: pre-wrap; background: ${UI_COLORS.selected}; border-color: ${ACCENT};
+  padding: 10px 12px; border-radius: 0 7px 7px 0; overflow: auto; max-height: 30vh;
+}
+.zp-ev-actions { justify-content: space-between; padding-top: 12px; border-top: 1px solid ${UI_COLORS.divider}; }
+.zp-ev fieldset label, .zp-ev-dialog label { font-weight: 600; }
+.zp-ev fieldset textarea, .zp-ev-dialog :is(input,select) { margin-top: 4px !important; font-weight: 400 !important; }
+.zp-ev fieldset textarea { resize: vertical; }
+.zp-ev-dialog {
+  width: min(440px, 92vw); max-height: 88vh; box-sizing: border-box; padding: 20px;
+  margin: auto; background: ${UI_COLORS.surface}; color: ${UI_COLORS.text}; font: inherit;
+  border: 1px solid ${UI_COLORS.border}; border-radius: 14px; box-shadow: ${UI_COLORS.shadow};
+}
+.zp-ev-dialog label { display: block; margin-bottom: 12px; }
+.zp-ev-dialog::backdrop { background: rgba(15,23,42,.4); }
+.zp-ev .zp-ev-danger { color: light-dark(#b33039,#ff9ba3) !important; }
+@container evidence (max-width: 420px) {
+  .zp-ev-result { padding: 10px; }
+  .zp-ev-filters > div { gap: 6px !important; }
+  .zp-ev-filters select { flex: 1 1 100px !important; }
+  .zp-ev-header > span { display: none; }
+  .zp-ev-header { justify-content: space-between; }
+}
+.dsh-zp-reader-layout {
+  display: flex;
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.dsh-zp-reader-body { flex: 1; min-width: 0; }
+.dsh-zp-reader-evidence {
+  display: flex;
+  width: clamp(320px, 40%, 490px);
+  border-left: 1px solid ${UI_COLORS.border};
+}
+@container (max-width: 639px) {
+  .dsh-zp-reader-body:has(+ .dsh-zp-reader-evidence) { display: none; }
+  .dsh-zp-reader-evidence { width: 100%; border-left: 0; }
+}
 .dsh-zp-surface,
 .dsh-zp-review-modal,
 .dsh-zp-list-fulltext-modal,
@@ -522,7 +615,12 @@ const THEME_STYLE_ID = 'dsh-plugin-zotero-theme'
 
 /** 幂等：插件重载 / 多会话只留一份 <style>。 */
 export function installTheme(): void {
-  if (typeof document === 'undefined' || document.getElementById(THEME_STYLE_ID) !== null) return
+  if (typeof document === 'undefined') return
+  const existing = document.getElementById(THEME_STYLE_ID)
+  if (existing) {
+    if (existing.textContent !== THEME_CSS) existing.textContent = THEME_CSS
+    return
+  }
   const style = document.createElement('style')
   style.id = THEME_STYLE_ID
   style.textContent = THEME_CSS

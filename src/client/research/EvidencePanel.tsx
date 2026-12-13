@@ -1,0 +1,492 @@
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import type { Entry, Snapshot, Source, Status, Usage, TagCount, EvidenceList } from '../../research/types'
+import { researchEvidence } from '../api'
+import { type EvidenceTarget } from '../evidence'
+import { UI_COLORS as colors, ACCENT } from '../styles'
+import { createEvidenceAutosave, type Draft } from './evidenceAutosave'
+import { Button } from '../ui'
+
+type View = { id?: string; source?: Source }
+type Candidate = Snapshot & { token: string }
+type Check = { reason: string; matches: Candidate[] }
+type Detail = { history: Entry[]; usages: Usage[] }
+const kinds = { selection: '阅读器选区', review: '综述引用', annotation: '标注', note: '笔记' }
+const states = { pending: '待复核', confirmed: '已确认', rejected: '不采纳' }
+const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }
+const card: CSSProperties = { border: '1px solid ' + colors.border, padding: 12, borderRadius: 9, marginTop: 10 }
+const input: CSSProperties = { ...card, marginTop: 0, padding: '6px 9px', background: colors.surface, color: colors.text, minWidth: 0, font: 'inherit' }
+const wide: CSSProperties = { ...input, width: '100%', display: 'block', boxSizing: 'border-box' }
+const muted: CSSProperties = { color: colors.muted, fontSize: 12 }
+const message = (e: unknown) => e instanceof Error ? e.message : String(e)
+
+export const OPEN_SAVED = 'dsh-zotero:open-saved'
+function navigate(s: Snapshot, id: string) {
+  const key = s.kind === 'note' ? s.sourceKey : s.paperKey!
+  const target: EvidenceTarget = { key, id, library: s.library, attachmentKey: s.attachmentKey, savedId: id }
+  if (s.kind === 'annotation') target.annotationKey = s.sourceKey
+  else if (s.kind === 'note') target.quote = s.quote
+  else {
+    target.review = { id: s.citation ?? '摘录', revision: s.revision, excerpt: s.quote, start: s.start, end: s.end }
+    target.pdfRange = { start: s.start, end: s.end }
+    // PDF.js needs enough surrounding text to find a unique match for a short number.
+    target.contextQuote = s.before.slice(-32) + s.quote + s.after.slice(0,32)
+  }
+  document.dispatchEvent(new CustomEvent(OPEN_SAVED, { detail: target }))
+}
+
+const Reader = createContext<{ open(view: View): void; attachment?: string; paper: string; note: boolean } | null>(null)
+export function EvidenceReader({ library, attachment, paper, note, children }: {
+  library: string; attachment?: string; paper: string; note: boolean; children: ReactNode
+}) {
+  const [view, setView] = useState<View>()
+  const sequence = useRef(0)
+  function open(next: View) {
+    sequence.current++
+    setView(next)
+  }
+  return <Reader.Provider value={{ open, attachment, paper, note }}>
+    <div className="dsh-zp-reader-layout">
+      <div className="dsh-zp-reader-body">{children}</div>
+      {view && <aside className="dsh-zp-reader-evidence">
+        <EvidencePanel key={sequence.current} library={library} initial={view} close={() => setView(undefined)} />
+      </aside>}
+    </div>
+  </Reader.Provider>
+}
+
+export function SaveEvidence({ source, selection, dismiss, savedId, style }: {
+  source?: Source; selection?: string; dismiss?(): void; savedId?: string; style?: CSSProperties
+}) {
+  const reader = useContext(Reader)
+  if (!reader) return null
+  const { attachment, paper, note } = reader
+  const target = source?.kind === 'annotation' ? { ...source, paperKey: paper }
+    : source ?? (note ? { kind: 'note' as const, sourceKey: paper, quote: selection }
+    : attachment && selection ? { kind: 'selection' as const, sourceKey: attachment, paperKey: paper, quote: selection } : undefined)
+  if (!target && !savedId) return null
+  const label = savedId ? '查看证据与历史' : '保存证据'
+  return <Button size="sm" title={label} aria-label={label} style={{ flexShrink: 0, ...style }}
+    onMouseDown={e => e.preventDefault()} onClick={() => {
+      reader.open(savedId ? { id: savedId } : { source: target })
+      dismiss?.()
+    }}>{label}</Button>
+}
+
+export function ReaderEvidence({ target }: { target?: EvidenceTarget }) {
+  const reader = useContext(Reader)!
+  let source: Source | undefined
+  if (target?.review && target.run) source = {kind: 'review', run: target.run, citation: target.review.id, sourceKey: target.key}
+  else if (target?.annotationKey) source = {kind: 'annotation', sourceKey: target.annotationKey, quote: target.quote, attachmentKey: target.attachmentKey, paperKey: reader.paper}
+  else if (target?.attachmentKey && target.quote) source = {kind: 'selection', sourceKey: target.attachmentKey, paperKey: reader.paper, quote: target.quote}
+  if (!source && !target?.savedId && !reader.note) return null
+  return <div style={{ ...row, padding: '4px 8px', flexShrink: 0, borderTop: '1px solid ' + colors.divider }}>
+    <SaveEvidence source={source} savedId={target?.savedId} />
+  </div>
+}
+
+const paths = {
+  tag: 'M3 3h9l9 9-9 9-9-9z M8 7a1 1 0 1 0 0 2 1 1 0 1 0 0-2',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+  back: 'M20 12H4m7-7-7 7 7 7',
+  bookmark: 'M5 3h14v18l-7-5-7 5z',
+  locate: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0 M12 1v6m0 10v6M1 12h6m10 0h6',
+}
+function Icon({name}: {name: keyof typeof paths}) {
+  return <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}>
+    <path d={paths[name]}/>
+  </svg>
+}
+
+function SnapshotCard({ value: s }: { value: Snapshot }) {
+  return <div className="zp-ev-source">
+    <strong className="zp-ev-title">{s.title}</strong>
+    <div style={muted}>{kinds[s.kind]} · {s.sourceKey} {s.citation} {s.page ? ' · 第 ' + s.page + ' 页' : ''}
+      {s.quote && ' · 文本位置 ' + s.start + '–' + s.end}</div>
+    {s.quote && <div className="zp-ev-quote">{s.quote}</div>}
+    {s.annotationComment && <div>标注评论 · {s.annotationComment}</div>}
+    {(s.before || s.after) && <details>
+      <summary>查看上下文</summary>
+      <div style={{whiteSpace:'pre-wrap', maxHeight:'32vh', overflow:'auto', marginTop:6}}>
+        <span style={muted}>{s.before}</span><mark style={{background: colors.selected, color: colors.text}}>{s.quote}</mark><span style={muted}>{s.after}</span>
+      </div>
+    </details>}
+  </div>
+}
+
+function ResultCard({item, open}: {item: Entry; open(): void}) {
+  const text = item.quote || item.annotationComment || ''
+  return <button type="button" className="zp-ev-result" onClick={open}>
+    <span style={{...row,...muted}}>
+      <span className="zp-ev-status" data-status={item.status}>{states[item.status]}</span>
+      {kinds[item.kind]}
+      <span style={{marginLeft:'auto'}}>{new Date(item.updated).toLocaleDateString()}</span>
+    </span>
+    <strong className="zp-ev-title">{item.title}</strong>
+    {text && <span className="zp-ev-excerpt">{text.slice(0,180)}{text.length > 180 && '…'}</span>}
+    {item.purpose && <span className="zp-ev-line"><span style={muted}>用途　</span>{item.purpose}</span>}
+    {item.judgment && <span className="zp-ev-line"><span style={muted}>判断　</span>{item.judgment}</span>}
+    <span style={{...row,...muted,gap:5}}>
+      <Icon name="tag"/>
+      {item.tags.slice(0,4).map(t => <span className="zp-ev-tag" title={t} key={t}>{t}</span>)}
+      {item.tags.length > 4 && '+' + (item.tags.length - 4)}
+      {!item.tags.length && '未添加标签'}
+    </span>
+  </button>
+}
+
+function TagManager({catalog, submit}: {
+  catalog: TagCount[]; submit(tag: TagCount, to: string | null): Promise<void>
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const mergeId = useId()
+  const [from, select] = useState('')
+  const [target, rename] = useState('')
+  const [removing, remove] = useState(false)
+  const [busy, lock] = useState(false)
+  const [error, fail] = useState('')
+  const tag = catalog.find(t => t.name === from)
+  const to = target.trim()
+  const merging = catalog.some(t => t.name === to)
+  async function commit(current: TagCount) {
+    lock(true)
+    fail('')
+    try {
+      await submit(current, removing ? null : to)
+      dialog.current?.close()
+    } catch (e) { fail(message(e)) }
+    finally { lock(false) }
+  }
+  return <>
+    <Button size="sm" aria-haspopup="dialog" onClick={() => {
+      select(''); rename(''); remove(false); fail('')
+      dialog.current?.showModal()
+    }}><Icon name="tag"/>管理证据标签</Button>
+    <dialog className="zp-ev-dialog" ref={dialog} aria-label="管理证据标签"
+      onCancel={e => { if (busy) e.preventDefault() }}>
+      <div style={{...row,justifyContent:'space-between'}}>
+        <strong style={{fontSize:16}}>管理证据标签</strong>
+        <Button size="sm" disabled={busy} onClick={() => dialog.current?.close()}>关闭</Button>
+      </div>
+      <p style={muted}>更改会应用到当前文库的所有证据，包括已归档证据。历史版本保持不变。</p>
+      <label>选择要管理的证据标签
+        <select style={wide} value={from} disabled={busy}
+          onChange={e => {select(e.target.value);rename('');remove(false);fail('')}}>
+          <option value="">请选择标签</option>
+          {catalog.map(t => <option key={t.name} value={t.name}>{t.name}（{t.count}）</option>)}
+        </select>
+      </label>
+      {tag && !removing && <>
+        <label>新标签名称
+          <input style={wide} disabled={busy} maxLength={200} placeholder="输入新名称或选择已有标签合并"
+            value={target} list={mergeId} onChange={e => {rename(e.target.value);fail('')}}/>
+        </label>
+        <datalist id={mergeId}>{catalog.filter(t => t !== tag).map(t => <option key={t.name} value={t.name}/>)}</datalist>
+        <div style={muted}>涉及 {tag.count} 条证据{to && to !== from && ('，将「'+from+'」'+(merging?'合并到':'改为')+'「'+to+'」')}</div>
+        <div className="zp-ev-actions">
+          <Button size="sm" disabled={busy} className="zp-ev-danger" onClick={() => {remove(true);fail('')}}>删除标签</Button>
+          <Button size="sm" variant="primary" disabled={busy || !to || to === from} onClick={() => commit(tag)}>
+            {merging ? '确认合并' : '重命名'}
+          </Button>
+        </div>
+      </>}
+      {tag && removing && <>
+        <p>从 {tag.count} 条证据中移除「{from}」？证据本身会保留。</p>
+        <div className="zp-ev-actions">
+          <Button size="sm" disabled={busy} onClick={() => {remove(false);fail('')}}>取消</Button>
+          <Button size="sm" disabled={busy} className="zp-ev-danger" onClick={() => commit(tag)}>确认删除标签</Button>
+        </div>
+      </>}
+      {error && <p role="alert" className="zp-ev-danger">{error}</p>}
+    </dialog>
+  </>
+}
+
+export function EvidencePanel({ library, initial, close, refresh = 0 }: {
+  library: string; initial?: View; close(): void; refresh?: number
+}) {
+  const tagId = useId()
+  const panel = useRef<HTMLElement>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [view, set] = useState<View>(initial ?? {})
+  const [notice, notify] = useState('')
+  const [busy, lock] = useState(false)
+  const [query, search] = useState('')
+  const [status, filter] = useState('')
+  const [archived, archive] = useState(false)
+  const [offset, page] = useState(0)
+  const [list, show] = useState<EvidenceList>()
+  const [catalog, setCatalog] = useState<TagCount[]>([])
+  const [tagsReady, ready] = useState(false)
+  const [tag, selectTag] = useState<string | null>(null)
+  const [pending, typeTag] = useState('')
+  function filterTag(name: string | null) { selectTag(name); page(0) }
+  function addTag(name: string) {
+    if (!name.trim()) return
+    edit({...draft, tags: [...new Set([...draft.tags, name.trim()])]})
+    typeTag('')
+  }
+  const [detail, load] = useState<Detail>()
+  const [check, preview] = useState<Check>()
+  const [token, choose] = useState('')
+  const [replacement, replace] = useState('')
+  const [draft, setDraft] = useState<Draft>({ tags: [] as string[], purpose: '', judgment: '', status: 'pending' as Status })
+  const saver = useRef<ReturnType<typeof createEvidenceAutosave> | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const [saveError, setSaveError] = useState('')
+  const entry = detail?.history[0]
+  const browsing = !view.source && !view.id
+  const args = { id: view.id, expectedVersion: entry?.versionNumber, source: view.source }
+  const call = <T,>(action: string, values = {}) => researchEvidence<T>(library, { action, ...args, expectedVersion: saver.current?.version ?? args.expectedVersion, ...values })
+  async function flush() {
+    window.clearTimeout(timer.current)
+    const current = saver.current
+    if (!current) return true
+    try {
+      await current.flush()
+      if (current === saver.current) setSaveError('')
+      return true
+    } catch (e) {
+      if (current === saver.current) setSaveError(message(e))
+      return false
+    }
+  }
+  function edit(next: Draft, delay = 0) {
+    setDraft(next)
+    if (!entry || check || !saver.current) return
+    notify('')
+    saver.current.update(next)
+    window.clearTimeout(timer.current)
+    if (delay) timer.current = window.setTimeout(() => void flush(), delay)
+    else void flush()
+  }
+  const listRefresh = browsing ? refresh : 0
+  useEffect(() => {
+    panel.current?.scrollTo(0, 0)
+    setConfirmDelete(false)
+  }, [view, offset])
+  useEffect(() => {
+    const controller = new AbortController()
+    const {signal} = controller
+    ready(false)
+    researchEvidence<TagCount[]>(library, {action:'tags'}, signal)
+      .then(result => { if (!signal.aborted) { setCatalog(result); ready(true) } })
+      .catch(e => { if (!signal.aborted) notify(message(e)) })
+    typeTag('')
+    return () => controller.abort()
+  }, [library, view, listRefresh])
+  function apply(result: Check) {
+    preview(result)
+    choose(result.matches.length === 1 ? result.matches[0].token : '')
+  }
+  useEffect(() => {
+    const controller = new AbortController()
+    const {signal} = controller
+    lock(true)
+    setSaveError('')
+    load(undefined)
+    show(undefined)
+    preview(undefined)
+    replace('')
+    const timer = window.setTimeout(async () => {
+      try {
+        if (view.source) {
+          const result = await researchEvidence<Check>(library, {action:'preview', source:view.source}, signal)
+          if (!signal.aborted) apply(result)
+        } else if (view.id) {
+          const data = await researchEvidence<Detail>(library, {action:'detail', id:view.id}, signal)
+          if (!signal.aborted) {
+            const {tags,purpose,judgment,status} = data.history[0]
+            if (!tags) throw new Error('请重启 DSH 加载证据标签功能')
+            load(data)
+            setDraft({tags,purpose,judgment,status})
+            saver.current = createEvidenceAutosave(data.history[0], async (draft, expectedVersion) => {
+              const saved = await researchEvidence<Entry>(library, {action:'edit', id:view.id, expectedVersion, ...draft})
+              if (!signal.aborted) load(prev => prev && {...prev, history:[saved, ...prev.history]})
+              return saved
+            })
+          }
+        } else {
+          const result = await researchEvidence<EvidenceList>(library,
+            {action:'list', query, status, archived, tag, untagged:tag === '', offset, limit:10}, signal)
+          if (!result.counts) throw new Error('请重启 DSH 加载证据标签功能')
+          if (!signal.aborted) show(result)
+        }
+      } catch (e) { if (!signal.aborted) notify(message(e)) }
+      finally { if (!signal.aborted) lock(false) }
+    }, browsing ? 160 : 0)
+    return () => {
+      controller.abort()
+      window.clearTimeout(timer)
+      void flush()
+      saver.current = null
+    }
+  }, [view, library, query, status, archived, tag, offset, listRefresh])
+  async function run(work: () => Promise<void>) {
+    lock(true)
+    notify('')
+    try { if (await flush()) await work() } catch (e) { notify(message(e)) } finally { lock(false) }
+  }
+  function change(next: View, text = '') { set(next); notify(text) }
+  function save() {
+    void run(async () => {
+      const tags = pending.trim() ? [...new Set([...draft.tags,pending.trim()])] : draft.tags
+      const saved = await call<Entry>('save', { ...draft, tags, token, replacement: replacement || undefined })
+      change({id:saved.id}, entry ? '已重新绑定，请再次人工复核' : '已保存')
+    })
+  }
+  function back() {
+    if (initial || browsing) close()
+    else change({})
+  }
+  function locate(manual: boolean) {
+    void run(async () => {
+      const result = await call<Check>('preview', {replacement: manual && replacement || undefined})
+      if (manual || result.reason) { apply(result); return }
+      navigate(result.matches[0], entry!.id)
+      if (initial) close()
+    })
+  }
+  const title = view.source ? '保存证据' : browsing ? '已保存证据' : '证据详情'
+  return <section ref={panel} aria-label={title} className="dsh-zp-surface zp-ev"
+    style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'auto', padding: '0 12px 12px',
+      background: colors.surface, color: colors.text, fontSize: 13, lineHeight: 1.65, overflowWrap: 'anywhere' }}>
+    <div className="zp-ev-header" style={{ ...row, position: 'sticky', top: 0, zIndex: 1, background: colors.surface,
+      padding: '10px 0', borderBottom: '1px solid ' + colors.divider }}>
+      <strong style={{...row,fontSize:15}}><span style={{display:'flex',color:ACCENT}}><Icon name="bookmark"/></span>{title}</strong>
+      <span style={{...muted,flex:1}}>{library || '个人文库'}</span>
+      {saveError && <div role="alert" style={row}>
+        自动保存失败，{saveError}
+        <Button size="sm" disabled={busy} onClick={() => void flush()}>重试</Button>
+        <Button size="sm" disabled={busy} onClick={() => {saver.current = null; back()}}>放弃修改并返回</Button>
+      </div>}
+      {browsing && !!catalog.length && <TagManager catalog={catalog} submit={async (current,to) => {
+        await call('changeTag',{from:current.name, count:current.count,to})
+        filterTag(tag === current.name ? to : tag)
+        change({},'已更新 ' + current.count + ' 条证据的标签')
+      }}/>}
+      {!browsing && !initial && <Button size="sm" disabled={busy} onClick={() => run(async () => back())}><Icon name="back"/>返回列表</Button>}
+      {(initial || browsing) && <Button size="sm" disabled={busy && !browsing} onClick={() => browsing ? close() : run(async () => back())}>
+        {initial ? '返回阅读' : '返回文献'}
+      </Button>}
+    </div>
+    {notice && <div role="status" style={{...card, background:colors.selected}}>{notice}</div>}
+    {browsing && <>
+      <div className="zp-ev-filters">
+        <label className="zp-ev-search">
+          <Icon name="search"/>
+          <input type="search" aria-label="搜索证据" maxLength={200} placeholder="搜索文献、摘录、标签、用途或判断" value={query}
+            onChange={e => { search(e.target.value); page(0) }}/>
+        </label>
+        <div style={row}>
+          <select aria-label="复核状态" style={input} value={status} onChange={e => { filter(e.target.value); page(0) }}>
+            <option value="">全部复核状态</option>
+            {Object.entries(states).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <select aria-label="按证据标签筛选" style={{...input,flex:'1 1 140px',maxWidth:'100%'}}
+            value={tag === null ? '' : ':' + tag} onChange={e => filterTag(e.target.value ? e.target.value.slice(1) : null)}>
+            <option value="">全部证据标签{list && `（${list.total}）`}</option>
+            <option value=":">未添加标签{list && `（${list.untagged}）`}</option>
+            {tag && !list?.counts.some(t => t.name === tag) && <option value={':'+tag}>{tag}（0）</option>}
+            {list?.counts.map(t => <option key={t.name} value={':'+t.name}>{t.name}（{t.count}）</option>)}
+          </select>
+          <label style={{...row,gap:4,cursor:'pointer'}}><input type="checkbox" checked={archived} onChange={e => {archive(e.target.checked);page(0)}}/> 已归档</label>
+        </div>
+      </div>
+      <div style={{...row,marginTop:10}}>
+        {list?.counts.slice(0,5).map(t => <button className="zp-ev-tag" type="button" title={t.name} key={t.name}
+          aria-pressed={tag === t.name} onClick={() => filterTag(tag === t.name ? null : t.name)}><span>{t.name} · {t.count}</span></button>)}
+        {(query || status || tag !== null || archived) && <button type="button" className="zp-ev-reset"
+          onClick={() => {search('');filter('');filterTag(null);archive(false)}}>清空筛选</button>}
+      </div>
+      {list?.items.map(item => <ResultCard key={item.id} item={item} open={() => change({id:item.id})}/>)}
+      {list?.items.length === 0 && <p>未找到证据。可从阅读器选区、回答引用、笔记或标注保存。</p>}
+      <div style={{...row,marginTop:10}}>
+        {offset > 0 && <Button onClick={() => page(offset - 10)}>上一页</Button>}
+        {list?.next != null && <Button onClick={() => page(list.next!)}>下一页</Button>}
+      </div>
+    </>}
+    {busy && <p>处理中…</p>}
+    {entry && <>
+      <SnapshotCard value={entry}/>
+      {!check && <div style={row}>
+        <Button size="sm" variant="primary" disabled={busy} onClick={() => locate(false)}><Icon name="locate"/>定位原文</Button>
+        <Button size="sm" disabled={busy} onClick={() => locate(true)}>重新绑定</Button>
+        <span style={{...muted,marginLeft:'auto'}}>v{entry.versionNumber} · {new Date(entry.updated).toLocaleString()}</span>
+      </div>}
+      {detail!.usages.length > 0 && <div style={card}>关联位置{detail!.usages.map(u => <div key={JSON.stringify(u)}>{u.kind} · {u.label} · v{u.version}</div>)}</div>}
+    </>}
+    {check && <>
+      {check.reason && <p role="alert">{check.reason}</p>}
+      {!entry && view.source?.quote && check.reason && <div style={card}>原选区 · {view.source.quote}</div>}
+      {entry && <strong>当前来源 · 重新绑定将保留历史版本并重置为待复核</strong>}
+      {check.matches.map(s => <label key={s.token} style={{display:'block',cursor:'pointer'}}>
+        <SnapshotCard value={s}/>
+        {check.matches.length > 1 && <><input type="radio" checked={token===s.token} onChange={() => choose(s.token)}/>选择此位置</>}
+      </label>)}
+      {entry && <>
+        {(entry.kind === 'selection' || entry.kind === 'review' || (entry.kind === 'note' && (entry.before || entry.after))) && <div style={{...row,marginTop:10}}>
+          <input style={{...input, flex:1}} placeholder="在原附件查找新的原文片段" value={replacement} onChange={e => {replace(e.target.value);choose('');preview({reason:'点击查找以核对新片段',matches:[]})}}/>
+          <Button disabled={busy} onClick={() => locate(true)}>查找</Button>
+        </div>}
+        <Button disabled={busy} onClick={() => {preview(undefined);replace('');setDraft({tags:entry.tags,purpose:entry.purpose,judgment:entry.judgment,status:entry.status});typeTag('')}}>取消绑定</Button>
+      </>}
+    </>}
+    {(entry || check?.matches.length) ? <fieldset disabled={busy} style={{border:0,padding:0,margin:'12px 0 0',minWidth:0}}>
+      {entry && !check && <div className="zp-ev-actions" style={{margin:'0 0 10px'}}>
+        <strong>证据复核</strong>
+        <select aria-label="复核状态" style={{...input,color:ACCENT}} value={draft.status} onChange={e => edit({...draft,status:e.target.value as Status})}>
+          {Object.entries(states).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>}
+      <div style={{marginBottom:10}}>
+        <label htmlFor={tagId}>证据标签</label>
+        <div style={{...row,marginBlock:5}}>
+          {draft.tags.map(name => <Button key={name} size="sm" aria-label={`移除标签 ${name}`}
+            title={name} style={{background:colors.selected,color:ACCENT,maxWidth:'100%'}}
+            onClick={() => edit({...draft,tags:draft.tags.filter(t => t !== name)})}><span className="zp-ev-line">{name}</span> ×</Button>)}
+          <input id={tagId} style={{...input,flex:'1 1 160px'}} maxLength={200}
+            placeholder="输入标签后按回车" value={pending}
+            onChange={e => typeTag(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault();addTag(pending) }
+            }}/>
+          <Button size="sm" disabled={!pending.trim()} onClick={() => addTag(pending)}>添加</Button>
+        </div>
+        <div style={row}>
+          {catalog.filter(t => !draft.tags.includes(t.name) && t.name.toLowerCase().includes(pending.trim().toLowerCase()))
+            .slice(0,8).map(t => <Button size="sm" key={t.name} title={t.name} style={{maxWidth:'100%'}}
+              onClick={() => addTag(t.name)}><span className="zp-ev-line">{t.name} · {t.count}</span></Button>)}
+        </div>
+      </div>
+      {(['purpose','judgment'] as const).map((f,i) => <label key={f} style={{display:'block',marginBottom:8}}>
+        {['用途','个人判断'][i]}
+        <textarea rows={i===1?3:1} maxLength={[2000,8000][i]} style={wide} value={draft[f]} onChange={e => edit({...draft,[f]:e.target.value}, 800)} onBlur={() => void flush()}/>
+      </label>)}
+      <div className="zp-ev-actions" style={{justifyContent:'flex-end'}}>
+        {check && <Button variant="primary" disabled={!tagsReady || !token} onClick={save}>{entry ? '确认重新绑定' : '保存证据'}</Button>}
+        {entry && !check && <>
+          <Button size="sm" onClick={() => run(async () => {await call('edit',{archived:!entry.archived});initial ? close() : change({},entry.archived?'已恢复':'已归档')})}>{entry.archived?'恢复':'归档'}</Button>
+          <Button size="sm" className="zp-ev-danger" disabled={!!detail!.usages.length} onClick={() => setConfirmDelete(true)}>删除</Button>
+          {confirmDelete && <div style={{...row, width:'100%'}} role="group" aria-label="删除确认">
+            <span>永久删除这条证据和全部历史版本？</span>
+            <Button onClick={() => setConfirmDelete(false)}>取消</Button>
+            <Button style={{color:'#d9534f'}} onClick={() => run(async () => {
+              await call('remove')
+              if (initial) close()
+              else change({}, '已删除')
+            })}>确认删除</Button>
+          </div>}
+        </>}
+      </div>
+    </fieldset> : null}
+    {detail && <details style={{...card,padding:'6px 12px'}}><summary>查看历史（{detail.history.length}）</summary>
+      <div style={muted}>证据 ID · {entry?.id}</div>
+      {detail.history.map(s => <div key={s.versionNumber} style={{borderTop:'1px solid '+colors.divider,marginTop:10}}>
+        <SnapshotCard value={s}/>
+        v{s.versionNumber} · {new Date(s.updated).toLocaleString()} · {states[s.status]} · {s.tags.join(' · ') || '未添加标签'} · {s.purpose}
+        <div>{s.judgment}</div>
+      </div>)}
+    </details>}
+  </section>
+}

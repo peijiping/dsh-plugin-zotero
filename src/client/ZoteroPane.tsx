@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { Button, SectionTitle } from './ui'
 
 import { openInZotero } from './api'
+import { EvidencePanel } from './research/EvidencePanel'
 import { CollectionTree } from './CollectionTree'
 import { HelpWindow } from './HelpWindow'
 import type { ZoteroItemSummary } from '../zotero/types'
@@ -32,6 +33,7 @@ import {
   retryItems,
   retryTags,
   selectCollection,
+  setEvidenceLibrary,
   selectItem,
   setQuery,
   setSearchMode,
@@ -111,6 +113,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
     treeError,
     treeLoading,
     selectedCollection,
+    evidenceLibrary,
     query,
     items,
     itemsTotal,
@@ -149,8 +152,10 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
   /**
    * 标题跟着当前文库走：选中群组内容时显示那个群组的名字，否则是「我的文库」。
    */
-  const activeGroup = selectedCollection?.library?.startsWith('group:') === true
-    ? selectedCollection.library.slice('group:'.length)
+  const [refreshEvidence, setRefreshEvidence] = useState(0)
+  const activeLibrary = evidenceLibrary ?? selectedCollection?.library
+  const activeGroup = activeLibrary?.startsWith('group:')
+    ? activeLibrary.slice('group:'.length)
     : null
   const title = activeGroup === null
     ? libraryName
@@ -193,7 +198,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
         : collection.scope !== undefined
           ? { kind: 'library' as const }
           : { kind: 'collection' as const, key: collection.key }
-    openInZotero(input).catch((error: unknown) => {
+    openInZotero(evidenceLibrary === null ? input : { kind: 'library', library: evidenceLibrary }).catch((error: unknown) => {
       showToast(tpl(t('viewer.openFailed'), { message: errorMessage(error) }))
     })
   }
@@ -266,7 +271,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
             {t('help.button')}
           </Button>
         </span>
-        <Button variant="ghost" size="sm" onClick={() => void loadTree(true)}>
+        <Button variant="ghost" size="sm" onClick={() => { void loadTree(true); setRefreshEvidence(n => n + 1) }}>
           {t('action.refresh')}
         </Button>
         <Button
@@ -303,7 +308,10 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
             {treeLoading && collections.length === 0 ? (
               <div style={hintStyle}>{t('status.loading')}</div>
             ) : treeError !== null ? (
-              <div style={{ ...hintStyle, color: '#d29922' }}>{treeError}</div>
+              <>
+                <div style={{ ...hintStyle, color: '#d29922' }}>{treeError}</div>
+                <Button size="sm" onClick={() => setEvidenceLibrary(selectedCollection?.library ?? '')}>{t('tree.savedEvidence')}</Button>
+              </>
             ) : (
               <CollectionTree
                 t={t}
@@ -317,6 +325,8 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
                 groupsError={groupsError}
                 groupTrees={groupTrees}
                 searches={searches}
+                evidenceLibrary={evidenceLibrary}
+                onOpenEvidence={setEvidenceLibrary}
                 onSelectCollection={selectCollection}
                 onInsertCollection={insertion.insertCollection}
                 onInsertFulltexts={inputActions === undefined ? undefined : startFulltexts}
@@ -326,7 +336,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
               />
             )}
           </div>
-          {!recent && (
+          {!recent && evidenceLibrary === null && (
             <TagPanel
               t={t}
               tags={tags}
@@ -381,34 +391,43 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
         </div>
 
         <section style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          <ItemList
-            t={t}
-            libraryName={title}
-            selectedCollection={selectedCollection}
-            query={query}
-            items={items}
-            itemsTotal={itemsTotal}
-            itemsLoading={itemsLoading}
-            itemsError={itemsError}
-            selectedTags={selectedTags}
-            tagMode={tagMode}
-            sort={sort}
-            searchMode={searchMode}
-            selectedItemKeys={selectedItemKeys}
-            onSearch={setQuery}
-            onSearchModeChange={setSearchMode}
-            onRemoveTag={toggleTag}
-            onRetry={retryItems}
-            onCycleSort={cycleItemSort}
-            onOpenItem={onOpenItem}
-            onSelectItem={selectItem}
-            onClearSelection={clearItemSelection}
-            onInsertItem={(item) => insertion.insertItem(item.key, item.title, item.itemType)}
-            onInsertItems={insertion.insertItems}
-            onInsertFulltexts={inputActions === undefined ? undefined : startFulltexts}
-            onReviewItems={inputActions === undefined ? undefined : startReview}
-            onDigestItems={inputActions === undefined ? undefined : startDigest}
-          />
+          {evidenceLibrary !== null ? (
+            <EvidencePanel
+              key={evidenceLibrary}
+              library={evidenceLibrary}
+              refresh={refreshEvidence}
+              close={() => setEvidenceLibrary(null)}
+            />
+          ) : (
+            <ItemList
+              t={t}
+              libraryName={title}
+              selectedCollection={selectedCollection}
+              query={query}
+              items={items}
+              itemsTotal={itemsTotal}
+              itemsLoading={itemsLoading}
+              itemsError={itemsError}
+              selectedTags={selectedTags}
+              tagMode={tagMode}
+              sort={sort}
+              searchMode={searchMode}
+              selectedItemKeys={selectedItemKeys}
+              onSearch={setQuery}
+              onSearchModeChange={setSearchMode}
+              onRemoveTag={toggleTag}
+              onRetry={retryItems}
+              onCycleSort={cycleItemSort}
+              onOpenItem={onOpenItem}
+              onSelectItem={selectItem}
+              onClearSelection={clearItemSelection}
+              onInsertItem={(item) => insertion.insertItem(item.key, item.title, item.itemType)}
+              onInsertItems={insertion.insertItems}
+              onInsertFulltexts={inputActions === undefined ? undefined : startFulltexts}
+              onReviewItems={inputActions === undefined ? undefined : startReview}
+              onDigestItems={inputActions === undefined ? undefined : startDigest}
+            />
+          )}
         </section>
       </div>
 

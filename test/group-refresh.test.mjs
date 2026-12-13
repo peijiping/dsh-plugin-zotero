@@ -86,8 +86,20 @@ test('手动刷新重取已展开的群组树，删除当前分类后回到群�
   assert.equal(store.getPaneState().selectedCollection.library, 'group:123')
   assert.ok(itemQueries.some(q => q.library === 'group:123' && !q.collectionKey && !q.scope))
   assert.equal(JSON.parse(storage.get('dsh-plugin-zotero.treeState')).selected.key, store.TREE_ROOT_ID)
+  // 文库页签重新挂载会再次 loadTree。个人库空串与未选中必须区分。
+  const groupRoot = store.getPaneState().selectedCollection
+  for (const library of ['', 'group:123']) {
+    store.setEvidenceLibrary(library)
+    await store.loadTree()
+    assert.equal(store.getPaneState().evidenceLibrary, library)
+    assert.equal(store.getPaneState().selectedCollection, groupRoot)
+    store.selectCollection(groupRoot)
+    assert.equal(store.getPaneState().evidenceLibrary, null)
+  }
+  store.setEvidenceLibrary('group:123')
   // 切回个人文库后刷新，已展开的群组也必须更新。
   store.selectCollection({ key: store.TREE_ROOT_ID, name: '我的文库', parentKey: false })
   await store.loadTree(true)
   assert.equal(groupTreeReads, 3)
+  assert.equal(store.getPaneState().evidenceLibrary, null)
 })

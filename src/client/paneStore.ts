@@ -255,6 +255,8 @@ export interface PaneState {
 
   /** 当前选择：文库根（key = TREE_ROOT_ID）/ 真实分类 / 虚拟分类。 */
   selectedCollection: ZoteroCollection | null
+  /** 证据目录跨页签保留。空串代表个人库，null 代表显示原文献目录。 */
+  evidenceLibrary: string | null
   /** 当前范围的条目列表（已按搜索词与标签筛选）。 */
   items: ZoteroItemSummary[]
   itemsTotal: number
@@ -306,6 +308,7 @@ function initialState(): PaneState {
     groupsError: null,
     groupTrees: {},
     searches: [],
+    evidenceLibrary: null,
     selectedCollection: saved.selected === null
       ? null
       : {
@@ -659,6 +662,10 @@ export function setTreeQuery(text: string): void {
   patch({ treeQuery: text })
 }
 
+export function setEvidenceLibrary(library: string | null): void {
+  if (state.evidenceLibrary !== library) patch({ evidenceLibrary: library })
+}
+
 /**
  * 选中分类（文库根 / 真实分类 / 虚拟分类）：重拉列表与范围标签。
  *
@@ -682,10 +689,11 @@ export function selectCollection(collection: ZoteroCollection): void {
     && (previous.library ?? '') === library
     && previous.scope === selected.scope
     && previous.searchKey === selected.searchKey
-  if (same) return
+  if (same) return setEvidenceLibrary(null)
   const libraryChanged = (previous?.library ?? '') !== library
   if (libraryChanged) setActiveLibrary(library)
   patch({
+    evidenceLibrary: null,
     selectedCollection: selected,
     items: [],
     itemsTotal: 0,

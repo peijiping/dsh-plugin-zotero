@@ -16,6 +16,7 @@
  * 写完一律交给 {@link onChanged} 重取详情：版本号以库里那份为准，本地不猜结果。
  */
 
+import { SaveEvidence } from './research/EvidencePanel'
 import { Fragment, useState, type ReactElement, type ReactNode } from 'react'
 
 import { Button } from './ui'
@@ -455,29 +456,31 @@ export function AnnotationList({
                     {tpl(t('detail.annotationPage'), { n: annotation.pageLabel })}
                   </span>
                 )}
-                <div style={{ flex: 1 }} />
-                {located && text === '' && (
-                  <button
-                    type="button"
-                    className={SOFT_BUTTON_CLASS}
-                    onClick={() => onLocate(annotation)}
-                    style={locateButtonStyle}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
+                  {located && text === '' && (
+                    <button
+                      type="button"
+                      className={SOFT_BUTTON_CLASS}
+                      onClick={() => onLocate(annotation)}
+                      style={locateButtonStyle}
+                    >
+                      {t('detail.annotationLocate')}
+                    </button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!canInsert}
+                    onClick={() => onInsert(annotation)}
+                    title={t('action.insertToChat')}
+                    style={insertButtonStyle}
+                    icon={<ChatIcon size={12} />}
                   >
-                    {t('detail.annotationLocate')}
-                  </button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!canInsert}
-                  onClick={() => onInsert(annotation)}
-                  title={t('action.insertToChat')}
-                  style={insertButtonStyle}
-                  icon={<ChatIcon size={12} />}
-                >
-                  {t('action.insertItemShort')}
-                </Button>
-                {rowButtons(annotation)}
+                    {t('action.insertItemShort')}
+                  </Button>
+                  <SaveEvidence style={insertButtonStyle} source={{ kind: 'annotation', sourceKey: annotation.key, attachmentKey: annotation.attachmentKey, version: annotation.version }}/>
+                  {rowButtons(annotation)}
+                </div>
               </div>
 
               {text !== '' && (

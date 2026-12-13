@@ -9,6 +9,7 @@
  * 浮条飘在正文上，能少一个常驻控件就少一个。
  */
 
+import { SaveEvidence } from '../research/EvidencePanel'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
 
 import { useNoteAnnotations } from '../NoteAnnotationContext'
@@ -228,6 +229,7 @@ export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot
       )}
       <div style={groupStyle}>
         {annotate === undefined && noteSelections && noteButton()}
+        <SaveEvidence selection={text} dismiss={finish}/>
         <button type="button" className={NEUTRAL_BUTTON_CLASS} onClick={copy} style={toolButtonStyle}>
           <CopyIcon />
           {t('action.copy')}

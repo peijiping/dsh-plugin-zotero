@@ -2146,3 +2146,18 @@ export async function getCollectionBib(
       : `<div class="csl-bib-body" style="line-height: 2; margin-left: 2em; text-indent:-2em;">\n${inner}\n</div>`
   return { bib, count: pageCount(inner) }
 }
+
+/** Read only the requested record. Never substitute the first attachment or the abstract. */
+export async function readResearchItem(key: string) {
+  const { body: raw } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(key)}`)
+  const data = raw.data
+  if (!data || raw.key !== key || (data as {deleted?: number}).deleted) {
+    throw new ZoteroError('bad_request', '来源已删除或条目不匹配')
+  }
+  return {
+    key, parent: parentKeyOf(raw), type: data.itemType, version: versionOf(raw),
+    uri: itemURIFromLinks(raw.links), title: data.title || data.filename || '',
+    note: data.itemType === 'note' ? toPlainText(sanitizeNoteHtml(data.note ?? '')) : '',
+    annotation: data.itemType === 'annotation' ? toAnnotation(raw) : null,
+  }
+}

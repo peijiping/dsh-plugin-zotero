@@ -211,14 +211,13 @@ export function fetchTagUsage(
   )
 }
 
-export async function fetchItem(key: string, style = 'apa', signal?: AbortSignal): Promise<ZoteroItemDetail> {
-  const library = libraryOfItem(key)
+export async function fetchItem(key: string, style = 'apa', signal?: AbortSignal, library = libraryOfItem(key)): Promise<ZoteroItemDetail> {
   const detail = await get<ZoteroItemDetail>('item', { key, style, library }, signal)
   // 附件详情中的父文献与笔记可能未在列表出现；切库后仍须向原文库保存。
   if (detail.noteParentItem) rememberItemLibrary(detail.noteParentItem, library)
   for (const note of detail.notes) rememberItemLibrary(note.key, library)
   for (const annotation of detail.annotations) rememberItemLibrary(annotation.key, library)
-  return detail
+  return { ...detail, library }
 }
 
 export function fetchBibliography(
@@ -247,8 +246,8 @@ export function saveReviewEvidence(run: string, records: readonly ReviewEvidence
 }
 
 /** 附件文件地址；直接交给 PDF.js / Word 渲染器按 Range 取流。 */
-export function fileUrl(key: string): string {
-  return buildUrl('file', { key, ...itemLibraryQuery(key) })
+export function fileUrl(key: string, library = libraryOfItem(key)): string {
+  return buildUrl('file', { key, library })
 }
 
 /**
@@ -267,8 +266,7 @@ export function fetchAttachmentInfo(key: string, signal?: AbortSignal): Promise<
  * 尾斜杠必须在：浏览器按它解析快照里的相对资源。`library` 放在斜杠之后
  * （`/…/<key>/?library=…`），不影响这个相对解析。
  */
-export function snapshotUrl(key: string): string {
-  const library = libraryOfItem(key)
+export function snapshotUrl(key: string, library = libraryOfItem(key)): string {
   const query = library === '' ? '' : `?library=${encodeURIComponent(library)}`
   return `/dsh-zotero/snapshot/${encodeURIComponent(key)}/${query}`
 }
@@ -277,7 +275,7 @@ export function snapshotUrl(key: string): string {
 export type OpenInZoteroInput =
   | { kind: 'item' | 'collection' | 'search'; key: string }
   | { kind: 'attachment'; key: string; page?: number }
-  | { kind: 'library' }
+  | { kind: 'library'; library?: string }
 
 export async function openInZotero(input: OpenInZoteroInput): Promise<void> {
   await post<{ opened: boolean }>('open-in-zotero', input)
@@ -503,4 +501,8 @@ export function fetchJournalTags(
   signal?: AbortSignal,
 ): Promise<JournalTagsOutcome> {
   return post<JournalTagsOutcome>('journal-tags', { publicationName }, signal)
+}
+
+export function researchEvidence<T>(library: string, args: Record<string, unknown>, signal?: AbortSignal) {
+  return post<T>('research-evidence', { ...args, library }, signal)
 }

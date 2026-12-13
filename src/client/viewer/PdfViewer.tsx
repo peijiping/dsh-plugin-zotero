@@ -47,8 +47,8 @@ import { alignPdfSelectionBackground } from './pdfSelectionBackground'
 import { pdfSelectionAnchor } from './pdfSelectionAnchor'
 import { PDF_ASSET_BASE, PDF_CSS } from './pdfjs'
 import type { EvidenceLocation, EvidenceTarget } from '../evidence'
-import { offsetsWithin, revealOffsets, revealQuote } from './evidenceSelection'
-import { findReviewPdfLocation, normalizeEvidenceText } from './reviewLocation'
+import { offsetsWithin, revealOffsets, revealQuote, revealPdfMatch } from './evidenceSelection'
+import { findSavedSelection, findReviewPdfLocation, normalizeEvidenceText } from './reviewLocation'
 import { SelectionBar, type MarkType } from './SelectionBar'
 import { TranslationCard } from './TranslationCard'
 import { useTranslation } from './useTranslation'
@@ -964,7 +964,7 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
 
   async function findReviewLocation(target: EvidenceTarget, signal: AbortSignal) {
     if (pdf === null || target.review === undefined) return null
-    return findReviewPdfLocation(target.review.excerpt, pdf.numPages, async (number) => {
+    const readPage = async (number: number) => {
       const cached = reviewPageText.get(number)
       if (cached !== undefined) return cached
       const page = await pdf.getPage(number)
@@ -972,7 +972,13 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
       const text = normalizeEvidenceText(content.items.map((item) => 'str' in item ? item.str : '').join(''))
       reviewPageText.set(number, text)
       return text
-    }, signal)
+    }
+    if (target.savedId) {
+      return findSavedSelection(target.review.excerpt, target.contextQuote, pdf.numPages, readPage, signal)
+    }
+    const found = await findReviewPdfLocation(target.review.excerpt, pdf.numPages, readPage, signal)
+    if (found || !target.contextQuote) return found
+    return findReviewPdfLocation(target.contextQuote, pdf.numPages, readPage, signal, true)
   }
 
   function goToEvidence(target: EvidenceTarget): boolean {
@@ -992,6 +998,15 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
       positionedEvidence.current = target
     }
     if (!target.quote) return true
+    if (target.pdfMatch) {
+      const layers: HTMLElement[] = []
+      for (let n = page; n <= target.pdfMatch.lastPage; n++) {
+        const layer = scrollRef.current?.querySelector<HTMLElement>(`.page[data-page-number="${n}"] .textLayer`)
+        if (!layer) return false
+        layers.push(layer)
+      }
+      return revealPdfMatch(layers, target.quote, target.pdfMatch.start)
+    }
     const layer = scrollRef.current?.querySelector<HTMLElement>(`.page[data-page-number="${page}"] .textLayer`)
     return layer !== null && layer !== undefined
       && (target.review !== undefined ? revealQuote(layer, target.quote, false, true)

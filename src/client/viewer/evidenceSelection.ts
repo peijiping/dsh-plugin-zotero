@@ -83,3 +83,32 @@ export function revealQuote(
   range.setEnd(to.node, to.end)
   return selectRange(root, range)
 }
+
+/** PDF text-layer offsets differ from Zotero's index. Verify every character
+ * before selecting a single DOM range, including across a page boundary. */
+export function revealPdfMatch(layers: HTMLElement[], quote: string, start: number): boolean {
+  const root = layers[0]
+  const range = root.ownerDocument.createRange()
+  let cursor = -start
+  for (const layer of layers) {
+    const walker = root.ownerDocument.createTreeWalker(layer, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+      let offset = 0
+      for (const char of node.data) {
+        const part = normalizeEvidenceChar(char)
+        const end = offset + char.length
+        if (part && cursor >= 0) {
+          if (!quote.startsWith(part, cursor)) return false
+          if (cursor === 0) range.setStart(node, offset)
+          if (cursor + part.length === quote.length) {
+            range.setEnd(node, end)
+            return selectRange(root, range)
+          }
+        }
+        cursor += part.length
+        offset = end
+      }
+    }
+  }
+  return false
+}
