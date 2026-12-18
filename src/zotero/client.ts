@@ -454,7 +454,7 @@ function decodeEntities(text: string): string {
 }
 
 /** 去标签后取纯文本（用于笔记标题摘要）。 */
-function toPlainText(html: string): string {
+export function toPlainText(html: string): string {
   return decodeEntities(
     html
       .replace(/<[^>]*>/gu, ' ')
@@ -2157,6 +2157,7 @@ export async function readResearchItem(key: string) {
   return {
     key, parent: parentKeyOf(raw), type: data.itemType, version: versionOf(raw),
     uri: itemURIFromLinks(raw.links), title: data.title || data.filename || '',
+    abstract: data.abstractNote ?? '',
     note: data.itemType === 'note' ? toPlainText(sanitizeNoteHtml(data.note ?? '')) : '',
     annotation: data.itemType === 'annotation' ? toAnnotation(raw) : null,
   }

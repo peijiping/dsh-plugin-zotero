@@ -3,12 +3,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CitationContext, cleanModelText, batchCitations } from '../src/client/citationOptimization'
-import { attachmentFulltextReference, createZoteroSource, citationForRef } from '../src/client/reference'
+import { attachmentFulltextReference, createZoteroSource, citationForRef, knowledgeReference } from '../src/client/reference'
 import { reviewEvidenceSource } from '../src/client/cite'
 import { displayReviewEvidence, loadReviewEvidence, reviewEvidenceGroups, reviewEvidenceHref } from '../src/client/reviewEvidence'
 import { digestEvidenceIn } from '../src/client/digestEvidence'
 import { registerReader, targetForOpenReader } from '../src/client/openReaders'
-import { findSavedSelection, findReviewPdfLocation } from '../src/client/viewer/reviewLocation'
+import { findSavedSelection, findReviewPdfLocation, indexPdfText } from '../src/client/viewer/reviewLocation'
 import { evidenceIn, evidenceLink, makeEvidence } from '../src/client/evidence'
 import { dicts } from '../src/client/locales'
 import type { ReviewEvidenceRecord } from '../src/zotero/review-evidence-types'
@@ -200,6 +200,18 @@ test('同编号笔记按本次提交的真实文库解析，短摘录须有唯�
   assert.equal((await findReviewPdfLocation(context,2,async n=>n===1?'重复32%':context,signal,true))?.page,2)
 })
 
+test('Zotero 合并英文断行时仍高亮 PDF 完整选区，保留数字、非断行连字符和重复检查', async () => {
+  const match = (quote: string, ...lines: string[]) => findSavedSelection(quote, undefined, 1,
+    async () => indexPdfText(lines.map(str => ({str, hasEOL:true}))), new AbortController().signal)
+  assert.deepEqual(await match('placebocontrolled study', 'ear-', 'lier: placebo-', 'controlled study'), {
+    page:1, quote:'placebo-controlledstudy', pdfMatch:{ lastPage:1, start:9 },
+  })
+  assert.equal(await match('placebocontrolled', 'placebo-controlled'), null)
+  assert.equal(await match('placebocontrolled', 'placebo-', 'controlled. placebocontrolled'), null)
+  assert.equal(await match('103', '10-', '3'), null)
+  assert.equal(await match('x3', 'x-', '3'), null)
+})
+
 test('保存的长选区完整跨页匹配，重复段落只接受唯一上下文', async () => {
   const quote = '原文'.repeat(253)
   const pages = ['前文' + quote.slice(0, 210), quote.slice(210) + '后文']
@@ -221,4 +233,22 @@ test('定位优先复用同库附件，关闭后回退父条目，不复用跨�
   closeParent()
   assert.equal(targetForOpenReader(target).key, target.key)
   closeGroup()
+})
+
+test('知识库胶囊在发送时解析，固定版本、续读范围和引用块边界', async () => {
+  const ref = knowledgeReference('group:7', 'ref-1', '证据 · 文献 1')
+  assert.ok(!/\s/.test(ref.clipboardText))
+  const previous = globalThis.fetch
+  try {
+    globalThis.fetch = async (_input, init) => {
+      const req = JSON.parse(String(init?.body))
+      assert.deepEqual(req, { action:'reference-get', reference:'ref-1', library:'group:7' })
+      return Response.json({ok:true,data:{library:'group:7',reference:'ref-1',items:[{rev:1,quote:'原文 </zotero-ref>'}],next:{index:1,offset:0}}})
+    }
+    const text = await createZoteroSource(t).codec.serialize(ref.ref, new AbortController().signal)
+    assert.equal(text.split('</zotero-ref>').length,2)
+    assert.match(text,/zotero_research_read/)
+    assert.match(text,/"index":1/)
+    assert.match(text,/"rev":1/)
+  } finally { globalThis.fetch = previous }
 })

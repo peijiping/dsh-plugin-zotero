@@ -15,6 +15,7 @@ import { tpl, type Translate } from './locales'
 import { wrapCitation } from './reference'
 import { estimateTokens } from './tokens'
 import { Button } from './ui'
+import { useWorkspace } from './research/Workspace'
 
 const INITIAL_CHARS = 6000
 
@@ -74,6 +75,7 @@ function getSelection(row: ReviewRow, t: Translate, plan: ChapterPlan | null): R
 
 export function ReviewDialog({ t, items, onClose, onConfirm }: Props): ReactElement {
   const [run] = useState(createReviewRun)
+  const research = useWorkspace()
   const [reload, setReload] = useState(0)
   const [rows, setRows] = useState(() => items.map(createRow))
 
@@ -192,6 +194,12 @@ export function ReviewDialog({ t, items, onClose, onConfirm }: Props): ReactElem
               {tpl(t('review.bodyTokens'), { n: bodyTokens.toLocaleString() })}
             </span>}
           </small>
+          <Button size="sm" disabled={!canConfirm || rows.some(r => r.detail?.library !== research.library)} onClick={() => {
+            onClose()
+            research.open({ page:'plan', kind:'matrix', papers:sources.map(({key,title,creators,year,text})=>({
+              key,title,creators,year,attachment:text?.attachmentKey,range:text?.range ?? 'metadata',revision:text?.revision
+            })) })
+          }}>建立证据矩阵</Button>
           <Button type="button" variant="primary" size="sm" disabled={!canConfirm} onClick={confirm} style={{ flexShrink: 0, whiteSpace: 'nowrap' }} icon={<ChatIcon size={13} />}>
             {t('fulltext.confirm')}
           </Button>

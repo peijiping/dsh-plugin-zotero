@@ -1,3 +1,4 @@
+import { DEFAULT_RESEARCH_ACCESS, normalizeResearchAccess } from '../research/access.js'
 /**
  * 设置页（浏览器半）。
  *
@@ -142,6 +143,7 @@ interface CardState extends SettingsFormState {
   fulltextMaxBytes: SettingsFieldState
   defaultLimit: SettingsFieldState
   disabledMcpTools: SettingsFieldState
+  researchAccess: SettingsFieldState
   writeEnabled: SettingsFieldState
   translateProvider: SettingsFieldState
   translateTarget: SettingsFieldState
@@ -253,6 +255,7 @@ export class ZoteroCardController {
       ...ALL_FIELDS.map((field): SettingsFieldSpec =>
         field.numeric ? settingsNumberField(field.name) : settingsTextField(field.name)),
       disabledToolsField(DISABLED_FIELD),
+      { ...enumField('researchAccess', ['read', 'review'], DEFAULT_RESEARCH_ACCESS), format: normalizeResearchAccess },
       booleanField(WRITE_FIELD),
       booleanField(STYLE_TAGS_FIELD),
       enumField(TRANSLATE_PROVIDER_FIELD, TRANSLATE_PROVIDERS, 'bing'),
@@ -271,6 +274,7 @@ export class ZoteroCardController {
       fulltextMaxBytes: this.form.field('fulltextMaxBytes'),
       defaultLimit: this.form.field('defaultLimit'),
       disabledMcpTools: this.form.field(DISABLED_FIELD),
+      researchAccess: this.form.field('researchAccess'),
       writeEnabled: this.form.field(WRITE_FIELD),
       translateProvider: this.form.field(TRANSLATE_PROVIDER_FIELD),
       translateTarget: this.form.field(TRANSLATE_TARGET_FIELD),
@@ -535,6 +539,7 @@ export function ZoteroSettingsSection(props: CardProps): ReactElement {
     state.defaultLimit.text,
     state.disabledMcpTools.text,
     state.writeEnabled.text,
+    state.researchAccess.text,
     state.translateProvider.text,
     state.translateTarget.text,
     // 漏一个字段就会「填完不保存」：这个指纹才是防抖自动保存的依赖。
@@ -925,6 +930,20 @@ export function ZoteroSettingsSection(props: CardProps): ReactElement {
       {state.writable ? null : <p style={NOTICE_STYLE} role="status">{t('form.readOnly')}</p>}
       <div style={SECTION_HINT_STYLE}>{t('settings.hint')}</div>
       {renderStatus()}
+      <section style={SETTINGS_CARD_STYLE}>
+        <SectionTitle style={CARD_TITLE_STYLE}>{t('group.knowledge')}</SectionTitle>
+        <div style={TOOL_ROW_STYLE}>
+          <div style={TOOL_INFO_STYLE}>
+            <span style={TRANSLATE_LABEL_STYLE}>AI 知识库操作权限</span>
+            <span style={TOOL_DESC_STYLE}>读写允许 AI 新建和修改本地证据、精读卡片和矩阵。批量操作和修改已有数据需审批，不授予 Zotero 写入权限。</span>
+          </div>
+          <select aria-label="AI 知识库操作权限" style={PROVIDER_SELECT_STYLE} disabled={locked}
+            value={state.researchAccess.text} onChange={e => props.edit('researchAccess', e.target.value)}>
+            <option value="read">只读</option>
+            <option value="review">读写</option>
+          </select>
+        </div>
+      </section>
       <section style={SETTINGS_CARD_STYLE}>
         <SectionTitle style={CARD_TITLE_STYLE}>{t('group.write')}</SectionTitle>
         {renderWrite()}

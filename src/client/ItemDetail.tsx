@@ -9,6 +9,7 @@
  * 等渲染器就绪后再滚动并闪烁。
  */
 
+import { useResearchView } from './research/KnowledgeChat'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 
 import type { ZoteroAnnotation, ZoteroFulltext, ZoteroItemDetail, ZoteroNote } from '../zotero/types'
@@ -218,6 +219,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
         : null
 
   const attachmentKey = source?.attachmentKey
+  const researchRoot=useResearchView(library,{type:'reader',keys:[detail.noteSource?.key??detail.key],attachment:attachmentKey,title:detail.title})
   useEffect(() => registerReader({ library, key: detail.key, attachmentKey }), [library, detail.key, attachmentKey])
   const fromDetail = detail.fulltext?.attachmentKey === attachmentKey ? detail.fulltext : null
   const [index, setIndex] = useState<{
@@ -483,7 +485,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
           detail:encodeURIComponent(JSON.stringify({dsh:target})),
         }))
       }
-    }}><div className="dsh-zp-surface" style={{ ...rootStyle, '--dsh-zp-topbar-pad': `${topbarPad}px` } as CSSProperties}>
+    }}><div ref={researchRoot} className="dsh-zp-surface" style={{ ...rootStyle, '--dsh-zp-topbar-pad': `${topbarPad}px` } as CSSProperties}>
       {evidence?.review !== undefined && (status === 'page' || status === 'excerpt') && (
         <details key={evidence.id} open style={reviewExcerptStyle}>
           <summary>

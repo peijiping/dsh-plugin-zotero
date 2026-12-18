@@ -54,7 +54,7 @@ export interface TranslateResult {
  * 完整类型在 `@deepseek-ai/dsh-llm` 里，但本插件不依赖该包（与 `WebServerLike`
  * 同法：只声明用到的成员再强转），避免为一次调用引入一个 peer 依赖。
  */
-interface LlmLike {
+export interface LlmLike {
   listProviders(): readonly { id: string }[]
   listModels(provider: string): Promise<readonly { id: string }[]>
   prepareCall(

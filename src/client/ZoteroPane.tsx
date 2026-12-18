@@ -17,8 +17,11 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { Button, SectionTitle } from './ui'
 
 import { openInZotero } from './api'
+import { papersOf, ResearchPanel, ResearchProvider } from './research/Workspace'
+import { KnowledgeChat, TaskFeed, useResearchView } from './research/KnowledgeChat'
+import { useWorkspace } from './research/Workspace'
 import { EvidencePanel } from './research/EvidencePanel'
-import { CollectionTree } from './CollectionTree'
+import { CollectionTree, KnowledgeTree } from './CollectionTree'
 import { HelpWindow } from './HelpWindow'
 import type { ZoteroItemSummary } from '../zotero/types'
 import type { InputActions } from './inline'
@@ -28,12 +31,13 @@ import {
   clearItemSelection,
   clearTags,
   cycleItemSort,
+  getPaneState,
   isRecentSelection,
   loadTree,
   retryItems,
   retryTags,
   selectCollection,
-  setEvidenceLibrary,
+  setLibraryPanel,
   selectItem,
   setQuery,
   setSearchMode,
@@ -105,6 +109,8 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+// The library list is shared by the host, but the model may only use selections made in its own session.
+const selectionOwners=new WeakMap<ReadonlySet<string>,string|undefined>()
 export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }: Props): ReactElement {
   const {
     health,
@@ -113,7 +119,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
     treeError,
     treeLoading,
     selectedCollection,
-    evidenceLibrary,
+    libraryPanel,
     query,
     items,
     itemsTotal,
@@ -152,16 +158,37 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
   /**
    * 标题跟着当前文库走：选中群组内容时显示那个群组的名字，否则是「我的文库」。
    */
-  const [refreshEvidence, setRefreshEvidence] = useState(0)
-  const activeLibrary = evidenceLibrary ?? selectedCollection?.library
-  const activeGroup = activeLibrary?.startsWith('group:')
-    ? activeLibrary.slice('group:'.length)
-    : null
-  const title = activeGroup === null
-    ? libraryName
-    : (groups.find((group) => group.id === activeGroup)?.name
-        ?? selectedCollection?.name
-        ?? libraryName)
+  const [evidenceTarget,setEvidenceTarget]=useState<{library:string;id:string;session?:string}>()
+  const [refreshPanel, setRefreshPanel] = useState(0)
+  const activeLibrary = libraryPanel?.library ?? selectedCollection?.library ?? ''
+  const workPanel = libraryPanel && libraryPanel.kind !== 'evidence'
+  const papers = libraryPanel?.kind === 'evidence' || activeLibrary !== (selectedCollection?.library ?? '')
+    ? []
+    : papersOf(items.filter(i => !selectedItemKeys.size || selectedItemKeys.has(i.key)))
+  const activeGroup = groups.find(group => `group:${group.id}` === activeLibrary)
+  const title = activeLibrary
+    ? activeGroup?.name ?? (selectedCollection?.library === activeLibrary ? selectedCollection.name : activeLibrary)
+    : libraryName || t('tree.library')
+  // 知识库只切换成果来源，保留原文献目录、选中项和搜索条件。
+  const sourcePicker = libraryPanel && (
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%', fontSize: 12 }}>
+      <span style={{ color: UI_COLORS.muted, flexShrink: 0 }}>{t('tree.source')}</span>
+      <select
+        aria-label={t('tree.source')}
+        title={title}
+        value={activeLibrary}
+        onChange={e => setLibraryPanel({ kind: libraryPanel.kind, library: e.target.value })}
+        style={{ minWidth: 0, maxWidth: 175, padding: '4px 6px', font: 'inherit', color: 'inherit',
+          background: UI_COLORS.surface, border: '1px solid ' + UI_COLORS.border, borderRadius: 6 }}
+      >
+        <option value="">{t('tree.library')}</option>
+        {activeLibrary && !activeGroup && <option value={activeLibrary}>{title}</option>}
+        {!!groups.length && <optgroup label={t('tree.groups')}>
+          {groups.map(group => <option key={group.id} value={`group:${group.id}`}>{group.name}</option>)}
+        </optgroup>}
+      </select>
+    </label>
+  )
 
   const insertion = useInsertion(t, sessions, sessionId, inputActions)
   const [review, setReview] = useState<{ sessionId: string | undefined; items: readonly ZoteroItemSummary[] } | null>(null)
@@ -198,7 +225,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
         : collection.scope !== undefined
           ? { kind: 'library' as const }
           : { kind: 'collection' as const, key: collection.key }
-    openInZotero(evidenceLibrary === null ? input : { kind: 'library', library: evidenceLibrary }).catch((error: unknown) => {
+    openInZotero(libraryPanel === null ? input : { kind: 'library', library: libraryPanel.library }).catch((error: unknown) => {
       showToast(tpl(t('viewer.openFailed'), { message: errorMessage(error) }))
     })
   }
@@ -242,6 +269,16 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
   }
 
   return (
+    <KnowledgeChat.Provider value={{session:sessionId,insert:insertion.insertReference}}>
+    <ResearchProvider
+      library={activeLibrary}
+      session={sessionId}
+      papers={papers}
+      refresh={refreshPanel}
+      onList={workPanel ? kind => setLibraryPanel({ kind, library: activeLibrary }) : undefined}
+    >
+    <Selection entry={setEvidenceTarget} library={activeLibrary} keys={libraryPanel || itemsLoading || selectionOwners.get(selectedItemKeys)!==sessionId ? [] : papers.filter(p=>selectedItemKeys.has(p.key)).map(p=>p.key)}
+      collection={selectedCollection?.key} session={sessionId}/>
     <div className="dsh-zp-surface" style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, fontSize: 13 }}>
       <header
         style={{
@@ -253,7 +290,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
           flexShrink: 0,
         }}
       >
-        <SectionTitle>{title === '' ? t('tab.title') : title}</SectionTitle>
+        <SectionTitle>{libraryPanel ? t('tree.knowledge') : title}</SectionTitle>
         <StatusDot ok={health?.zotero.running === true} label={t(health?.zotero.running === true ? 'status.zoteroOn' : 'status.zoteroOff')} />
         <StatusDot ok={health?.mcp.running === true} label={t(health?.mcp.running === true ? 'status.mcpOn' : 'status.mcpOff')} />
         <div style={{ flex: 1 }} />
@@ -271,7 +308,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
             {t('help.button')}
           </Button>
         </span>
-        <Button variant="ghost" size="sm" onClick={() => { void loadTree(true); setRefreshEvidence(n => n + 1) }}>
+        <Button variant="ghost" size="sm" onClick={() => { void loadTree(true); setRefreshPanel(n => n + 1) }}>
           {t('action.refresh')}
         </Button>
         <Button
@@ -285,6 +322,7 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
           {t('viewer.openInZoteroShort')}
         </Button>
       </header>
+      <TaskFeed library={activeLibrary} available={health?.researchTools} refresh={()=>setRefreshPanel(n=>n+1)}/>
 
       <div ref={bodyRef} style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <aside
@@ -304,39 +342,37 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
               onChange={setTreeQuery}
             />
           </div>
-          <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
-            {treeLoading && collections.length === 0 ? (
-              <div style={hintStyle}>{t('status.loading')}</div>
-            ) : treeError !== null ? (
-              <>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <KnowledgeTree t={t} treeQuery={treeQuery} refresh={refreshPanel} sourceName={title} />
+            <div style={{ flex: 1, overflow: 'auto', minHeight: 0 }}>
+              {treeLoading && collections.length === 0 ? (
+                <div style={hintStyle}>{t('status.loading')}</div>
+              ) : treeError !== null ? (
                 <div style={{ ...hintStyle, color: '#d29922' }}>{treeError}</div>
-                <Button size="sm" onClick={() => setEvidenceLibrary(selectedCollection?.library ?? '')}>{t('tree.savedEvidence')}</Button>
-              </>
-            ) : (
-              <CollectionTree
-                t={t}
-                libraryName={libraryName}
-                collections={collections}
-                treeQuery={treeQuery}
-                selectedCollection={selectedCollection}
-                recentCount={recentCount}
-                virtualCounts={virtualCounts}
-                groups={groups}
-                groupsError={groupsError}
-                groupTrees={groupTrees}
-                searches={searches}
-                evidenceLibrary={evidenceLibrary}
-                onOpenEvidence={setEvidenceLibrary}
-                onSelectCollection={selectCollection}
-                onInsertCollection={insertion.insertCollection}
-                onInsertFulltexts={inputActions === undefined ? undefined : startFulltexts}
-                onInsertItems={inputActions === undefined ? undefined : insertion.insertItems}
-                onReviewItems={inputActions === undefined ? undefined : startReview}
-                onDigestItems={inputActions === undefined ? undefined : startDigest}
-              />
-            )}
+              ) : (
+                <CollectionTree
+                  t={t}
+                  libraryName={libraryName}
+                  collections={collections}
+                  treeQuery={treeQuery}
+                  selectedCollection={selectedCollection}
+                  recentCount={recentCount}
+                  virtualCounts={virtualCounts}
+                  groups={groups}
+                  groupsError={groupsError}
+                  groupTrees={groupTrees}
+                  searches={searches}
+                  onSelectCollection={selectCollection}
+                  onInsertCollection={insertion.insertCollection}
+                  onInsertFulltexts={inputActions === undefined ? undefined : startFulltexts}
+                  onInsertItems={inputActions === undefined ? undefined : insertion.insertItems}
+                  onReviewItems={inputActions === undefined ? undefined : startReview}
+                  onDigestItems={inputActions === undefined ? undefined : startDigest}
+                />
+              )}
+            </div>
           </div>
-          {!recent && evidenceLibrary === null && (
+          {!recent && libraryPanel === null && (
             <TagPanel
               t={t}
               tags={tags}
@@ -391,12 +427,21 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
         </div>
 
         <section style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          {evidenceLibrary !== null ? (
+          {libraryPanel?.kind === 'evidence' ? (
             <EvidencePanel
-              key={evidenceLibrary}
-              library={evidenceLibrary}
-              refresh={refreshEvidence}
-              close={() => setEvidenceLibrary(null)}
+              key={activeLibrary}
+              library={activeLibrary}
+              refresh={refreshPanel}
+              target={evidenceTarget?.session===sessionId?evidenceTarget:undefined}
+              onTargetHandled={()=>setEvidenceTarget(undefined)}
+              sourcePicker={sourcePicker}
+              close={() => setLibraryPanel(null)}
+            />
+          ) : libraryPanel ? (
+            <ResearchPanel
+              key={activeLibrary + ':' + libraryPanel.kind}
+              kind={libraryPanel.kind}
+              sourcePicker={sourcePicker}
             />
           ) : (
             <ItemList
@@ -419,7 +464,12 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
               onRetry={retryItems}
               onCycleSort={cycleItemSort}
               onOpenItem={onOpenItem}
-              onSelectItem={selectItem}
+              onSelectItem={(key,append)=>{
+                const before=getPaneState().selectedItemKeys
+                if(before.size&&selectionOwners.get(before)!==sessionId)clearItemSelection()
+                selectItem(key,append)
+                selectionOwners.set(getPaneState().selectedItemKeys,sessionId)
+              }}
               onClearSelection={clearItemSelection}
               onInsertItem={(item) => insertion.insertItem(item.key, item.title, item.itemType)}
               onInsertItems={insertion.insertItems}
@@ -462,7 +512,35 @@ export function ZoteroPane({ t, inputActions, sessions, sessionId, onOpenItem }:
       )}
       <Toast />
     </div>
+    </ResearchProvider>
+    </KnowledgeChat.Provider>
   )
 }
 
 const hintStyle: React.CSSProperties = { padding: '14px 12px', opacity: 0.6, fontSize: 12.5 }
+
+function Selection({library,keys,collection,session,entry}:{library:string;keys:string[];collection?:string;session?:string;entry:(v:{library:string;id:string;session?:string})=>void}) {
+  const root=useResearchView(library,{type:'selection',keys,collection})
+  const ctx=useWorkspace()
+  const [target,jump]=useState<URLSearchParams>()
+  useEffect(()=>{
+    function open(event:Event) {
+      const data=(event as CustomEvent).detail
+      if(event.defaultPrevented || (data.session && data.session!==session))return
+      event.preventDefault()
+      const p:URLSearchParams=data.params
+      setLibraryPanel({kind:p.get('kind')==='evidence'?'evidence':p.get('kind')==='card'?'card':'matrix',library:p.get('library')??''})
+      jump(p)
+    }
+    document.addEventListener('dsh-zotero:research-open',open)
+    return ()=>document.removeEventListener('dsh-zotero:research-open',open)
+  },[session])
+  useEffect(()=>{
+    if(!target || library!==(target.get('library')??''))return
+    const id=target.get('id')!
+    if(target.get('kind')==='evidence')entry({library,id,session})
+    else ctx.open({page:'work',id,row:target.get('row')??undefined,field:target.get('field')??undefined,record:target.get('record')??undefined})
+    jump(undefined)
+  },[library,target])
+  return <div ref={root} style={{height:1,width:1,position:'absolute'}}/>
+}

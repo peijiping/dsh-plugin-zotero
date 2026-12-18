@@ -1,16 +1,20 @@
+import { AddChat, useResearchView } from './KnowledgeChat'
+import { ResearchProvider, useWorkspace } from './Workspace'
 import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Entry, Snapshot, Source, Status, Usage, TagCount, EvidenceList } from '../../research/types'
 import { researchEvidence } from '../api'
+import { usableEvidence } from '../../research/materials'
+import { paperTitle } from '../../research/work'
 import { type EvidenceTarget } from '../evidence'
 import { UI_COLORS as colors, ACCENT } from '../styles'
 import { createEvidenceAutosave, type Draft } from './evidenceAutosave'
 import { Button } from '../ui'
 
-type View = { id?: string; source?: Source }
+type View = { id?: string; source?: Source; cited?: number }
 type Candidate = Snapshot & { token: string }
 type Check = { reason: string; matches: Candidate[] }
 type Detail = { history: Entry[]; usages: Usage[] }
-const kinds = { selection: '阅读器选区', review: '综述引用', annotation: '标注', note: '笔记' }
+const kinds = { selection: '阅读器选区', review: '综述引用', annotation: '标注', note: '笔记', abstract: '摘要' }
 const states = { pending: '待复核', confirmed: '已确认', rejected: '不采纳' }
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }
 const card: CSSProperties = { border: '1px solid ' + colors.border, padding: 12, borderRadius: 9, marginTop: 10 }
@@ -48,7 +52,9 @@ export function EvidenceReader({ library, attachment, paper, note, children }: {
     <div className="dsh-zp-reader-layout">
       <div className="dsh-zp-reader-body">{children}</div>
       {view && <aside className="dsh-zp-reader-evidence">
-        <EvidencePanel key={sequence.current} library={library} initial={view} close={() => setView(undefined)} />
+        <ResearchProvider library={library} papers={[]} active={false}>
+          <EvidencePanel key={sequence.current} library={library} initial={view} close={() => setView(undefined)} />
+        </ResearchProvider>
       </aside>}
     </div>
   </Reader.Provider>
@@ -100,7 +106,7 @@ function Icon({name}: {name: keyof typeof paths}) {
 
 function SnapshotCard({ value: s }: { value: Snapshot }) {
   return <div className="zp-ev-source">
-    <strong className="zp-ev-title">{s.title}</strong>
+    <strong className="zp-ev-title">{paperTitle(s.title)}</strong>
     <div style={muted}>{kinds[s.kind]} · {s.sourceKey} {s.citation} {s.page ? ' · 第 ' + s.page + ' 页' : ''}
       {s.quote && ' · 文本位置 ' + s.start + '–' + s.end}</div>
     {s.quote && <div className="zp-ev-quote">{s.quote}</div>}
@@ -114,6 +120,44 @@ function SnapshotCard({ value: s }: { value: Snapshot }) {
   </div>
 }
 
+function VersionPair({ history, cited }: { history: Entry[]; cited: number }) {
+  const current = history[0]
+  const old = history.find(e => e.versionNumber === cited)
+  const status = (e: Entry) => states[e.status] + (e.archived ? ' · 已归档' : '')
+  if (!old) return <p role="alert">未找到引用版本 v{cited}，下方为最新版本。</p>
+  if (old === current) return <strong>引用版本 v{cited} · 当前最新 · {status(old)}</strong>
+  const changes = [
+    old.quote !== current.quote && '摘录',
+    (old.revision !== current.revision || old.start !== current.start || old.end !== current.end ||
+      old.sourceKey !== current.sourceKey || old.attachmentKey !== current.attachmentKey) && '出处',
+    status(old) !== status(current) && '复核状态',
+    old.judgment !== current.judgment && '个人判断',
+    old.purpose !== current.purpose && '用途',
+    JSON.stringify(old.tags) !== JSON.stringify(current.tags) && '标签',
+  ].filter(Boolean)
+  return <div style={card}>
+    <strong>引用版本 v{cited} · {status(old)} · 只读</strong>
+    <SnapshotCard value={old}/>
+    {old.judgment && <p>当时判断 · {old.judgment}</p>}
+    <p>{changes.length ? changes.join('、') + '已变化' : '原文和复核状态相同'}</p>
+    <strong>最新版本 v{current.versionNumber} · {status(current)}</strong>
+  </div>
+}
+
+export function RecordEvidence({library, id, cited}: {library: string; id: string; cited: number}) {
+  const [data, set] = useState<Detail>()
+  const [error, fail] = useState('')
+  return <details onToggle={e => {
+    if (!e.currentTarget.open) return
+    set(undefined)
+    fail('')
+    researchEvidence<Detail>(library, { action: 'detail', id }).then(set, e => fail(message(e)))
+  }}>
+    <summary>查看证据版本 · 只读</summary>
+    {error || (data ? <><VersionPair history={data.history} cited={cited}/><SnapshotCard value={data.history[0]}/></> : '读取中…')}
+  </details>
+}
+
 function ResultCard({item, open}: {item: Entry; open(): void}) {
   const text = item.quote || item.annotationComment || ''
   return <button type="button" className="zp-ev-result" onClick={open}>
@@ -122,7 +166,7 @@ function ResultCard({item, open}: {item: Entry; open(): void}) {
       {kinds[item.kind]}
       <span style={{marginLeft:'auto'}}>{new Date(item.updated).toLocaleDateString()}</span>
     </span>
-    <strong className="zp-ev-title">{item.title}</strong>
+    <strong className="zp-ev-title">{paperTitle(item.title)}</strong>
     {text && <span className="zp-ev-excerpt">{text.slice(0,180)}{text.length > 180 && '…'}</span>}
     {item.purpose && <span className="zp-ev-line"><span style={muted}>用途　</span>{item.purpose}</span>}
     {item.judgment && <span className="zp-ev-line"><span style={muted}>判断　</span>{item.judgment}</span>}
@@ -202,9 +246,19 @@ function TagManager({catalog, submit}: {
   </>
 }
 
-export function EvidencePanel({ library, initial, close, refresh = 0 }: {
-  library: string; initial?: View; close(): void; refresh?: number
+export function EvidencePanel({ library, initial, adopt, close, refresh = 0, sourcePicker, inline, target, onTargetHandled }: {
+  target?: {library:string;id:string}
+  adopt?: { paper: string; select(entry: Entry): void }
+  onTargetHandled?():void
+  library: string; initial?: View; close(): void; refresh?: number; sourcePicker?: ReactNode; inline?: boolean
 }) {
+  const workspace=useWorkspace()
+  const [comments,includeComments]=useState(false)
+  const refOf=(e:Entry)=>({id:e.id,kind:'evidence',rev:e.versionNumber,comments})
+  const [selected, select] = useState<Entry[]>([])
+  function buildMatrix(evidence: Entry[]) {
+    workspace.open({ page: 'plan', kind: 'matrix', evidence, papers: [] })
+  }
   const tagId = useId()
   const panel = useRef<HTMLElement>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -236,6 +290,7 @@ export function EvidencePanel({ library, initial, close, refresh = 0 }: {
   const [saveError, setSaveError] = useState('')
   const entry = detail?.history[0]
   const browsing = !view.source && !view.id
+  const chatRoot=useResearchView(library,{type:'evidence',id:entry?.id,rev:entry?.versionNumber,selected:selected.map(e=>e.id)})
   const args = { id: view.id, expectedVersion: entry?.versionNumber, source: view.source }
   const call = <T,>(action: string, values = {}) => researchEvidence<T>(library, { action, ...args, expectedVersion: saver.current?.version ?? args.expectedVersion, ...values })
   async function flush() {
@@ -260,6 +315,33 @@ export function EvidencePanel({ library, initial, close, refresh = 0 }: {
     if (delay) timer.current = window.setTimeout(() => void flush(), delay)
     else void flush()
   }
+  // The panel can remain mounted behind a matrix. Refresh links without replacing unsaved edits.
+  useEffect(() => {
+    if (!view.id) return
+    let seq = 0
+    function refreshLinks(event: Event) {
+      if ((event as CustomEvent).detail !== library) return
+      const n = ++seq
+      researchEvidence<Detail>(library, {action:'detail', id:view.id}).then(
+        ({usages,history}) => {
+          if(n!==seq)return
+          if(saver.current && history[0].versionNumber>saver.current.version) notify('知识库中的证据已更新，当前编辑内容已保留。请返回列表重新打开。')
+          load(prev => prev && {...prev, usages})
+        },
+        e => { if (n === seq) notify(message(e)) },
+      )
+    }
+    document.addEventListener('dsh-zotero:research-change', refreshLinks)
+    return () => {
+      seq++
+      document.removeEventListener('dsh-zotero:research-change', refreshLinks)
+    }
+  }, [library, view.id])
+  useEffect(()=>{
+    if(!target||target.library!==library)return
+    onTargetHandled?.()
+    void run(async()=>change({id:target.id}))
+  },[library,target])
   const listRefresh = browsing ? refresh : 0
   useEffect(() => {
     panel.current?.scrollTo(0, 0)
@@ -332,7 +414,7 @@ export function EvidencePanel({ library, initial, close, refresh = 0 }: {
     void run(async () => {
       const tags = pending.trim() ? [...new Set([...draft.tags,pending.trim()])] : draft.tags
       const saved = await call<Entry>('save', { ...draft, tags, token, replacement: replacement || undefined })
-      change({id:saved.id}, entry ? '已重新绑定，请再次人工复核' : '已保存')
+      change({id:saved.id,cited:view.cited}, entry ? '已重新绑定，请再次人工复核' : '已保存')
     })
   }
   function back() {
@@ -343,6 +425,11 @@ export function EvidencePanel({ library, initial, close, refresh = 0 }: {
     void run(async () => {
       const result = await call<Check>('preview', {replacement: manual && replacement || undefined})
       if (manual || result.reason) { apply(result); return }
+      if (entry?.kind === 'abstract') {
+        notify('已核对 Zotero 当前摘要，摘录与保存时一致。可展开查看上下文。')
+        panel.current?.scrollTo(0, 0)
+        return
+      }
       navigate(result.matches[0], entry!.id)
       if (initial) close()
     })
@@ -354,7 +441,9 @@ export function EvidencePanel({ library, initial, close, refresh = 0 }: {
     <div className="zp-ev-header" style={{ ...row, position: 'sticky', top: 0, zIndex: 1, background: colors.surface,
       padding: '10px 0', borderBottom: '1px solid ' + colors.divider }}>
       <strong style={{...row,fontSize:15}}><span style={{display:'flex',color:ACCENT}}><Icon name="bookmark"/></span>{title}</strong>
-      <span style={{...muted,flex:1}}>{library || '个人文库'}</span>
+      {sourcePicker && browsing ? (
+        <div style={{ ...row, flex: 1, justifyContent: 'flex-end', minWidth: 'fit-content' }}>{sourcePicker}</div>
+      ) : <span style={{...muted,flex:1}}>{library || '个人文库'}</span>}
       {saveError && <div role="alert" style={row}>
         自动保存失败，{saveError}
         <Button size="sm" disabled={busy} onClick={() => void flush()}>重试</Button>
@@ -366,10 +455,11 @@ export function EvidencePanel({ library, initial, close, refresh = 0 }: {
         change({},'已更新 ' + current.count + ' 条证据的标签')
       }}/>}
       {!browsing && !initial && <Button size="sm" disabled={busy} onClick={() => run(async () => back())}><Icon name="back"/>返回列表</Button>}
-      {(initial || browsing) && <Button size="sm" disabled={busy && !browsing} onClick={() => browsing ? close() : run(async () => back())}>
-        {initial ? '返回阅读' : '返回文献'}
+      {initial && <Button size="sm" disabled={busy && !browsing} onClick={() => browsing ? close() : run(async () => back())}>
+        {inline ? '收起详情' : '返回阅读'}
       </Button>}
     </div>
+    <div ref={chatRoot} style={{height:1,width:1}}/>
     {notice && <div role="status" style={{...card, background:colors.selected}}>{notice}</div>}
     {browsing && <>
       <div className="zp-ev-filters">
@@ -399,7 +489,31 @@ export function EvidencePanel({ library, initial, close, refresh = 0 }: {
         {(query || status || tag !== null || archived) && <button type="button" className="zp-ev-reset"
           onClick={() => {search('');filter('');filterTag(null);archive(false)}}>清空筛选</button>}
       </div>
-      {list?.items.map(item => <ResultCard key={item.id} item={item} open={() => change({id:item.id})}/>)}
+      {workspace?.library === library && !initial && <div style={{...row,marginTop:10}}>
+        <AddChat library={library} disabled={busy||!list?.items.length} label={selected.length?'已保存证据 · '+selected.length+' 条':'已保存证据 · 筛选结果'} refs={async()=>{
+          if(selected.length)return selected.map(refOf)
+          const refs=[];let start:number|null=0
+          while(start!==null){
+            const result:EvidenceList=await researchEvidence(library,{action:'list',query,status,archived,tag,untagged:tag==='',offset:start,limit:50})
+            refs.push(...result.items.map(refOf))
+            start=result.next
+          }
+          return refs
+        }}>{selected.length?'所选加入对话 · '+selected.length:'筛选结果加入对话'}</AddChat>
+        <label><input type="checkbox" checked={comments} onChange={e=>includeComments(e.target.checked)}/>含个人判断</label>
+        <Button size="sm" disabled={busy || !selected.length || !selected.every(usableEvidence)} onClick={() => buildMatrix(selected)}>
+          从所选证据建表 · {selected.length}
+        </Button>
+        {!!selected.length && <Button size="sm" onClick={() => select([])}>清空选择</Button>}
+      </div>}
+      {list?.items.map(item => <div key={item.id} style={{display:'flex',gap:6,alignItems:'center'}}>
+        {workspace?.library === library && !initial &&
+          <input type="checkbox" aria-label={'选择证据 ' + item.quote.slice(0,60)}
+            checked={selected.some(e => e.id === item.id)}
+            onChange={e => select(e.target.checked ? [...selected,item] : selected.filter(x => x.id !== item.id))}/>}
+        <ResultCard item={item} open={() => change({id:item.id})}/>
+        <AddChat library={library} label={'证据 · '+item.title+' · v'+item.versionNumber} refs={[refOf(item)]}/>
+      </div>)}
       {list?.items.length === 0 && <p>未找到证据。可从阅读器选区、回答引用、笔记或标注保存。</p>}
       <div style={{...row,marginTop:10}}>
         {offset > 0 && <Button onClick={() => page(offset - 10)}>上一页</Button>}
@@ -408,13 +522,43 @@ export function EvidencePanel({ library, initial, close, refresh = 0 }: {
     </>}
     {busy && <p>处理中…</p>}
     {entry && <>
+      {view.cited && <VersionPair history={detail!.history} cited={view.cited}/>}
       <SnapshotCard value={entry}/>
+      {view.cited && view.cited !== entry.versionNumber && !check && <div style={row}>
+        <Button size="sm" disabled={busy} onClick={() => run(async () => back())}>保留引用版本</Button>
+        {adopt && usableEvidence(entry) && entry.paperKey === adopt.paper &&
+          <Button size="sm" disabled={busy} onClick={() => run(async () => {
+            const latest = await researchEvidence<Detail>(library, {action:'detail',id:entry.id})
+            if (latest.history[0].versionNumber !== entry.versionNumber) throw Error('证据已更新，请重新查看后再选择')
+            adopt.select(entry)
+          })}>选用新版并返回复核</Button>}
+        <small>下方操作针对最新版本，不会自动替换引用。</small>
+      </div>}
       {!check && <div style={row}>
+        <AddChat library={library} label={'证据 · '+entry.title} refs={async()=>{
+          await saver.current?.flush()
+          return [{...refOf(entry),rev:saver.current?.version??entry.versionNumber}]
+        }}/>
+        <label><input type="checkbox" checked={comments} onChange={e=>includeComments(e.target.checked)}/>含个人判断</label>
         <Button size="sm" variant="primary" disabled={busy} onClick={() => locate(false)}><Icon name="locate"/>定位原文</Button>
         <Button size="sm" disabled={busy} onClick={() => locate(true)}>重新绑定</Button>
+        {workspace?.library===library && usableEvidence(entry) &&
+          <Button size="sm" disabled={busy} onClick={()=>void run(async()=>{
+            const fresh=await researchEvidence<Detail>(library,{action:'detail',id:entry.id})
+            const seed=fresh.history[0]
+            if(!usableEvidence(seed))throw Error('不能使用已撤回的证据')
+            buildMatrix([seed])
+          })}>用此证据建表</Button>}
         <span style={{...muted,marginLeft:'auto'}}>v{entry.versionNumber} · {new Date(entry.updated).toLocaleString()}</span>
       </div>}
-      {detail!.usages.length > 0 && <div style={card}>关联位置{detail!.usages.map(u => <div key={JSON.stringify(u)}>{u.kind} · {u.label} · v{u.version}</div>)}</div>}
+      {detail!.usages.length > 0 && <div style={card}>关联位置{detail!.usages.map(u => <div key={JSON.stringify(u)}>
+        {workspace?.library===library && (u.kind==='card'||u.kind==='matrix'||u.matrixId) ?
+          <button type="button" className="zp-ev-usage" title={paperTitle(u.label)} onClick={()=>void run(async()=>workspace.open({page:'work',id:u.matrixId??u.key,
+            record:u.matrixId?u.key:undefined,evidence:entry.id,evidenceRev:u.version,row:u.row,field:u.field}))}>
+            <strong>{u.matrixId?'比较记录':u.kind==='card'?'精读卡片':'证据矩阵'}{u.field && ' · '+u.subject+' · '+u.field} · 证据 v{u.version}</strong>
+            <span className="zp-ev-line">{paperTitle(u.label)}</span>
+          </button> : u.kind+' · '+u.label+' · v'+u.version}
+      </div>)}</div>}
     </>}
     {check && <>
       {check.reason && <p role="alert">{check.reason}</p>}
@@ -425,8 +569,8 @@ export function EvidencePanel({ library, initial, close, refresh = 0 }: {
         {check.matches.length > 1 && <><input type="radio" checked={token===s.token} onChange={() => choose(s.token)}/>选择此位置</>}
       </label>)}
       {entry && <>
-        {(entry.kind === 'selection' || entry.kind === 'review' || (entry.kind === 'note' && (entry.before || entry.after))) && <div style={{...row,marginTop:10}}>
-          <input style={{...input, flex:1}} placeholder="在原附件查找新的原文片段" value={replacement} onChange={e => {replace(e.target.value);choose('');preview({reason:'点击查找以核对新片段',matches:[]})}}/>
+        {(entry.kind === 'abstract' || entry.kind === 'selection' || entry.kind === 'review' || (entry.kind === 'note' && (entry.before || entry.after))) && <div style={{...row,marginTop:10}}>
+          <input style={{...input, flex:1}} placeholder="在来源中查找新的原文片段" value={replacement} onChange={e => {replace(e.target.value);choose('');preview({reason:'点击查找以核对新片段',matches:[]})}}/>
           <Button disabled={busy} onClick={() => locate(true)}>查找</Button>
         </div>}
         <Button disabled={busy} onClick={() => {preview(undefined);replace('');setDraft({tags:entry.tags,purpose:entry.purpose,judgment:entry.judgment,status:entry.status});typeTag('')}}>取消绑定</Button>

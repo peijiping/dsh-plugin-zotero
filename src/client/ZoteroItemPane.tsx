@@ -5,6 +5,7 @@
  * 取数状态放在组件内，每个 tab 互不影响。关闭 tab 时 `tab.signal` 中止请求。
  */
 
+import { KnowledgeChat } from './research/KnowledgeChat'
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 
 import { Button } from './ui'
@@ -150,6 +151,7 @@ export function ZoteroItemPane(props: Props): ReactElement {
   }, [itemKey, signal, t, evidence?.library])
 
   const {
+    insertReference,
     insertItem,
     insertExcerpt,
     insertFulltext,
@@ -161,6 +163,7 @@ export function ZoteroItemPane(props: Props): ReactElement {
   } = useInsertion(t, sessions, sessionId, inputActions, conversation)
 
   return (
+    <KnowledgeChat.Provider value={{session:sessionId,insert:insertReference}}>
     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       {itemKey === null ? (
         <div style={{ ...hintStyle, color: '#d29922' }}>{t('itemTab.invalid')}</div>
@@ -201,5 +204,6 @@ export function ZoteroItemPane(props: Props): ReactElement {
       )}
       <Toast />
     </div>
+    </KnowledgeChat.Provider>
   )
 }

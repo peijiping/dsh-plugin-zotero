@@ -69,7 +69,11 @@ export interface WebServerLike {
 }
 
 /** 路由可注入的钩子。 */
+import { researchAction } from '../research/service.js'
 export interface HandlerDeps {
+  researchTools?: () => boolean
+  getLlm?: () => unknown
+  defaultModel?: () => { provider: string; model: string } | undefined
   /**
    * 读取工具清单时顺带重建注册（卡片打开/保存后调用），返回同一份清单。
    * 缺省时只读清单、不动注册。
@@ -126,6 +130,7 @@ const WRITE_ACTIONS = new Set([
   'annotation-create',
   'read-position-save',
   'view-state-save',
+  'research-work',
   'research-evidence',
   'review-evidence-save',
   // 不改 Zotero 数据，但会代表用户外发选中文本，同样要求「本插件的界面在操作」。
@@ -211,7 +216,7 @@ function parseOffset(raw: string | null): number {
   return Number.isNaN(parsed) || parsed < 0 ? 0 : parsed
 }
 
-async function handleHealth(res: ServerResponse): Promise<void> {
+async function handleHealth(res: ServerResponse, deps:HandlerDeps): Promise<void> {
   const [zoteroInfo, mcpRunning, libraryName] = await Promise.all([
     zotero.probe(),
     zotero.probeMcp(),
@@ -222,6 +227,7 @@ async function handleHealth(res: ServerResponse): Promise<void> {
     zotero: zoteroInfo,
     library: { id: groupId === null ? 'users/0' : `groups/${groupId}`, name: libraryName },
     mcp: { running: mcpRunning },
+    researchTools: deps.researchTools?.(),
   }
   ok(res, data)
 }
@@ -820,8 +826,8 @@ async function handleViewStateSave(req: IncomingMessage, res: ServerResponse): P
   const record = await readJsonBody(req, VIEW_STATE_BODY_LIMIT)
   const patch: ViewStatePatch = {}
   if (record.infoTab !== undefined) {
-    if (record.infoTab !== 'details' && record.infoTab !== 'notes' && record.infoTab !== 'annotations') {
-      throw new ZoteroError('bad_request', 'infoTab 必须是 details、notes 或 annotations')
+    if (record.infoTab !== 'details' && record.infoTab !== 'notes' && record.infoTab !== 'annotations' && record.infoTab !== 'reading' && record.infoTab !== 'matrices') {
+      throw new ZoteroError('bad_request', 'infoTab 无效')
     }
     patch.infoTab = record.infoTab
   }
@@ -1181,6 +1187,7 @@ const ROUTE_METHODS = new Map<string, 'GET' | 'POST'>([
   ['annotation-create', 'POST'],
   ['read-position-save', 'POST'],
   ['view-state-save', 'POST'],
+  ['research-work', 'POST'],
   ['research-evidence', 'POST'],
   ['review-evidence-save', 'POST'],
   ['translate', 'POST'],
@@ -1229,7 +1236,7 @@ export function createHandler(
       await runInLibrary(library, async () => {
         switch (action) {
           case 'health':
-            await handleHealth(res)
+            await handleHealth(res,deps)
             return
           case 'tree':
             await handleTree(res)
@@ -1291,6 +1298,17 @@ export function createHandler(
               requireReviewEvidenceId(url.searchParams.get('id')),
             ))
             return
+          case 'research-work': {
+            const input = await readJsonBody(req, 16 * 1024 * 1024)
+            const cancel = new AbortController()
+            const abort = () => cancel.abort()
+            res.once?.('close', abort)
+            try {
+              const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(180000)])
+              ok(res, await researchAction(input, deps.getLlm, signal, deps.defaultModel))
+            } finally { res.off?.('close', abort) }
+            return
+          }
           case 'research-evidence':
             ok(res, await evidenceAction(await readJsonBody(req, 256 * 1024)))
             return

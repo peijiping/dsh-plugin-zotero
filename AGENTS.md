@@ -24,12 +24,15 @@ DSH (DeepSeek) Zotero 插件，基于 cordis 框架（`@deepseek-ai/cordis`）�
 pnpm build            # tsc 编译 src/ -> lib/
 pnpm build:client     # tsdown 打包 client
 pnpm typecheck:client # tsc --noEmit 校验 client
+pnpm test             # node --test test/*.mjs（本地测试套件）
 ```
 
 ## 硬性约束
 
 - **包管理器**：统一使用 **pnpm**，不得与 npm / yarn 混用（锁文件互不兼容，混装会导致 `node_modules` 结构反复重建）。若某个工具报 `Cannot find module`，优先排查 pnpm 的软链接布局，可用 `nodeLinker: hoisted` 退回扁平结构，而不是换回 npm。
-- **TypeScript 版本**：主包使用 tsdown@0.22.0，其 peer 依赖要求 `typescript ^5.0.0 || ^6.0.0`，**不支持 TypeScript 7.x**。主包固定使用 ^5.9.0。
+- **TypeScript 版本**：固定保持 `^5.9.0`（当前解析 5.9.3）。tsdown 0.23.10 的 peer 已放开到 `typescript ^7.0.0`，但 TS 7 需单独验证 NodeNext/ESM 行为，**不随依赖例行升级**。
+- **Node 版本**：`@deepseek-ai/dsh@0.3.0-rc.1` 声明 `node ^24.22.3 || >=26.13.1`（桌面端内置 24.22.3）。本机构建工具链低于该范围只影响 `pnpm install` 告警，运行宿主仍用内置 Node。
+- **兼容老版 dsh**：`devDependencies` 跟到最新（编译期），但 `peerDependencies`（cordis `^4.0.5`、schemastery `^3.18.5`）与 `engines.dsh` 下界（`>=0.2.1-rc.3`）**不得收窄** —— 前者决定老宿主能否复用同一份运行期依赖，后者决定老版本能否安装。上界与 litsearch 一致写 `<0.5.0-0`。升级依赖后若用到新 API，必须回查该 API 在最低支持版本是否存在。
 - **构建产物**：不要修改 `lib/`、`client/client.js` 等产物文件。
 
 ## 约定

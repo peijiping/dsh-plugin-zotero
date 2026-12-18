@@ -13,7 +13,8 @@
  * 老会话里的引用块也能显示。
  */
 
-import { useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
+import { KnowledgeHistory,historyKnowledge } from './research/KnowledgeHistory'
+import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
 
 import { HoverCard, Modal, ReferenceChip } from '@deepseek-ai/dsh-client-ui-primitives'
 
@@ -230,7 +231,14 @@ export function createHistoryRefNode(
         {t('history.openItem')}
       </Button>
     )
-    const actions = reviewActions ?? openOriginal
+    const knowledge=useMemo(()=>historyKnowledge(body),[body])
+    useEffect(()=>{
+      if(!knowledge||!open)return
+      const close=()=>setOpen(false)
+      document.addEventListener('dsh-zotero:research-open',close)
+      return ()=>document.removeEventListener('dsh-zotero:research-open',close)
+    },[knowledge,open])
+    const actions = knowledge?null:reviewActions ?? openOriginal
     const actionList = digest !== null && actions !== null
       ? <div className="dsh-zp-digest-evidence-actions">{actions}</div>
       : actions
@@ -255,7 +263,7 @@ export function createHistoryRefNode(
           ) : chip}
           content={(
             <div style={HOVER_CARD_STYLE}>
-              <div style={HOVER_BODY_STYLE}>{displayText}</div>
+              <div style={HOVER_BODY_STYLE}>{knowledge?<KnowledgeHistory chunk={knowledge}/>:displayText}</div>
               {actionList}
             </div>
           )}
@@ -268,7 +276,7 @@ export function createHistoryRefNode(
             title={t('history.title')}
             closeLabel={t('action.close')}
           >
-            <pre style={MODAL_BODY_STYLE}>{displayText}</pre>
+            {knowledge?<div style={MODAL_BODY_STYLE}><KnowledgeHistory chunk={knowledge}/></div>:<pre style={MODAL_BODY_STYLE}>{displayText}</pre>}
             {actionList && (
               <div className="dsh-zp-history-actions">{actionList}</div>
             )}

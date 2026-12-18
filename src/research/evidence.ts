@@ -19,7 +19,7 @@ async function resolveSource(input: unknown): Promise<Source & { start?: number;
     return { kind: 'review', sourceKey: record.attachmentKey, paperKey: record.key, run,
       citation: record.id, quote: record.excerpt, start: record.start, revision: record.revision }
   }
-  if (!s || !['note', 'annotation', 'selection'].includes(s.kind)) invalid('证据类型无效')
+  if (!s || !['note', 'annotation', 'selection', 'abstract'].includes(s.kind)) invalid('证据类型无效')
   return { kind: s.kind, sourceKey: key(s.sourceKey), paperKey: s.paperKey && key(s.paperKey),
     attachmentKey: s.attachmentKey && key(s.attachmentKey), version: s.version,
     quote: s.quote === undefined ? undefined : string(s.quote, 32000) }
@@ -48,13 +48,16 @@ export function positions(content: string, quote: string) {
   return ranges
 }
 
-async function preview(input: unknown, old?: Entry, replacement?: unknown): Promise<Preview> {
+export async function preview(input: unknown, old?: Entry, replacement?: unknown, partialAnnotation = false): Promise<Preview> {
   const source = old ?? await resolveSource(input)
   const { sourceKey, kind, run, citation } = source
   const item = await readResearchItem(sourceKey)
   if (old?.uri && item.uri !== old.uri) invalid('来源文库身份已变化，已停止定位')
   const annotation = item.annotation
   const isText = kind === 'review' || kind === 'selection'
+  const abstract = kind === 'abstract'
+  if (abstract && (!item.type || item.parent || source.attachmentKey || ['note', 'annotation', 'attachment'].includes(item.type)))
+    invalid('摘要必须来自文献主条目')
   if ((kind === 'note' && item.type !== 'note') || (kind === 'annotation' && !annotation) ||
       (isText && item.type !== 'attachment')) invalid('原条目类型已变化')
   const attachment = annotation ? await readResearchItem(key(item.parent)) : isText ? item : undefined
@@ -66,15 +69,16 @@ async function preview(input: unknown, old?: Entry, replacement?: unknown): Prom
   const paper = paperKey === item.key ? item : await readResearchItem(key(paperKey))
   const full = isText ? await getItemFulltext(sourceKey) : null
   if (isText && !full) invalid('附件没有可核验的全文索引，请先在 Zotero 建立索引')
-  const content = full?.content ?? annotation?.text ?? item.note
+  const content = abstract ? item.abstract : full?.content ?? annotation?.text ?? item.note
   const annotationComment = annotation?.comment || undefined
   if (!content.trim() && !annotationComment) invalid('来源没有可保存的文本')
   const partialNote = kind === 'note' && (old ? old.before !== '' || old.after !== '' : !!source.quote)
-  if (!isText && !partialNote && content.length > 64000) invalid('原文超过 64000 字，请选取需要的片段')
-  const revision = full?.revision ?? hash(JSON.stringify([item.version, content, annotationComment, annotation?.position]))
+  const excerpt = isText || abstract || partialNote || (kind === 'annotation' && (partialAnnotation || (old && old.end - old.start < content.length)))
+  if (!excerpt && content.length > 64000) invalid('原文超过 64000 字，请选取需要的片段')
+  const revision = abstract ? hash(content) : full?.revision ?? hash(JSON.stringify([item.version, content, annotationComment, annotation?.position]))
   const quote = replacement === undefined ? source.quote : string(replacement, 32000)
   let ranges: [number, number][] = [[0, content.length]]
-  if (isText || partialNote) {
+  if (excerpt) {
     if (!quote) invalid('请选取原文')
     if (old && old.revision === revision && replacement === undefined &&
         content.slice(old.start, old.end) === old.quote) {
@@ -105,7 +109,7 @@ async function preview(input: unknown, old?: Entry, replacement?: unknown): Prom
     ...context, annotationComment, page: annotation?.position ? annotation.position.pageIndex + 1 : undefined,
     rects: annotation?.position?.rects,
   }))
-  const changed = (source.version !== undefined && item.version !== source.version) ||
+  const changed = (!abstract && source.version !== undefined && item.version !== source.version) ||
     ('revision' in source && source.revision !== undefined && revision !== source.revision) ||
     (old && old.attachmentVersion !== attachment?.version) || replacement !== undefined ||
     (kind === 'annotation' && source.quote && !content.includes(source.quote))

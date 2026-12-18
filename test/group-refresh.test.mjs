@@ -70,11 +70,23 @@ test('手动刷新重取已展开的群组树，删除当前分类后回到群�
       ? { setActiveLibrary() {}, rememberItemLibrary() {} } : require(name),
   })
   const source = readFileSync(new URL('../src/client/paneStore.ts', import.meta.url), 'utf8')
-  vm.runInContext(ts.transpileModule(source, { compilerOptions: {
+  const compiled = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
-  } }).outputText, context)
+  } }).outputText
+  vm.runInContext(compiled, context)
   const store = context.exports
+  // 旧存档默认展开知识库。独立折叠后即使重载，也不影响原文库的展开与选中。
+  assert.equal(store.getPaneState().knowledgeOpen, true)
+  store.toggleKnowledge()
+  const restored = { ...context, exports: {} }
+  vm.runInNewContext(compiled, restored)
+  assert.equal(restored.exports.getPaneState().knowledgeOpen, false)
+  assert.ok(restored.exports.getPaneState().expanded.has('group:123'))
+  assert.equal(restored.exports.getPaneState().selectedCollection.key, 'COLL0001')
   await store.loadTree()
+  assert.equal(store.getPaneState().knowledgeOpen, false)
+  store.toggleKnowledge()
+  assert.equal(JSON.parse(storage.get('dsh-plugin-zotero.treeState')).knowledgeOpen, true)
   assert.equal(groupTreeReads, 1)
   assert.equal(store.getPaneState().groupTrees['123'].collections.length, 1)
   collections = []
@@ -89,17 +101,19 @@ test('手动刷新重取已展开的群组树，删除当前分类后回到群�
   // 文库页签重新挂载会再次 loadTree。个人库空串与未选中必须区分。
   const groupRoot = store.getPaneState().selectedCollection
   for (const library of ['', 'group:123']) {
-    store.setEvidenceLibrary(library)
-    await store.loadTree()
-    assert.equal(store.getPaneState().evidenceLibrary, library)
-    assert.equal(store.getPaneState().selectedCollection, groupRoot)
+    for (const kind of ['evidence', 'card', 'matrix']) {
+      store.setLibraryPanel({ library, kind })
+      await store.loadTree()
+      assert.deepEqual(store.getPaneState().libraryPanel, { library, kind })
+      assert.equal(store.getPaneState().selectedCollection, groupRoot)
+    }
     store.selectCollection(groupRoot)
-    assert.equal(store.getPaneState().evidenceLibrary, null)
+    assert.equal(store.getPaneState().libraryPanel, null)
   }
-  store.setEvidenceLibrary('group:123')
+  store.setLibraryPanel({ library: 'group:123', kind: 'card' })
   // 切回个人文库后刷新，已展开的群组也必须更新。
   store.selectCollection({ key: store.TREE_ROOT_ID, name: '我的文库', parentKey: false })
   await store.loadTree(true)
   assert.equal(groupTreeReads, 3)
-  assert.equal(store.getPaneState().evidenceLibrary, null)
+  assert.equal(store.getPaneState().libraryPanel, null)
 })

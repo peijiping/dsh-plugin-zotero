@@ -81,8 +81,8 @@ const zh: Record<string, string> = {
 
   'status.zoteroOn': 'Zotero 已连接',
   'status.zoteroOff': 'Zotero 未连接',
-  'status.mcpOn': '模型工具可用',
-  'status.mcpOff': '模型工具不可用',
+  'status.mcpOn': '文库 MCP 可用',
+  'status.mcpOff': '文库 MCP 不可用',
   'status.loading': '加载中…',
 
   'item.lastRead': '最后阅读：{date}',
@@ -129,6 +129,9 @@ const zh: Record<string, string> = {
   'type.attachment': '附件',
   'type.annotation': '标注',
 
+  'tree.knowledge': '我的知识库',
+  'tree.knowledgeBetaHint': '知识库处于测试阶段。请对照原文核实 AI 提取的内容和比较结果。',
+  'tree.source': '文库来源',
   'tree.library': '我的文库',
   'tree.recent': '最近阅读',
   'tree.savedEvidence': '已保存证据',
@@ -764,7 +767,8 @@ const zh: Record<string, string> = {
   'translate.original': '原文',
   'translate.translation': '译文',
 
-  'group.write': 'Zotero 写权限',
+  'group.knowledge': '知识库权限',
+  'group.write': 'Zotero 写入权限',
   'write.toggle': '允许写入 Zotero',
   'write.toggleHint': '打开后可在文献详情里新建、修改、删除高亮与笔记，模型也能改库；写入直接落到 Zotero 本地库，插件不另存副本',
   'write.on': '已开启',
@@ -1086,6 +1090,9 @@ const en: Record<string, string> = {
   'type.attachment': 'Attachment',
   'type.annotation': 'Annotation',
 
+  'tree.knowledge': 'My Knowledge Base',
+  'tree.knowledgeBetaHint': 'Knowledge Base is in beta. Check AI extractions and comparisons against the original papers before using them.',
+  'tree.source': 'Source library',
   'tree.library': 'My Library',
   'tree.recent': 'Recently Read',
   'tree.savedEvidence': 'Saved Evidence',
@@ -1721,6 +1728,7 @@ const en: Record<string, string> = {
   'translate.original': 'Source',
   'translate.translation': 'Translation',
 
+  'group.knowledge': 'Knowledge base access',
   'group.write': 'Zotero write access',
   'write.toggle': 'Allow writing to Zotero',
   'write.toggleHint': 'When on, the item view can create, edit and delete highlights and notes, and the model can change the library too. Writes go straight into your local Zotero library; the plugin keeps no copy of its own',

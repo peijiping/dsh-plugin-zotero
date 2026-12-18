@@ -48,7 +48,7 @@ import { pdfSelectionAnchor } from './pdfSelectionAnchor'
 import { PDF_ASSET_BASE, PDF_CSS } from './pdfjs'
 import type { EvidenceLocation, EvidenceTarget } from '../evidence'
 import { offsetsWithin, revealOffsets, revealQuote, revealPdfMatch } from './evidenceSelection'
-import { findSavedSelection, findReviewPdfLocation, normalizeEvidenceText } from './reviewLocation'
+import { findSavedSelection, findReviewPdfLocation, indexPdfText } from './reviewLocation'
 import { SelectionBar, type MarkType } from './SelectionBar'
 import { TranslationCard } from './TranslationCard'
 import { useTranslation } from './useTranslation'
@@ -960,22 +960,24 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     }
   }
 
-  const reviewPageText = useMemo(() => new Map<number, string>(), [pdf])
+  const reviewPageText = useMemo(() => new Map<number, ReturnType<typeof indexPdfText>>(), [pdf])
 
   async function findReviewLocation(target: EvidenceTarget, signal: AbortSignal) {
     if (pdf === null || target.review === undefined) return null
-    const readPage = async (number: number) => {
+    const indexed = async (number: number) => {
       const cached = reviewPageText.get(number)
       if (cached !== undefined) return cached
       const page = await pdf.getPage(number)
       const content = await page.getTextContent()
-      const text = normalizeEvidenceText(content.items.map((item) => 'str' in item ? item.str : '').join(''))
+      const text = indexPdfText(content.items)
       reviewPageText.set(number, text)
       return text
     }
-    if (target.savedId) {
-      return findSavedSelection(target.review.excerpt, target.contextQuote, pdf.numPages, readPage, signal)
+    if (target.savedId || target.contextQuote) {
+      const exact = await findSavedSelection(target.review.excerpt, target.contextQuote, pdf.numPages, indexed, signal)
+      if (exact || target.savedId) return exact
     }
+    const readPage = async (number: number) => (await indexed(number)).text
     const found = await findReviewPdfLocation(target.review.excerpt, pdf.numPages, readPage, signal)
     if (found || !target.contextQuote) return found
     return findReviewPdfLocation(target.contextQuote, pdf.numPages, readPage, signal, true)

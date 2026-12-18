@@ -1,3 +1,4 @@
+import { DEFAULT_RESEARCH_ACCESS } from '../research/access.js'
 /**
  * Zotero 侧常量：本地 API 端点、文库前缀、超时与截断阈值。
  *
@@ -209,6 +210,7 @@ export interface ZoteroSettings {
   defaultLimit: number
   /** 被用户关闭的集成 MCP 工具**原始名**（模型侧据此过滤）。 */
   disabledMcpTools: string[]
+  researchAccess?: 'read' | 'review'
   /**
    * 写入总开关（默认关）。
    *
@@ -244,6 +246,7 @@ let readSettings = (): ZoteroSettings => ({
   fulltextMaxBytes: FULLTEXT_MAX_CHARS,
   defaultLimit: DEFAULT_LIMIT,
   disabledMcpTools: [],
+  researchAccess: DEFAULT_RESEARCH_ACCESS,
   writeEnabled: false,
   translateProvider: 'bing',
   translateTarget: TRANSLATE_TARGET,

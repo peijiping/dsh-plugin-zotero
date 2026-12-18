@@ -119,7 +119,7 @@ function parseSections(raw: unknown): Record<string, boolean> {
 }
 
 function parseInfoTab(raw: unknown): ZoteroViewState['infoTab'] {
-  return raw === 'details' || raw === 'notes' || raw === 'annotations' ? raw : undefined
+  return raw === 'details' || raw === 'notes' || raw === 'annotations' || raw === 'reading' || raw === 'matrices' ? raw : undefined
 }
 
 function finiteIn(value: unknown, min: number, max: number): number | null {

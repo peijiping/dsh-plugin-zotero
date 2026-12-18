@@ -22,7 +22,7 @@ test('页签持久化兼容旧存档，并保留折叠、几何与阅读进度',
     await writeFile(file, JSON.stringify(old))
     const store = await import('../lib/zotero/view-state.js')
     assert.equal((await store.loadViewState()).infoTab, undefined)
-    for (const infoTab of ['notes', 'annotations', 'details']) {
+    for (const infoTab of ['notes', 'annotations', 'reading', 'matrices', 'details']) {
       await store.saveViewState({ infoTab })
       const saved = JSON.parse(await readFile(file, 'utf8'))
       assert.equal(saved.infoTab, infoTab)

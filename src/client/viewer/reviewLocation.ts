@@ -16,21 +16,53 @@ export interface ReviewPdfLocation {
   quote: string
 }
 
+// Preserve PDF offsets. Zotero can join a word split across two lines without its printed hyphen.
+export function indexPdfText(items: readonly ({ str: string; hasEOL: boolean } | { type: string })[]) {
+  let text = ''
+  const breaks: number[] = []
+  for (const item of items) {
+    if (!('str' in item)) continue
+    text += normalizeEvidenceText(item.str)
+    if (item.hasEOL && /[a-zA-Z]-$/.test(text)) breaks.push(text.length - 1)
+  }
+  return { text, breaks: breaks.filter(i => /[a-z]/.test(text[i + 1] ?? '')) }
+}
+
 /** Match the complete selection, using context only to disambiguate repeated text. */
 export async function findSavedSelection(
   excerpt: string, context: string | undefined, pageCount: number,
-  readPage: (page: number) => Promise<string>, signal: AbortSignal,
+  readPage: (page: number) => Promise<string | ReturnType<typeof indexPdfText>>, signal: AbortSignal,
 ) {
   const quote = normalizeEvidenceText(excerpt)
   if (!quote || pageCount > MAX_PDF_PAGES) return null
   const starts: number[] = []
-  let text = ''
+  const breaks: number[] = []
+  let original = ''
   for (let page = 1; page <= pageCount; page++) {
     signal.throwIfAborted()
-    starts.push(text.length)
-    text += await readPage(page)
+    starts.push(original.length)
+    const data = await readPage(page)
+    if (typeof data === 'string') original += data
+    else {
+      for (const offset of data.breaks) breaks.push(original.length + offset)
+      original += data.text
+    }
   }
   signal.throwIfAborted()
+  let text = original
+  const joined: number[] = []
+  if (breaks.length) {
+    let last = 0
+    let clean = ''
+    for (const pos of breaks) {
+      clean += original.slice(last, pos)
+      last = pos + 1
+      joined.push(clean.length)
+    }
+    clean += original.slice(last)
+    if (clean.includes(quote)) text = clean
+    else joined.length = 0
+  }
   let start = text.indexOf(quote)
   if (start < 0) return null
   if (text.indexOf(quote, start + 1) >= 0) {
@@ -41,10 +73,11 @@ export async function findSavedSelection(
         text.indexOf(around, index + 1) >= 0) return null
     start = index + offset
   }
-  const end = start + quote.length
+  const end = start + quote.length + joined.filter(i => i < start + quote.length).length
+  start += joined.filter(i => i <= start).length
   const page = starts.filter(n => n <= start).length
   const lastPage = starts.filter(n => n < end).length
-  return { page, quote, pdfMatch: { lastPage, start: start - starts[page - 1] } }
+  return { page, quote: original.slice(start, end), pdfMatch: { lastPage, start: start - starts[page - 1] } }
 }
 
 /** An excerpt can cross a page or column. Locate a unique, contiguous part of it. */

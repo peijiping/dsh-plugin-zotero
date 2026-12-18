@@ -1,5 +1,5 @@
 /**
- * 左上角的悬浮信息菜单：详情 / 笔记 / 注释三个页签，详情内保留其余可折叠区块。
+ * 左上角的悬浮信息菜单：详情 / 笔记 / 注释 / 精读 / 矩阵，详情内保留其余可折叠区块。
  *
  * 文档占满整版面，元数据类内容收进这个按钮背后的浮层，每块都可折叠。
  * 「加入对话」是这一行里的独立按钮（`i` 右侧），不放浮层里：它是每次读文献都要点的
@@ -51,6 +51,7 @@ import { itemTypeLabel } from './itemType'
 import { tpl, type Translate } from './locales'
 import { NoteSections } from './NoteSections'
 import { ItemCollections } from './ItemCollections'
+import { ResearchProvider, ResearchTab } from './research/Workspace'
 import { libraryOfItem } from './library'
 import { fetchBibliography, fetchJournalTags, openJournalUrl, updateItemTag } from './api'
 import { extraChips, extraSupplementChips, journalTagChips, readJournalMetrics, type MetricChip } from './journalMetrics'
@@ -315,6 +316,8 @@ export function InfoPanel({
     { id: 'details', label: t('detail.tab.details') },
     { id: 'notes', label: t('detail.notes') },
     { id: 'annotations', label: t('detail.tab.annotations') },
+    { id: 'reading', label: '精读' },
+    { id: 'matrices', label: '矩阵' },
   ] as const
   const [addingTag, setAddingTag] = useState(false)
   const [addingCollection, setAddingCollection] = useState(false)
@@ -606,6 +609,7 @@ export function InfoPanel({
   const selfNote = detail.itemType === 'note'
 
   return (
+    <ResearchProvider library={detail.library ?? libraryOfItem(detail.key)} active={open && (activeTab === 'reading' || activeTab === 'matrices')} papers={[]}>
     <div ref={rootRef} style={rootStyle}>
       {/* 目录按钮（left:8）在 OutlinePanel，这一行从 left:34 起按内容排布。 */}
       <div ref={rowRef} style={rowStyle}>
@@ -871,6 +875,13 @@ export function InfoPanel({
             ) : <p style={paragraphStyle}>{t('detail.noAnnotations')}</p>}
           </div>
 
+          {(['reading', 'matrices'] as const).map(id => (
+            <div key={id} role="tabpanel" id={`${tabId}-${id}-panel`}
+              aria-labelledby={`${tabId}-${id}-tab`} hidden={activeTab !== id}
+              style={{ ...bodyStyle, display: activeTab === id ? 'block' : 'none' }}>
+              {activeTab === id && <ResearchTab key={detail.key} detail={detail} kind={id === 'reading' ? 'card' : 'matrix'} />}
+            </div>
+          ))}
           <span
             aria-hidden="true"
             title={t('detail.resize')}
@@ -914,6 +925,7 @@ export function InfoPanel({
         }}
       />
     </div>
+    </ResearchProvider>
   )
 }
 
@@ -1049,11 +1061,13 @@ const panelStyle = {
 const tabListStyle: CSSProperties = {
   display: 'flex',
   flexShrink: 0,
-  gap: 16,
+  gap: 'clamp(2px, 2vw, 16px)',
+  overflowX: 'auto',
   borderBottom: `1px solid ${UI_COLORS.divider}`,
 }
 
 const tabStyle: CSSProperties = {
+  flexShrink: 0, whiteSpace: 'nowrap',
   padding: '8px 4px 6px',
   border: 'none',
   borderBottom: '2px solid transparent',

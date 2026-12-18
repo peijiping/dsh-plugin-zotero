@@ -14,6 +14,7 @@
  * 强转（与社区插件 dshmarket 同法）。
  */
 
+import { DEFAULT_RESEARCH_ACCESS, normalizeResearchAccess } from './research/access.js'
 import { registerResearchTools } from './host/research-tools.js'
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
@@ -71,6 +72,7 @@ export const Config = Schema.object({
    * 只影响写路径（面板的标注/笔记编辑 + 模型侧写工具），读能力不受影响。
    * 关掉即彻底回滚到「严格只读」，这也是出问题时的止血手段。
    */
+  researchAccess: Schema.string().default(DEFAULT_RESEARCH_ACCESS).volatile(),
   writeEnabled: Schema.boolean().default(false).volatile(),
   /** 划词翻译引擎：bing = 免密钥直连，deepseek = 当前账号模型。 */
   translateProvider: Schema.string().default('bing').volatile(),
@@ -97,6 +99,7 @@ export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): v
     fulltextMaxBytes: config.fulltextMaxBytes.get(),
     defaultLimit: config.defaultLimit.get(),
     disabledMcpTools: [...config.disabledMcpTools.get()],
+    researchAccess: normalizeResearchAccess(config.researchAccess.get()),
     writeEnabled: config.writeEnabled.get(),
     // schema 是纯字符串，这里做一次白名单，防止 patch 文件里写了别的值。
     translateProvider: config.translateProvider.get() === 'deepseek' ? 'deepseek' : 'bing',
@@ -136,8 +139,24 @@ export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): v
   ctx.inject(['webServer'], (hostCtx: Context) => {
     const webServer = (hostCtx as unknown as { webServer: WebServerLike }).webServer
     const ranker = createJournalRanker()
-    // 面板打开「配置」页与保存后都会 GET 该路由：顺带按最新开关重建两批注册。
+    const service = (name: string) => {
+      try {
+        const get = (ctx as unknown as { get?: (name: string) => unknown }).get
+        return typeof get === 'function' ? get.call(ctx, name) : undefined
+      } catch {
+        // 服务还没就绪（或宿主版本没有 llm）时当作没有，别让翻译整体 500。
+        return undefined
+      }
+    }
+    const getLlm = () => service('llm')
     const handler = createHandler({
+      researchTools: () => !!bridge,
+      defaultModel: () => {
+        const config = service('agentDefaultModel') as { currentSelection?(): { provider: string; model: string } } | undefined
+        return config?.currentSelection?.()
+      },
+      getLlm,
+      // 打开配置页或保存时按最新开关重建两批注册。
       syncTools: async () => {
         try {
           writeBridge?.sync()
@@ -146,23 +165,15 @@ export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): v
         }
         return bridge ? bridge.sync() : listMcpTools()
       },
-    // 期刊等级查询：读配置里的 easyScholar SecretKey，限速 + 内存缓存。
-    // 无 key 时返回 `no_key`，界面据此提示去设置页填，不会发请求。
-    journalRank: ranker,
-    // 归一标签：优先复用 Zotero Style 算好的结果，没查过才走 ranker 并落本地缓存。
-    journalTags: createJournalTagsResolver(ranker),
+      // 期刊等级查询：读配置里的 easyScholar SecretKey，限速 + 内存缓存。
+      // 无 key 时返回 `no_key`，界面据此提示去设置页填，不会发请求。
+      journalRank: ranker,
+      // 归一标签：优先复用 Zotero Style 算好的结果，没查过才走 ranker 并落本地缓存。
+      journalTags: createJournalTagsResolver(ranker),
       // llm 服务由 `dsh-base` 提供，但不保证每种部署都装了 provider，
       // 所以这里按需取、取不到就让翻译器只走免密钥端点。
       translate: createTranslator({
-        getLlm: () => {
-          try {
-            const get = (ctx as unknown as { get?: (name: string) => unknown }).get
-            return typeof get === 'function' ? get.call(ctx, 'llm') : undefined
-          } catch {
-            // 服务还没就绪（或宿主版本没有 llm）时当作没有，别让翻译整体 500。
-            return undefined
-          }
-        },
+        getLlm,
       }),
     })
     hostCtx.effect(

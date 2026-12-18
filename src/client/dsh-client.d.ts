@@ -3,13 +3,18 @@
  *
  * 该模块由宿主冻结模块表在运行期提供（构建时列为 external），发布的 npm
  * 包只是 dev 期的镜像；这里只声明本插件用到的那部分（与 dshmarket 的
- * primitives.d.ts 同法）。签名对齐 dsh 0.2.0-rc.2。
+ * primitives.d.ts 同法）。签名对齐 dsh 0.3.0-rc.1。
+ *
+ * 注意：手写声明与宿主真实导出**脱钩**——tsc 只认本文件，宿主升级改了签名
+ * 这里不会报错。每次跟进 DSH 大版本，需对照
+ * `node_modules/@deepseek-ai/dsh-client-ui-primitives/src` 复核一遍。
  */
 
 declare module '@deepseek-ai/dsh-client-ui-primitives' {
   import type {
     ButtonHTMLAttributes,
     InputHTMLAttributes,
+    KeyboardEventHandler,
     ReactElement,
     ReactNode,
     RefObject,
@@ -62,18 +67,29 @@ declare module '@deepseek-ai/dsh-client-ui-primitives' {
     className?: string
   } & InputHTMLAttributes<HTMLInputElement>): ReactElement
 
+  /**
+   * 居中弹窗。
+   *
+   * 0.3.0 起 `closeLabel` 为**条件必填**：常规弹窗必须给（无障碍关闭按钮的
+   * aria-label），`headless: true` 时禁止给（不渲染默认关闭按钮）。
+   */
   export function Modal(props: {
     open: boolean
     onClose: () => void
     title: string
-    closeLabel?: string
+    tone?: 'warning'
     description?: string
     children?: ReactNode
     footer?: ReactNode
     className?: string
     contentClassName?: string
-    headless?: boolean
-  }): ReactElement | null
+    shortcutModal?: string
+    onKeyDownCapture?: KeyboardEventHandler<HTMLDivElement>
+    backdropBlur?: boolean
+  } & (
+    | { headless: true; closeLabel?: never }
+    | { headless?: false; closeLabel: string }
+  )): ReactElement | null
 
   export function Tooltip(props: {
     label: string | (() => string)

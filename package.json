@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-zotero",
-  "version": "1.9.1",
-  "description": "Map your Zotero library into DSH: let AI operate Zotero for you and help you read papers. Browse collections and tags in the sidebar, read PDFs with highlights in place, and cite excerpts, annotations, notes or whole items into the chat. The model works from the source text for reviews, comparisons and data extraction, and can also search and organize the library, import papers and attach translations back to items; first use needs the Zotero MCP plugin and the local API enabled.",
+  "version": "2.0.0",
+  "description": "Map your Zotero library into DSH: let AI operate Zotero for you and help you read papers. Browse collections and tags in the sidebar, read PDFs with highlights in place, and cite excerpts, annotations, notes or whole items into the chat, and keep saved evidence, reading cards and evidence matrices in a local knowledge base. The model works from the source text for reviews, comparisons and data extraction, and can also search and organize the library, import papers and attach translations back to items; first use needs the Zotero MCP plugin and the local API enabled.",
   "keywords": [
     "dsh",
     "deepseek",
@@ -40,12 +40,13 @@
     "icon.svg"
   ],
   "engines": {
-    "dsh": ">=0.2.1-rc.3 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.3 <0.5.0-0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "build:client": "tsdown && node scripts/copy-pdf-assets.mjs && node scripts/copy-snapshot-runtime.mjs",
     "typecheck:client": "tsc -p tsconfig.client.json --noEmit",
+    "test": "node --test \"test/*.mjs\"",
     "prepack": "pnpm build && pnpm build:client"
   },
   "peerDependencies": {
@@ -53,18 +54,18 @@
     "@deepseek-ai/schemastery": "^3.18.5"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.0.5",
-    "@deepseek-ai/dsh": "0.2.1-rc.5",
-    "@deepseek-ai/dsh-tools": "0.2.1-rc.5",
-    "@deepseek-ai/schemastery": "3.18.5",
-    "@types/node": "^24.19.2",
-    "@types/react": "~18.3.1",
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "3.20.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "~18.3.32",
     "@types/react-dom": "^18.3.7",
     "html-to-image": "1.11.13",
-    "pdfjs-dist": "6.3.289",
+    "pdfjs-dist": "6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "tsdown": "^0.22.0",
+    "tsdown": "^0.23.10",
     "typescript": "^5.9.0"
   },
   "dsh": {

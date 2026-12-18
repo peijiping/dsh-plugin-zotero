@@ -367,8 +367,8 @@ export function saveViewState(patch: ViewStatePatch): Promise<{ saved: boolean }
  *
  * 详情里那份 `note.html` 是展示用的：属性被剥过、超长被切过，拿它回写等于毁数据。
  */
-export function fetchNoteRaw(key: string, signal?: AbortSignal): Promise<ZoteroNoteRaw> {
-  return get<ZoteroNoteRaw>('note-raw', { key, ...itemLibraryQuery(key) }, signal)
+export function fetchNoteRaw(key: string, signal?: AbortSignal, library = libraryOfItem(key)): Promise<ZoteroNoteRaw> {
+  return get<ZoteroNoteRaw>('note-raw', { key, library }, signal)
 }
 
 /** 新建子笔记或独立笔记；`note` 是 HTML，独立笔记可显式固定文库。 */
@@ -387,7 +387,7 @@ export async function fetchNotes(input: { library: string; q: string; offset: nu
 }
 
 /** 替换笔记正文。`version` 必须是面板里那条笔记当前的版本，否则 Host 会报「已被改动」。 */
-export function updateNote(input: { key: string; version: number; note: string }): Promise<ZoteroWriteRef> {
+export function updateNote(input: { key: string; version: number; note: string; library?: string }): Promise<ZoteroWriteRef> {
   return post<ZoteroWriteRef>('note-update', input)
 }
 
@@ -503,6 +503,14 @@ export function fetchJournalTags(
   return post<JournalTagsOutcome>('journal-tags', { publicationName }, signal)
 }
 
-export function researchEvidence<T>(library: string, args: Record<string, unknown>, signal?: AbortSignal) {
-  return post<T>('research-evidence', { ...args, library }, signal)
+export async function researchEvidence<T>(library: string, args: Record<string, unknown>, signal?: AbortSignal) {
+  const result = await post<T>('research-evidence', { ...args, library }, signal)
+  if (args.action === 'save' || args.action === 'remove' || (args.action === 'edit' && ('archived' in args || 'status' in args))) {
+    document.dispatchEvent(new CustomEvent('dsh-zotero:evidence-change', { detail: library }))
+  }
+  return result
+}
+
+export function researchWork<T>(library: string, args: Record<string, unknown>, signal?: AbortSignal) {
+  return post<T>('research-work', { ...args, library }, signal)
 }

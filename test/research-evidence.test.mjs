@@ -52,6 +52,24 @@ test('SQLite 证据、模型读取和原文复核', async t => {
     assert.equal(result.matches.length,1)
     return request('save',{source,token:result.matches[0].token,...extra})
   }
+  await t.test('摘要摘录复用相同位置，拒绝错误来源和失效预览，重新绑定保留旧版', async () => {
+    records[paperKey].abstractNote = '摘要开头 目标原文 结尾'
+    const src = {kind:'abstract', sourceKey:paperKey, paperKey, quote:'目标原文'}
+    const first = await save(src, {reuse:true})
+    assert.equal(first.start, 5)
+    assert.equal((await save(src, {reuse:true})).id, first.id)
+    assert.equal((await request('list',{kind:'abstract'})).total, 1)
+    await assert.rejects(save({...src, sourceKey:attachmentKey}), /主条目/)
+    const before = await request('preview',{source:src})
+    records[paperKey].abstractNote = '新摘要 目标原文 结尾'
+    await assert.rejects(request('save',{source:src,token:before.matches[0].token}), /已变化/)
+    const check = await request('preview',{id:first.id})
+    assert.match(check.reason, /重新绑定/)
+    const next = await request('save',{id:first.id, expectedVersion:1, token:check.matches[0].token})
+    assert.equal(next.start, 4)
+    assert.equal((await request('detail',{id:first.id})).history[1].before,'摘要开头 ')
+    await request('remove',{id:first.id,expectedVersion:2})
+  })
   const selection = {kind:'selection',sourceKey:attachmentKey,paperKey,quote:'target'}
   const first = await save(selection,{judgment:'重要',field:'有效性',status:'confirmed'})
   assert.equal(first.before,'before ')

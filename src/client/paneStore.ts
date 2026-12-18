@@ -15,6 +15,7 @@
 
 import { useEffect, useState } from 'react'
 
+import type { WorkKind } from '../research/work'
 import type {
   ZoteroCollection,
   ZoteroGroup,
@@ -34,6 +35,11 @@ import {
   fetchTags,
 } from './api'
 import { rememberItemLibrary, setActiveLibrary } from './library'
+
+/**
+ * 文库右栏的研究目录。个人库用空串，关闭目录后恢复原文献列表。
+ */
+export type LibraryPanel = { library: string; kind: 'evidence' | WorkKind }
 
 /** 搜索防抖时长。 */
 const SEARCH_DEBOUNCE_MS = 250
@@ -121,6 +127,7 @@ function readSearchMode(): ZoteroSearchMode {
  * 头部短暂空一行字。
  */
 interface SavedTreeState {
+  knowledgeOpen: boolean
   selected: {
     key: string
     name: string
@@ -135,13 +142,14 @@ interface SavedTreeState {
 
 /** 读目录树存档；缺失、坏 JSON、结构不认识都退回「文库根 + 只展开根」。 */
 function readTreeState(): SavedTreeState {
-  const blank: SavedTreeState = { selected: null, expanded: [] }
+  const blank: SavedTreeState = { selected: null, expanded: [], knowledgeOpen: true }
   try {
     const raw = window.localStorage.getItem(TREE_STATE_KEY)
     if (raw === null) return blank
     const parsed: unknown = JSON.parse(raw)
     if (typeof parsed !== 'object' || parsed === null) return blank
-    const record = parsed as { selected?: unknown; expanded?: unknown }
+    const record = parsed as { selected?: unknown; expanded?: unknown; knowledgeOpen?: unknown }
+    const knowledgeOpen = record.knowledgeOpen !== false
     const expanded = Array.isArray(record.expanded)
       ? record.expanded.filter((id): id is string => typeof id === 'string')
       : []
@@ -150,7 +158,7 @@ function readTreeState(): SavedTreeState {
       | null
       | undefined
     if (saved === null || typeof saved !== 'object' || typeof saved.key !== 'string' || saved.key === '') {
-      return { selected: null, expanded }
+      return { selected: null, expanded, knowledgeOpen }
     }
     const scope = KNOWN_SCOPES.find((item) => item === saved.scope)
     const library = typeof saved.library === 'string' && /^group:\d{1,15}$/u.test(saved.library)
@@ -168,6 +176,7 @@ function readTreeState(): SavedTreeState {
         ...(searchKey === undefined ? {} : { searchKey }),
       },
       expanded,
+      knowledgeOpen,
     }
   } catch {
     // 隐私模式禁用 localStorage / 存档是坏 JSON：都退回文库根，存档不能挡住面板。
@@ -195,6 +204,7 @@ function saveTreeState(): void {
             ...(collection.searchKey === undefined ? {} : { searchKey: collection.searchKey }),
           },
     expanded: [...state.expanded],
+    knowledgeOpen: state.knowledgeOpen,
   }
   try {
     window.localStorage.setItem(TREE_STATE_KEY, JSON.stringify(saved))
@@ -234,6 +244,7 @@ export interface PaneState {
   loaded: boolean
   /** 分类树中已展开的节点 id（只控制分类开合，不承载条目）。 */
   expanded: ReadonlySet<string>
+  knowledgeOpen: boolean
   /** 左栏分类树的名称筛选词（纯客户端，只筛目录，不搜条目）。 */
   treeQuery: string
   /** 「最近阅读」可列出的条数（由分类树接口下发，上限 50）。 */
@@ -255,8 +266,8 @@ export interface PaneState {
 
   /** 当前选择：文库根（key = TREE_ROOT_ID）/ 真实分类 / 虚拟分类。 */
   selectedCollection: ZoteroCollection | null
-  /** 证据目录跨页签保留。空串代表个人库，null 代表显示原文献目录。 */
-  evidenceLibrary: string | null
+  /** 研究目录跨页签保留，不改变原文献目录的选择。 */
+  libraryPanel: LibraryPanel | null
   /** 当前范围的条目列表（已按搜索词与标签筛选）。 */
   items: ZoteroItemSummary[]
   itemsTotal: number
@@ -301,6 +312,7 @@ function initialState(): PaneState {
     treeLoading: true,
     loaded: false,
     expanded: new Set([TREE_ROOT_ID, ...saved.expanded]),
+    knowledgeOpen: saved.knowledgeOpen,
     treeQuery: '',
     recentCount: 0,
     virtualCounts: {},
@@ -308,7 +320,7 @@ function initialState(): PaneState {
     groupsError: null,
     groupTrees: {},
     searches: [],
-    evidenceLibrary: null,
+    libraryPanel: null,
     selectedCollection: saved.selected === null
       ? null
       : {
@@ -662,8 +674,14 @@ export function setTreeQuery(text: string): void {
   patch({ treeQuery: text })
 }
 
-export function setEvidenceLibrary(library: string | null): void {
-  if (state.evidenceLibrary !== library) patch({ evidenceLibrary: library })
+export function toggleKnowledge(): void {
+  patch({ knowledgeOpen: !state.knowledgeOpen })
+  saveTreeState()
+}
+
+export function setLibraryPanel(panel: LibraryPanel | null): void {
+  if (state.libraryPanel?.kind === panel?.kind && state.libraryPanel?.library === panel?.library) return
+  patch({ libraryPanel: panel })
 }
 
 /**
@@ -689,11 +707,11 @@ export function selectCollection(collection: ZoteroCollection): void {
     && (previous.library ?? '') === library
     && previous.scope === selected.scope
     && previous.searchKey === selected.searchKey
-  if (same) return setEvidenceLibrary(null)
+  if (same) return setLibraryPanel(null)
   const libraryChanged = (previous?.library ?? '') !== library
   if (libraryChanged) setActiveLibrary(library)
   patch({
-    evidenceLibrary: null,
+    libraryPanel: null,
     selectedCollection: selected,
     items: [],
     itemsTotal: 0,

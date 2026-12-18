@@ -41,6 +41,8 @@ import type { ItemSort } from './paneStore'
 import { isRecentSelection, showToast, TREE_ROOT_ID } from './paneStore'
 import { isRead, itemTooltip, readTitleStyle } from './readState'
 import { SearchField, type SearchModeItem } from './SearchField'
+import { cardFor } from '../research/work'
+import { papersOf, related, useWorkspace, WorkBadges } from './research/Workspace'
 import { Button, SectionTitle } from './ui'
 
 interface Props {
@@ -540,6 +542,7 @@ function ItemRow({ t, item, selected, onSelect, onOpen, menuItems, onMenuSelect 
               )}
             </div>
           )}
+          <WorkBadges item={item} />
         </div>
       </div>
       {menuPoint !== null && (
@@ -657,8 +660,22 @@ export function ItemList(props: Props): ReactElement {
     canDigest: onDigestItems !== undefined,
     canInsertFulltext: onInsertFulltexts !== undefined,
   }).map(toMenuEntry)
+  const research = useWorkspace()
+  const papers = papersOf(chosen)
+  const single = papers.length === 1
+  const card = single ? cardFor(research.entries, papers[0].key) : undefined
+  if (papers.length && papers.length === chosen.length) {
+    menuItems.push({ id: 'work-card', label: single ? card ? '查看精读卡片' : '生成精读卡片' : '批量生成精读卡片', icon: <ItemMenuIcon name="text"/> })
+    menuItems.push({ id: 'work-matrix', label: single ? '加入证据矩阵' : '建立证据矩阵', icon: <ItemMenuIcon name="review"/> })
+    if (!single && research.entries.some(w => w.kind === 'matrix' && !w.archived)) menuItems.push({id:'work-add',label:'加入已有证据矩阵'})
+    if (single && related(research.entries,papers[0].key,'matrix').length) menuItems.push({id:'work-linked',label:'查看关联矩阵'})
+  }
 
   function onMenuSelect(id: string): void {
+    if (id === 'work-card') return research.open(card ? {page:'work',id:card.id} : {page:'plan',kind:'card',papers})
+    if (id === 'work-add' || (single && id === 'work-matrix')) return research.open({page:'add',papers})
+    if (id === 'work-matrix') return research.open({page:'plan',kind:'matrix',papers})
+    if (id === 'work-linked') return research.open({page:'list',kind:'matrix',key:papers[0].key})
     if (id === ITEM_MENU_FULLTEXT) {
       onInsertFulltexts?.(chosen)
       return

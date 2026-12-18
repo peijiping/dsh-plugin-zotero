@@ -511,6 +511,7 @@ export interface ZoteroFulltext {
 
 /** 探活结果。 */
 export interface ZoteroHealth {
+  researchTools?: boolean
   zotero: {
     running: boolean
     apiVersion: string | null
@@ -637,7 +638,7 @@ export interface ZoteroItemBoxes {
 }
 
 /** 信息浮层的顶层页签。 */
-export type ZoteroInfoTab = 'details' | 'notes' | 'annotations'
+export type ZoteroInfoTab = 'details' | 'notes' | 'annotations' | 'reading' | 'matrices'
 
 /**
  * 本插件的「视图状态」。

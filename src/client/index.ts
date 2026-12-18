@@ -81,6 +81,8 @@ interface SidebarRightTabsService {
 
 /** 右侧栏导航服务（只用到按资源地址打开）。 */
 interface SidebarRightService {
+  openTab?(kind:string):void
+  mounted?:{getSnapshot():string|undefined}
   openResource(address: string, options?: { params?: unknown }): void
 }
 
@@ -229,6 +231,23 @@ export function apply(ctx: ClientContext): void {
     function onEvidenceClick(event: MouseEvent): void {
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
       const href = anchor?.getAttribute('href') ?? ''
+      if (href.startsWith('https://zotero.local/research?')) {
+        event.preventDefault()
+        event.stopPropagation()
+        const params = new URL(href).searchParams
+        const session=ctx.sidebarRight.mounted?.getSnapshot()
+        if(!params.get('id') || !/^(?:group:\d{1,15})?$/.test(params.get('library')??'')) return
+        ctx.sidebarRight.openTab?.('zotero')
+        let attempts=0
+        const send=()=>{
+          if (session!==ctx.sidebarRight.mounted?.getSnapshot()) return
+          const missing=document.dispatchEvent(new CustomEvent('dsh-zotero:research-open',{cancelable:true,detail:{params,session}}))
+          if(missing && ++attempts<20) window.setTimeout(send,100)
+          else if(missing) showToast('请先打开 Zotero 文献库')
+        }
+        send()
+        return
+      }
       if (!href.startsWith(EVIDENCE_LINK_PREFIX)) return
       event.preventDefault()
       event.stopPropagation()

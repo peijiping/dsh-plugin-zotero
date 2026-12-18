@@ -7,6 +7,7 @@
  *   右键真实分类 → 与条目列表同款的批量动作（复制参考文献 / 汇总笔记与标注 /
  *   综述对比），等价于选中该目录下全部条目；用户文库另加「把整目录加入对话」，
  *   群组分类没有这一项（引用只认用户文库）。
+ * - 「我的知识库」独立于 Zotero 树，三个子项共用右侧选择的文库来源。
  * - 「我的文库」根节点是可选中的全库范围；其下挂三个虚拟分类
  *   （我的出版物 / 未分类条目 / 回收站），与 Zotero 左侧栏一致。
  * - 其后是两个固定区块（与 Zotero 左栏一致，位置随文库区块往下排）：
@@ -32,7 +33,7 @@ import type {
   ZoteroSavedSearch,
 } from '../zotero/types'
 import { ItemMenuIcon } from './actionIcons'
-import { fetchItems } from './api'
+import { fetchItems, researchEvidence } from './api'
 import { copyBibliography } from './copyBibliography'
 import { rememberItemLibrary } from './library'
 import type { Translate } from './locales'
@@ -51,8 +52,10 @@ import {
 } from './itemContextMenu'
 import {
   isVirtualCountScope,
+  setLibraryPanel,
   showToast,
   toggleGroup,
+  toggleKnowledge,
   toggleTreeNode,
   TREE_ROOT_ID,
   usePaneState,
@@ -60,6 +63,8 @@ import {
   type VirtualCountScope,
 } from './paneStore'
 import { MenuAtPoint, type MenuPoint } from './pointMenu'
+import { useWorkspace } from './research/Workspace'
+import { labels } from './research/workActions'
 import { TREE_BLUE, TREE_GRAY, TREE_GREEN, TREE_ORANGE, TREE_RED, UI_COLORS } from './styles'
 
 /** 每层缩进量（px）。 */
@@ -128,8 +133,6 @@ interface TreeCtx {
   groupTrees: Readonly<Record<string, GroupTreeState>>
   toggle(nodeId: string): void
   select(collection: ZoteroCollection): void
-  evidenceLibrary: string | null
-  onOpenEvidence(library: string): void
   onInsertCollection(collection: ZoteroCollection): void
   onInsertFulltexts?: (items: readonly ZoteroItemSummary[]) => void
   onInsertItems?: (items: readonly ZoteroItemSummary[]) => void
@@ -159,8 +162,6 @@ interface Props {
   /** 已保存搜索。 */
   searches: ZoteroSavedSearch[]
   onSelectCollection(collection: ZoteroCollection): void
-  evidenceLibrary: string | null
-  onOpenEvidence(library: string): void
   onInsertCollection(collection: ZoteroCollection): void
   onInsertFulltexts?: (items: readonly ZoteroItemSummary[]) => void
   onInsertItems?: (items: readonly ZoteroItemSummary[]) => void
@@ -632,24 +633,95 @@ function virtualCollection(node: VirtualNode, t: Translate, library?: string): Z
   }
 }
 
-const EVIDENCE_ICON: TreeIcon = {
-  path: 'M4 2.2h8v11.6L8 11l-4 2.8zM6.2 5.4h3.6M6.2 7.8h2.4',
-  color: TREE_ORANGE,
+const KNOWLEDGE_ICON: TreeIcon = {
+  path: 'M8 4C6.5 2.6 4 2.2 1.5 2.6v10C4 12.2 6.5 12.6 8 14c1.5-1.4 4-1.8 6.5-1.4v-10C12 2.2 9.5 2.6 8 4v10',
+  color: TREE_BLUE,
 }
 
-function EvidenceRow({ ctx, library }: { ctx: TreeCtx; library: string }): ReactElement {
-  const label = ctx.t('tree.savedEvidence')
+function knowledgeRows(t: Translate, filter: string) {
+  const rows = [
+    { kind: 'evidence', label: t('tree.savedEvidence'), icon: { path: 'M4 2.2h8v11.6L8 11l-4 2.8zM6.2 5.4h3.6M6.2 7.8h2.4', color: TREE_ORANGE } },
+    { kind: 'card', label: labels.card, icon: { path: 'M3 2h10v12H3z M5 5h6 M5 8h6 M5 11h3', color: TREE_BLUE } },
+    { kind: 'matrix', label: labels.matrix, icon: { path: 'M1 2h14v12H1z M1 6h14 M1 10h14 M6 2v12', color: TREE_BLUE } },
+  ] as const
+  return nameMatches(t('tree.knowledge'), filter) ? rows : rows.filter(row => nameMatches(row.label, filter))
+}
+
+function useEvidenceCount(library: string, refresh: number, enabled: boolean) {
+  const [count, setCount] = useState<{ library: string; total: number }>()
+  useEffect(() => {
+    if (!enabled) return
+    let request: AbortController
+    function load(event?: Event) {
+      if (event && (event as CustomEvent).detail !== library) return
+      request?.abort()
+      request = new AbortController()
+      const { signal } = request
+      researchEvidence<{ total: number }>(library, { action: 'list', limit: 1 }, signal).then(
+        ({ total }) => { if (!signal.aborted) setCount({ library, total }) },
+        () => { if (!signal.aborted) setCount(undefined) },
+      )
+    }
+    load()
+    document.addEventListener('dsh-zotero:evidence-change', load)
+    return () => {
+      request.abort()
+      document.removeEventListener('dsh-zotero:evidence-change', load)
+    }
+  }, [library, refresh, enabled])
+  return count?.library === library ? count.total : undefined
+}
+
+export function KnowledgeTree({ t, treeQuery, refresh, sourceName }: {
+  t: Translate; treeQuery: string; refresh: number; sourceName: string
+}) {
+  const { library, entries, error } = useWorkspace()
+  const { knowledgeOpen, libraryPanel } = usePaneState()
+  const filter = treeQuery.trim().toLowerCase()
+  const rows = knowledgeRows(t, filter)
+  const open = !!filter || knowledgeOpen
+  const evidence = useEvidenceCount(library, refresh, open && rows.some(row => row.kind === 'evidence'))
+  if (!rows.length) return null
+  const rowButton = { ...rowStyle, border: 0, padding: 0, paddingRight: 8, textAlign: 'left', color: 'inherit' } as const
   return (
-    <button
-      type="button"
-      aria-current={ctx.evidenceLibrary === library ? true : undefined}
-      onClick={() => ctx.onOpenEvidence(library)}
-      style={{ border: 0, padding: 0, color: 'inherit', textAlign: 'left', ...rowStyle, ...rowIndent(1), ...rowBackground(ctx.evidenceLibrary === library) }}
-    >
-      <span style={iconBox} />
-      <span style={iconBox}>{glyph(EVIDENCE_ICON)}</span>
-      <span style={titleStyle} title={label}>{label}</span>
-    </button>
+    <div style={{ padding: '8px 6px 5px', borderBottom: '1px solid ' + UI_COLORS.divider, maxHeight: '50%', overflow: 'auto', flexShrink: 0 }}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={t('tree.knowledge') + ' Beta'}
+        title={t('tree.knowledgeBetaHint')}
+        onClick={filter ? undefined : toggleKnowledge}
+        style={{ ...rowButton, ...rowIndent(0), ...rowBackground(!open && !!libraryPanel), cursor: filter ? 'default' : 'pointer' }}
+      >
+        {filter ? <span style={iconBox} /> : <Chevron open={open} onToggle={toggleKnowledge} />}
+        <span style={iconBox}>{glyph(KNOWLEDGE_ICON)}</span>
+        <span style={{ ...titleStyle, flex: '0 1 auto' }}>{t('tree.knowledge')}</span>
+        <span style={{
+          flexShrink: 0, marginRight: 'auto', padding: '0 5px', borderRadius: 5,
+          fontSize: 10.5, fontWeight: 600, lineHeight: '16px',
+          background: UI_COLORS.selected, color: TREE_BLUE,
+        }}>Beta</span>
+        {library && <span title={sourceName} style={{ ...titleStyle, flex: '0 1 auto', maxWidth: '40%', fontSize: 11, opacity: 0.65 }}>{sourceName}</span>}
+      </button>
+      {open && rows.map(({ kind, label, icon }) => {
+        const active = libraryPanel?.kind === kind
+        const count = kind === 'evidence' ? evidence : error ? undefined : entries.filter(w => w.kind === kind && !w.archived).length
+        return (
+          <button
+            type="button"
+            key={kind}
+            aria-current={active || undefined}
+            onClick={() => setLibraryPanel({ kind, library })}
+            style={{ ...rowButton, ...rowIndent(1), ...rowBackground(active) }}
+          >
+            <span style={iconBox} />
+            <span style={iconBox}>{glyph(icon)}</span>
+            <span style={titleStyle} title={label}>{label}</span>
+            {count !== undefined && <span style={countStyle} title={sourceName}>{count}</span>}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -725,7 +797,6 @@ function GroupRows({ ctx, group, depth }: { ctx: TreeCtx; group: ZoteroGroup; de
         <span style={titleStyle} title={group.name}>{group.name}</span>
         {group.itemCount !== undefined && <span style={countStyle}>{group.itemCount}</span>}
       </div>
-      {open && (nameHit || nameMatches(ctx.t('tree.savedEvidence'), ctx.filter)) && <EvidenceRow ctx={ctx} library={library} />}
       {open && (tree === undefined || (tree.loading && !loaded) ? (
         <div style={{ ...hintStyle, paddingLeft: BASE_INDENT + (depth + 1) * INDENT }}>{ctx.t('status.loading')}</div>
       ) : tree.error !== null ? (
@@ -793,7 +864,7 @@ export function CollectionTree(props: Props): ReactElement {
   } = props
 
   /** 展开集合在 store 里（默认展开根节点），重挂面板后原样恢复。 */
-  const { expanded } = usePaneState()
+  const { expanded, libraryPanel: panel } = usePaneState()
 
   const filter = treeQuery.trim().toLowerCase()
   const filtering = filter !== ''
@@ -801,11 +872,10 @@ export function CollectionTree(props: Props): ReactElement {
   const virtuals = filtering
     ? VIRTUAL_NODES.filter((node) => nameMatches(t(node.labelKey), filter))
     : VIRTUAL_NODES
-  const evidenceVisible = !filtering || nameMatches(t('tree.savedEvidence'), filter)
   const recentVisible = !filtering || nameMatches(t(RECENT_NODE.labelKey), filter)
 
   const visibleGroups = filtering
-    ? groups.filter((group) => groupVisible(group, groupTrees[group.id], filter) || (evidenceVisible && expanded.has(`group:${group.id}`)))
+    ? groups.filter((group) => groupVisible(group, groupTrees[group.id], filter))
     : groups
   const visibleSearches = filtering
     ? searches.filter((search) => nameMatches(search.name, filter))
@@ -815,7 +885,7 @@ export function CollectionTree(props: Props): ReactElement {
     && forest.length === 0
     && virtuals.length === 0
     && !recentVisible
-    && !evidenceVisible
+    && knowledgeRows(t, filter).length === 0
     && visibleGroups.length === 0
     && visibleSearches.length === 0
 
@@ -823,14 +893,12 @@ export function CollectionTree(props: Props): ReactElement {
     t,
     expanded,
     filter,
-    selected: props.evidenceLibrary === null ? selectedCollection : null,
-    evidenceLibrary: props.evidenceLibrary,
+    selected: panel === null ? selectedCollection : null,
     recentCount,
     virtualCounts,
     groupTrees,
     toggle: toggleTreeNode,
     select: onSelectCollection,
-    onOpenEvidence: props.onOpenEvidence,
     onInsertCollection,
     onInsertFulltexts,
     onInsertItems,
@@ -864,7 +932,6 @@ export function CollectionTree(props: Props): ReactElement {
           {recentVisible && (
             <VirtualRows key={RECENT_NODE.key} ctx={ctx} node={RECENT_NODE} depth={1} />
           )}
-          {evidenceVisible && <EvidenceRow ctx={ctx} library="" />}
           {forest.map((node) => (
             <CollectionRows key={node.collection.key} ctx={ctx} node={node} depth={1} />
           ))}

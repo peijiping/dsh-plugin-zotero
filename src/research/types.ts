@@ -1,4 +1,4 @@
-export type Kind = 'review' | 'selection' | 'annotation' | 'note'
+export type Kind = 'review' | 'selection' | 'annotation' | 'note' | 'abstract'
 export type Status = 'pending' | 'confirmed' | 'rejected'
 export interface Source {
   kind: Kind
@@ -43,7 +43,16 @@ export interface Preview {
   reason: string
   matches: Snapshot[]
 }
-export interface Usage { kind: string; key: string; label: string; version: number }
+export interface Usage {
+  matrixId?: string
+  kind: string
+  key: string
+  label: string
+  version: number
+  row?: string
+  subject?: string
+  field?: string
+}
 
 export interface TagCount { name: string; count: number }
 export interface EvidenceList {

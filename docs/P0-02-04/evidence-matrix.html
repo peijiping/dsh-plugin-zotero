@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>证据矩阵 · Zotero 研究工作区</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#1e2c41;--muted:#5d6b80;--line:#dce2ea;--soft:#f6f8fb;--blue:#3b60ae;--sel:#eaf0fc;--green:#216b59;--amber:#925714;--rail:211px;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body,h1,h2,h3,p,blockquote{margin:0}button,input,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:33px;padding:5px 11px;border:1px solid var(--line);border-radius:7px;background:white;white-space:nowrap;font-size:13px;font-weight:500}
+button:hover{color:var(--blue);background:#f2f6fc;border-color:#b7c8e4}button:disabled{opacity:.5;cursor:default}button.main{color:white;background:#4268bc;border-color:#4268bc}button.main:hover{background:#345aa9}button.flat,button.link,button.value{border-color:transparent;background:transparent;padding:4px 5px;color:var(--blue)}button.flat{color:var(--muted)}button.flat:hover,button.link:hover,button.value:hover{background:var(--sel);color:#284b95}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #82a7ee;outline-offset:1px}svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:-3px}
+small,.small{font-size:12px;color:var(--muted)}.muted{color:var(--muted)}.row,.tools,.top,.head,.foot{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}.grow{flex:1}.top{height:50px;border-bottom:1px solid var(--line);padding:0 20px;flex-wrap:nowrap;font-size:13px}.brand{display:flex;gap:9px;align-items:center;font-weight:650;font-size:15px;letter-spacing:.1px}.brand b{display:grid;place-items:center;background:#c44145;color:#fff;font:bold 19px Georgia;width:24px;height:24px;border-radius:6px}.separator{height:16px;border-left:1px solid var(--line);margin:0 6px}.top .pill{margin-left:auto}.rail{background:#f7f8fa;border-right:1px solid var(--line);position:absolute;left:0;top:50px;width:var(--rail);bottom:0;padding:21px 12px 15px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+.rail button{background:none;min-height:37px;border:0;justify-content:flex-start;gap:10px;font-size:14px;padding:7px 12px;color:#3e4d63;width:100%}.rail button:hover{background:#e9eef7}.rail button.active{background:#e4ecfc;color:#3057a1;font-weight:600}.rail button small{margin-left:auto}.rail .label{font-weight:600;letter-spacing:.06em;color:var(--muted);margin:22px 12px 6px;font-size:12px}.rail .project{font-size:13px;white-space:normal;text-align:left;align-items:flex-start;overflow-wrap:anywhere}.project svg{margin-top:2px}.rail .brand{padding:2px 10px 6px;font-size:14px}.rail .brand svg{color:var(--blue)}.rail .end{margin-top:auto;border-top:1px solid var(--line);padding-top:9px}.rail .end button{font-size:13px}
+main{margin-left:var(--rail);height:calc(100dvh - 50px);overflow:auto;padding:20px clamp(18px,2.4vw,43px) 38px}.wrap{max-width:1450px;margin:auto}.crumb{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px;margin-bottom:14px}.crumb button{font-size:13px;padding-left:0}.crumb svg{width:14px}.head{justify-content:space-between;margin-bottom:14px;gap:12px}.head>div:first-child{flex:1;min-width:min(100%,330px)}h1{font-size:clamp(21px,1.8vw,29px);line-height:1.4;font-weight:650;letter-spacing:-.02em;overflow-wrap:anywhere}h2{font-size:18px;font-weight:650}h3{font-size:15px;font-weight:600}.sub{color:var(--muted);font-size:13px;margin-top:7px}.sub span{display:inline-block}.sub span+span:before{content:"·";padding:0 9px;color:#8c9ab0}
+.tabs{display:flex;align-items:center;gap:24px;border-bottom:1px solid var(--line);margin-bottom:15px}.tabs button{border:none;border-radius:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);padding:10px 1px;font-size:14px}.tabs button.on{font-weight:650;color:var(--blue);border-color:var(--blue)}.count{display:inline-block;border-radius:6px;background:#edf1f6;font-size:12px;padding:0 6px;line-height:20px}.count.todo{background:#fff0d9;color:#87500e}.tabs .on .count{background:var(--sel);color:var(--blue)}
+.tools{margin:12px 0;justify-content:space-between}.tools select{width:auto;font-size:13px;padding:5px 10px}.tools .row{gap:7px}.grid{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:64vh}table{width:100%;border-collapse:separate;border-spacing:0;min-width:785px;font-size:13px}th,td{text-align:left;padding:11px 14px;border-bottom:1px solid #e5eaf1;vertical-align:middle;white-space:nowrap}thead th{font-weight:550;background:#f4f6f9;color:#536178;position:sticky;top:0;z-index:2;font-size:12px}tbody th{position:sticky;left:0;background:#fff;z-index:1;font-weight:500}thead th:first-child{left:0;z-index:3}tbody tr:last-child>*{border-bottom:0}tbody tr:hover>*,tbody tr.focus>*{background:#f6f9ff}tbody th button.link{font-size:14px;color:var(--ink);font-weight:600;padding:0;min-height:22px}tbody th button.link:hover{text-decoration:underline}td small,th small{display:block;font-weight:400;margin-top:2px}td button.value{display:block;padding:0 4px;margin-left:-4px;min-height:25px;font-size:16px;font-weight:600;line-height:1.25;color:#33589e}td button.value.wait{color:var(--amber);border-bottom:1px dashed #d6a659;border-radius:0}.chart{display:grid;grid-template-columns:52px 96px;align-items:center;gap:7px;color:#35445a;background:none;border:0;padding:0;font-size:15px;font-weight:600;text-align:left;justify-content:start}.track{height:14px;position:relative;background:linear-gradient(90deg,transparent 49.5%,#a7b4c9 49.5%,#a7b4c9 50.5%,transparent 50.5%)}.track:before{content:"";position:absolute;top:6px;left:0;width:100%;height:1px;background:#e2e7ef}.track i{position:absolute;height:7px;top:3.5px;border-radius:2px;background:#587ac3}.track i.pos{background:#26836e}.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;background:#edf1f6;color:#546278;border-radius:5px;font-size:12px;font-weight:500;white-space:nowrap}.pill.ok{color:var(--green);background:#e6f5ef}.pill.warn{color:var(--amber);background:#fff2dd}.pill.blue{color:#355ba7;background:var(--sel)}.pill svg{width:13px;height:13px}.hint{display:flex;align-items:flex-start;gap:10px;font-size:13px;padding:14px 16px;border-radius:8px;background:#f1f5fc;color:#344c73;margin:15px 0;line-height:1.7}.hint>svg{margin-top:3px;color:var(--blue)}.hint.warn{background:#fff6e8;color:#83501b}.hint strong{display:block;margin-bottom:3px}.hint .link{margin-left:auto}.foot{justify-content:space-between;font-size:12px;color:var(--muted);margin-top:11px}.empty{padding:38px 15px;text-align:center;background:var(--soft);border-radius:9px;color:var(--muted)}.stack{display:grid;gap:13px}.box{border:1px solid var(--line);border-radius:10px;background:white;padding:18px}.entry{display:flex;align-items:center;gap:14px;padding:16px 3px;border-bottom:1px solid var(--line);flex-wrap:wrap}.entry>.grow{min-width:min(220px,100%)}.entry p,.box p{margin-top:6px;font-size:13px;color:var(--muted)}.entry h3{overflow-wrap:anywhere}.entry .link{padding:0;text-align:left;white-space:normal;min-height:24px}.section{padding:16px 0}.section+.section{border-top:1px solid var(--line)}
+dialog{padding:0;border:1px solid #dfe5ef;border-radius:14px;box-shadow:0 18px 70px #10264726;width:min(580px,95vw);max-height:92dvh;color:var(--ink)}dialog::backdrop{background:#172e4b42}dialog.side{width:min(460px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:0 0 0 auto;border-radius:0;border:none}dialog>header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:white;padding:15px 22px;border-bottom:1px solid var(--line);z-index:5}.content{padding:20px 23px;overflow-wrap:anywhere}.content p{margin:9px 0;line-height:1.75}.content .tools{margin:18px 0 0}.content h3{margin:8px 0}.content .entry{padding:12px 0}.content .main{min-height:36px}.actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:18px}blockquote{margin:15px 0;background:#f5f7fb;border-left:3px solid #88a5dd;padding:15px 17px;line-height:1.9;border-radius:0 7px 7px 0}mark{background:#ffe6a6;color:#56401d;border-radius:2px;padding:1px 2px}.hero{font-size:32px;letter-spacing:-.03em;margin:12px 0 3px;font-weight:650}.formula{font-size:18px;font-weight:550;color:var(--blue);margin:13px 0}.line{height:1px;background:var(--line);margin:20px 0}.article{max-width:800px;margin:auto}.article h2{margin:13px 0}.article .entry{padding:18px 0}.article p{line-height:1.85}.paper{font-family:Georgia,"Songti SC",serif;line-height:2.1;background:#fffefa;border:1px solid #e6e2d9;padding:22px}
+input:not([type=checkbox]),textarea,select{display:block;width:100%;border:1px solid #cad4e2;border-radius:7px;background:white;padding:8px 10px}textarea{resize:vertical}label{display:block;margin:13px 0 6px;font-size:13px;font-weight:550}.check{display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:400;margin:0;min-height:39px;border-bottom:1px solid #edf0f5}.check input{width:16px;height:16px;accent-color:var(--blue)}.check small{margin-left:auto}.error{color:#9d3f31;margin-top:8px}.hide{display:none}
+@media(min-width:1450px){td,th{padding:15px 19px}table{font-size:14px}.grid{max-height:68vh}}
+@media(max-width:1150px){:root{--rail:170px}.rail{padding:16px 7px}.rail button{padding:7px 8px;gap:6px;font-size:13px}td,th{padding:10px}.chart{grid-template-columns:48px 76px}main{padding:16px}.head>div:first-child{min-width:100%}}
+@media(max-width:970px){.rail{position:static;width:auto;padding:4px 12px;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--line)}.rail .label,.rail .brand,.rail .project,.rail .end{display:none}.rail button{width:auto;min-width:fit-content}.rail button small{display:none}main{margin:0;height:calc(100dvh - 96px)}.top .hide{display:inline-flex}.top{padding:0 12px}.head>div:first-child{min-width:min(330px,100%)}}
+@media(max-width:620px){.top .separator,.top .muted,.top .pill,.rail button svg{display:none}.top .hide{margin-left:auto}.rail{justify-content:space-around;gap:0;padding:4px}.rail button{padding:6px 10px}.tabs{gap:15px}.tabs button{font-size:13px}.head{margin-bottom:9px}.crumb{margin-bottom:7px}.tools{gap:8px}.hint{flex-wrap:wrap}.hint>svg{display:none}.grid{max-height:65dvh}.content{padding:16px}main{padding:12px}.article h1{font-size:20px}dialog.side{width:100vw}.entry{gap:8px}h2{font-size:16px}.sub span+span:before{padding:0 5px}}
+h1{text-wrap:balance}.entry .link+.link{margin-left:12px}.track:after{content:"";width:1px;background:#8493a9;position:absolute;top:0;bottom:0;left:50%}.topic{white-space:normal;min-width:145px;max-width:250px}.topic button.link{padding-left:0;min-height:26px}.swipe{display:none}
+@media(max-width:620px){.swipe{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}h1{font-size:19px}table{min-width:705px}td,th{padding:10px 8px}tbody th small{max-width:105px;white-space:normal}.grid{box-shadow:inset -4px 0 8px #233b5b0d}.hint .link{margin-left:0}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),app=$('app'),dlg=$('dlg')
+const paths={
+ library:'M3 4v16M7 4v16M11 4v16M15 5l5 14',grid:'M3 4h18v16H3z M3 9h18M3 14h18M10 4v16M16 4v16',
+ card:'M5 3h14v18H5z M9 8h6M9 12h6M9 16h4',bookmark:'M6 3h12v18l-6-4-6 4z',plus:'M12 5v14M5 12h14',
+ list:'M4 6h1M9 6h11M4 12h1M9 12h11M4 18h1M9 18h11',arrow:'M9 5l7 7-7 7',x:'M6 6l12 12M18 6L6 18',
+ download:'M12 3v12M7 10l5 5 5-5M4 16v5h16v-5',check:'M4 12l5 5L20 6',info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5M12 7v.5',
+ edit:'M5 15L16 4l4 4L9 19l-5 1zM14 6l4 4',sync:'M4 10a8 8 0 0 1 14-4l2 3M20 4v5h-5M20 14a8 8 0 0 1-14 4l-2-3M4 20v-5h5',
+ clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',chart:'M3 3v18h18M7 15l4-5 4 3 6-8',back:'M10 5l-7 7 7 7M3 12h18',
+ rule:'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5'}
+const ic=k=>k?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>':''
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const b=(s,a,c='',i='',extra='')=>`<button class="${c}" data-a="${a}" ${extra}>${ic(i)}${s}</button>`
+const pill=(s,c='',i='')=>`<span class="pill ${c}">${ic(i)}${s}</span>`
+const hint=(s,w=false)=>`<div class="hint ${w?'warn':''}">${ic('info')}<div>${s}</div></div>`
+const report=[
+ ['林晨','2024','ResNet-50',92,79,'多中心图像分类模型的跨机构验证','A','B',6,'表 2','甲'],
+ ['周宁','2025','ViT-B/16',88,90,'视觉 Transformer 在不同中心的迁移表现','C','D',8,'表 3','丁'],
+ ['陈立','2023','DenseNet',94,86,'基于卷积网络的图像分类与验证','E','F',5,'表 1','乙'],
+ ['许言','2025','Swin-T',90,84,'跨域分类任务中的模型稳定性','G','H',7,'表 4','戊'],
+ ['吴桐','2024','U-Net',96,null,'多尺度图像分割的像素级评估','I','',4,'表 1','丙'],
+ ['何远','2026','ConvNeXt',89,83,'异地测试集上的分类误差分析','J','K',9,'表 5','己']
+].map(([name,year,model,a,z,title,A,B,page,table,key],id)=>({name,year,model,a,z,title,A,B,page,table,key,id}))
+const initial='模型换到外部机构后，准确率怎样变化？'
+const make=(name,ids,mode='pair')=>({name,ids,mode,ver:{},out:{},locks:{},history:[],events:[]})
+const fresh=()=>({m:[make(initial,[0,1,2,3,4])],idx:0,correct:false,full:false,verified:false})
+const key='zotero.p004.prototype.20261216.1'
+let s=fresh(),saved=true
+try{s=JSON.parse(localStorage.getItem(key))||s}catch{saved=false}
+let m,view='table',tab='table',filter='all',focusId=-1,cardId=0,origin=null
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(s))}catch{saved=false}}
+const sign=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0'
+const modeName=x=>x==='pair'?'研究内配对':x==='theme'?'主题对照':'仅看外部测试'
+const topicResult=r=>r.z<r.a?'外部表现较低':r.z>r.a?'外部表现较高':'内外表现相同'
+const topicContext=r=>r.A+' 中心内部测试'+(r.z?' / '+r.B+' 中心外部验证':'')
+const questionFor={pair:initial,external:'各项研究的外部分类准确率是多少？',theme:'不同研究如何验证跨机构表现，有哪些例外？'}
+const now=()=>new Date().toLocaleString('zh-CN',{hour12:false})
+function source(i){return i===0?+s.correct:i===2?+s.full:i===3?+s.verified:0}
+function row(i,t=m){
+ const r=report[i],v=t.ver[i]??0,pair=t.mode==='pair',changed=v!==source(i)
+ const z=i===0&&v?81:i===2&&!v?null:r.z
+ let status='ok',reason=pair?'条件一致':'外部结果已核'
+ if(i===4){status='out';reason='像素级指标'}
+ else if(changed){status='wait';reason=i===0?'勘误待采用':'卡片有更新'}
+ else if(i===2&&!v){status='wait';reason='仅有摘要'}
+ else if(i===3&&!v){status='wait';reason='外部值待核'}
+ if(t.out[i]){status='out';reason=t.out[i]}
+ return {...r,z,v,changed,status,reason,d:pair&&status==='ok'?z-r.a:null}
+}
+const rows=()=>m.ids.map(i=>row(i))
+const valid=()=>rows().filter(r=>r.status==='ok')
+const waiting=()=>rows().filter(r=>r.status==='wait')
+const tag=r=>r.status==='ok'?pill('可比较','ok','check'):r.status==='out'?pill('暂不纳入'):pill(r.changed?'有更新':r.id===2?'缺全文':'待核实','warn')
+const sourceRow=i=>row(i,{ver:{[i]:source(i)},out:{},mode:'pair'})
+const link=(i,label)=>b(label||report[i].name+'等，'+report[i].year,'card:'+i,'link')
+function dialog(title,body,side=false){
+ dlg.className=side?'side':''
+ dlg.innerHTML=`<header><h2 id="dt">${title}</h2>${b('','close','flat','x','aria-label="关闭"')}</header><div class="content">${body}</div>`
+ if(!dlg.open)dlg.showModal()
+ dlg.scrollTop=0
+}
+const close=()=>dlg.close()
+const nav=(label,id,icon,n)=>b(label+'<small>'+n+'</small>','nav:'+id,(view===id||id==='table'&&view==='list'||id==='cards'&&view==='card')?'active':'',icon)
+function render(){
+ m=s.m[s.idx];save()
+ app.innerHTML=`<header class="top"><div class="brand"><b>Z</b>Zotero</div><span class="separator"></span><span class="muted">研究工作区</span>${pill('交互原型 · 虚构数据','blue')}${b('使用说明','guide','flat','info')}${b('重置','reset','flat hide','sync')}</header>
+ <nav class="rail"><div class="brand">${ic('library')}我的文库</div><div class="label">研究资料</div>
+ ${nav('已保存证据','proofs','bookmark',proofList().length)}${nav('精读卡片','cards','card',5)}${nav('证据矩阵','table','grid',s.m.length)}
+ <div class="label">我的矩阵</div>${s.m.map((x,i)=>b(esc(x.name),'open:'+i,'project '+(view==='table'&&i===s.idx?'active':''),'chart')).join('')}
+ <div class="end">${b('新建矩阵','new','','plus')}${b('重置演示','reset','','sync')}</div></nav>
+ <main><div class="wrap">${view==='table'?matrix():view==='list'?list():view==='cards'?cards():view==='card'?card():proofs()}</div></main>`
+}
+function matrix(){
+ const all=rows(),n=valid().length,q=waiting().length
+ return `<div class="crumb">${b('全部矩阵','nav:list','flat','grid')}${ic('arrow')}<span>研究对照</span><span class="grow"></span>${b('比较规则','rules','flat','rule')}${b('导出','export','flat','download')}</div>
+ <div class="head"><div><h1>${esc(m.name)}</h1><div class="sub"><span>${modeName(m.mode)}</span><span>图像分类</span><span>准确率（%）</span><span>${all.length} 篇文献 / ${all.length} 项研究</span></div></div>
+ <div class="row">${b('加入文献','add','','plus')}${b('生成比较记录','preview','main','chart')}</div></div>
+ <div class="tabs">${[['table','对照表',all.length],['wait','待处理',q],['history','比较记录',m.history.length]].map(([id,label,count])=>b(label+' <span class="count '+(id==='wait'&&q?'todo':'')+'">'+count+'</span>','tab:'+id,tab===id?'on':'')).join('')}</div>
+ ${tab==='table'?table(all,n,q):tab==='wait'?queue():historyPage()}`
+}
+function cell(r,k){
+ const n=r[k]
+ if(n===null)return r.id===2?b('补全文','handle:2','link'):'<span class="muted">不适用</span>'
+ const wait=k==='z'&&(r.id===3&&!r.v||r.changed)
+ return b(n+'%','proof:'+r.id+':'+k,'value '+(wait?'wait':''),'',`aria-label="${r.name} ${k==='a'?'内部':'外部'} ${n}%"`)+`<small>${r.id===4?'像素准确率':(k==='a'?r.A:r.B)+' 中心 · n=100'}</small>`
+}
+function diff(r){
+ if(r.d===null)return '<span class="muted">—</span>'
+ return b(sign(r.d)+'<span class="track"><i class="'+(r.d>0?'pos':'')+'" style="left:'+ (50+Math.min(0,r.d)*2.5)+'%;width:'+Math.abs(r.d)*2.5+'%"></i></span>','diff:'+r.id,'chart','','aria-label="查看'+r.name+'差值计算"')
+}
+function table(all,n,q){
+ const pair=m.mode==='pair',theme=m.mode==='theme',vis=all.filter(r=>filter==='all'||r.status===filter).sort((a,b)=>['ok','wait','out'].indexOf(a.status)-['ok','wait','out'].indexOf(b.status))
+ const k=all.length-n-q
+ return `<div class="tools"><div class="row">${pill(n+' 可比较','ok','check')}${pill(q+' 待处理','warn')}${pill(k+' 暂不纳入')}</div>
+ <select id="filter" aria-label="按使用状态筛选">${[['all','全部研究'],['ok','仅可比较'],['wait','仅待处理'],['out','暂不纳入']].map(([id,label])=>`<option value="${id}" ${id===filter?'selected':''}>${label}</option>`).join('')}</select></div>
+ <div class="swipe">左右滑动表格可查看其余列和操作 →</div><div class="grid"><table><thead><tr><th>研究 / 模型</th>${theme?'<th>验证情境</th><th>主要发现</th><th>适用边界</th>':`${pair?'<th>内部测试</th>':''}<th>外部测试</th>${pair?'<th>变化（百分点）</th>':''}`}<th>使用状态</th><th>操作</th></tr></thead>
+ <tbody>${vis.map(r=>`<tr id="r${r.id}" class="${focusId===r.id?'focus':''}"><th scope="row">${r.id===5?esc(r.name)+'等，'+r.year:link(r.id)}<small>${r.model} · ${r.id===4?'图像分割':'图像分类'}</small></th>${theme?`<td class="topic">${topicContext(r)}</td><td class="topic">${r.status==='ok'?b(topicResult(r),'handle:'+r.id,'link'):esc(r.reason)}<small>${r.id===4?'像素统计':r.z?'同一模型的内外测试':'待补外部测试'}</small></td><td class="topic">${r.id===4?'无法比较图像分类':r.z?'仅见一个外部中心':'摘要未说明'}</td>`:`${pair?'<td>'+cell(r,'a')+'</td>':''}<td>${cell(r,'z')}</td>${pair?'<td>'+diff(r)+'</td>':''}`}<td>${tag(r)}<small>${esc(r.reason.length>12?r.reason.slice(0,12)+'…':r.reason)}</small></td>
+ <td>${b(r.status==='ok'?'查看依据':r.status==='out'?'查看原因':r.changed?'检查更新':r.id===2?'补充材料':'复核原文','handle:'+r.id,'link')}${b('···','options:'+r.id,'flat','','aria-label="'+r.name+'使用设置"')}</td></tr>`).join('')}</tbody></table>${!vis.length?'<div class="empty">当前筛选没有研究。'+b('显示全部','all','link')+'</div>':''}</div>
+ <div class="foot"><span>显示 ${vis.length} / ${all.length} 项研究　·　点击${theme?"发现":"数值"}查看出处</span><span>${pair?'变化 = 外部 − 内部　｜　中线为 0，左右各 20 个百分点':theme?'按情境对照，保留例外':'仅列外部原值，不作跨模型排名'}</span></div>
+ ${hint('<strong>全表比较预览 · '+n+' 项可用</strong>'+esc(summary(valid(),m.mode)))}
+ <div class="foot"><span>${saved?'演示进度已保存在本浏览器':'浏览器存储不可用，仅当前页面保留'}</span>${b('查看处理记录','log','flat','clock')}</div>`
+}
+function summary(rs,mode){
+ if(!rs.length)return '暂无符合条件的结果。请先补充材料或核对原文。'
+ if(mode==='theme')return rs.map(r=>r.name+'等在 '+r.B+' 中心的'+topicResult(r)).join('，')+'。当前材料每项研究只展示一个外部中心，无法判断其他机构的表现。'
+ if(mode!=='pair')return rs.map(r=>r.name+'等的外部准确率为 '+r.z+'%').join('，')+'。各研究的测试集不同，不据此排名。'
+ return rs.map(r=>r.name+'等'+(r.d===0?'内外结果相同':'的外部准确率'+(r.d>0?'高 ':'低 ')+Math.abs(r.d)+' 个百分点')).join('，')+'。'+(rs.some(r=>r.d>0)&&rs.some(r=>r.d<0)?'变化方向不同，需结合各自的测试条件解释。':rs.length===1?'仅此一组可比较，不能外推。':'仅描述所选研究，不推断总体趋势。')
+}
+function queue(){
+ return hint('这里只显示影响当前比较的事项。补充材料、采用更新后，返回对照表查看结果。')+(waiting().map(r=>`<div class="entry">${tag(r)}<div class="grow"><h3>${r.name}等 · ${r.reason}</h3><p>${r.changed?'卡片与当前矩阵采用的版本不同。':r.id===2?'摘要仅覆盖内部测试。可补充全文核对外部结果。':'表 4 中的外部结果尚未确认，暂不参与计算。'}</p></div>${b(r.changed?'检查更新':r.id===2?'补充材料':'复核原文','handle:'+r.id,'main')}${b('使用设置','options:'+r.id)}</div>`).join('')||'<div class="empty">当前没有待处理项。'+b('查看对照表','tab:table','link')+'</div>')
+}
+function list(){
+ return `<div class="head"><h1>证据矩阵</h1>${b('新建矩阵','new','main','plus')}</div><input id="search" placeholder="搜索研究问题、论文或作者" aria-label="搜索研究问题、论文或作者">${s.m.map((t,i)=>`<div class="entry" data-search="${esc(t.name+t.ids.map(j=>report[j].name+report[j].title).join(' '))}"><div class="grow"><h3>${esc(t.name)}</h3><p>${modeName(t.mode)} · ${t.ids.length} 项研究 · ${t.ids.filter(j=>row(j,t).status==='wait').length} 待处理 · ${t.history.length} 份记录</p></div>${b('打开矩阵','open:'+i,'','arrow')}</div>`).join('')}<p class="hide muted" id="none">没有匹配的矩阵。</p>`
+}
+function cards(){
+ return '<h1>精读卡片</h1><p class="sub">逐篇阅读方法和发现，核对原文后将发现带入相关问题。</p>'+report.slice(0,5).map(r=>`<div class="entry">${ic('card')}<div class="grow"><h3>${r.title}</h3><p>${r.name}等 · ${r.year} · ${r.model} · ${s.m.filter(x=>x.ids.includes(r.id)).length} 张关联矩阵</p></div>${tag(sourceRow(r.id)).replace('可比较','已核实').replace('暂不纳入','已核实')}${b('打开卡片','card:'+r.id)}</div>`).join('')
+}
+function card(){
+ const r=sourceRow(cardId),i=r.id
+ return `<div class="article"><div class="crumb">${b('全部卡片','nav:cards','flat','back')}${ic('arrow')}精读卡片<span class="grow"></span>${b('加入矩阵','join:'+i,'','plus')}</div>
+ <h1>${r.title}</h1><div class="sub">${r.name}等 · ${r.year}　｜　${i===2&&!s.full?'仅有摘要':'正文与结果表'}　｜　虚构论文</div>
+ <div class="section"><h2>研究方法</h2><p>${i===4?'研究以 U-Net 进行图像分割，按像素统计预测正确的比例。':r.model+' 用于图像分类。研究在 '+r.A+' 中心测试，'+(r.z?'并使用 '+r.B+' 中心的独立样本评估同一模型。':'摘要没有提供外部测试的结果。')}</p></div>
+ <div class="section"><h2>关键发现</h2>${['a','z'].filter(k=>r[k]!==null).map(k=>`<div class="entry"><div class="grow"><h3>${k==='a'?'内部':'外部'}测试 · ${r[k]}%</h3><p>${i===4?'像素准确率':r[k]+' / 100 张分类正确'} · ${k==='z'&&i===3&&!s.verified?'待核实':'已确认'}</p></div>${b('查看出处','src:'+i+':'+k,'link','bookmark')}</div>`).join('')}
+ ${i===0?(s.correct?hint('已确认勘误：外部准确率 79% → 81%。引用原值的矩阵需单独检查更新。'):hint('演示修订传播：模拟作者发布勘误，将这张卡片的外部结果更正为 81%。')+b('模拟勘误','correct','','edit')):''}
+ ${i===2&&!s.full?b('补充全文','handle:2','link'):i===3&&!s.verified?b('复核外部值','handle:3','link'):''}</div>
+ <div class="section"><h2>局限与适用范围</h2><p>${i===4?'该指标按像素统计，不能替代按图像统计的准确率。':r.z?'测试样本来自有限的中心，结果仅适用于文中模型与测试条件。':'当前只有摘要，需要核对全文才能判断是否有外部验证。'}</p></div>
+ <div class="section"><h2>关联矩阵</h2>${uses(i)}</div></div>`
+}
+function uses(i){
+ return s.m.map((t,j)=>t.ids.includes(i)?`<div class="entry"><div class="grow"><h3>${esc(t.name)}</h3><p>${esc(row(i,t).reason)} · ${modeName(t.mode)}</p></div>${b('定位对照行','locate:'+j+':'+i,'link','grid')}</div>`:'').join('')||'<p class="muted">尚未加入矩阵。</p>'
+}
+function quote(r,k){
+ const v=r[k],ctr=k==='a'?r.A:r.B
+ if(r.id===4)return '在内部图像分割测试中，U-Net 的像素准确率为 96%。'
+ return (r.id===0&&k==='z'&&r.v?'勘误：更正后的结果如下。':'')+r.model+' 在'+(k==='a'?'内部':'外部')+'测试集（'+ctr+' 中心）中正确分类 '+v+' 张图像，共 100 张，准确率为 '+v+'%。'
+}
+const loc=(r,k)=>r.id===2&&k==='a'?'摘要 · 第 2 句':r.id===0&&r.v&&k==='z'?'勘误页 · 表 2 修订版':'第 '+r.page+' 页 · '+r.table+' · 第 '+(k==='a'?2:3)+' 行'
+const eid=(r,k)=>'E0'+(r.id+1)+'-'+(k==='a'?'A':'B')+(r.id===0&&k==='z'&&r.v?' · v2':' · v1')
+function proofList(){
+ const a=[]
+ for(const x of report){
+  if(x.id===5&&!s.m.some(t=>t.ids.includes(5)))continue
+  const r=sourceRow(x.id)
+  a.push([r,'a'])
+  if(r.z)a.push([r,'z'])
+  if(!x.id&&s.correct)a.push([{...r,z:79,v:0},'z'])
+ }
+ return a
+}
+function proofs(){
+ return '<h1>已保存证据</h1><p class="sub">原文摘录与定位信息 · 查看对应版本的使用位置</p>'+proofList().map(([r,k],j)=>`<div class="entry"><div class="grow"><h3>${eid(r,k)}　${r.name}等 · ${loc(r,k)}</h3><p>${quote(r,k)}</p></div>${b('查看长期证据','ev:'+j,'','bookmark')}</div>`).join('')
+}
+function proof(r,k,deep=false){
+ origin={r,k}
+ const related=s.m.map((t,j)=>{
+  if(!t.ids.includes(r.id)||t.mode==='external'&&k==='a')return ''
+  const direct=eid(row(r.id,t),k)===eid(r,k)&&row(r.id,t)[k]===r[k]
+  const old=t.history.map((h,l)=>h.rs.some(x=>x.id===r.id&&eid(x,k)===eid(r,k))?b('比较记录 #'+(l+1),'record:'+l+':'+j,'link'):'').join('')
+  return direct||old?`<div class="entry"><div class="grow">${esc(t.name)}<br>${direct?b('定位对照行','locate:'+j+':'+r.id,'link','grid'):''}${old}</div></div>`:''
+ }).join('')
+ dialog(deep?'长期证据 · '+eid(r,k):'原文依据',`<div class="row spread">${pill(k==='a'?'内部测试':'外部测试','blue')}${pill(r.id===3&&!r.v&&k==='z'?'待核实':'已核实',r.id===3&&!r.v&&k==='z'?'warn':'ok')}</div>
+ <div class="hero">${r[k]}%</div><h3>${r.title}</h3><p class="muted">${r.name}等，${r.year} · ${loc(r,k)}</p><blockquote>${quote(r,k).replace(r[k]+'%','<mark>'+r[k]+'%</mark>')}</blockquote>
+ <div class="row">${b('定位原文','pdf','','file')}${deep?'':b('查看长期证据','deep','','bookmark')}${r.id!==5?b('精读卡片','card:'+r.id,'link','card'):pill('未建卡 · 本表提取')}</div>
+ ${r.id===3&&k==='z'&&!s.verified?hint('请确认上述原句与外部测试条件、数值和分母一致。',true)+b('确认 84%','verify','main'):''}
+ ${deep?'<div class="line"></div><h3>此版本的使用位置</h3>'+ (related||'<p>当前没有矩阵引用此版本。</p>'):'<p class="small">证据 '+eid(r,k)+' · 虚构材料</p>'}
+ ${r.id===0&&k==='z'&&r.v===0&&s.correct?hint('已有勘误版 81%。此处保留的是原版摘录。',true):''}`,true)
+}
+function pairDetails(r,mode='pair'){
+ const pair=mode!=='external'
+ dialog('比较依据 · '+r.name+'等',`<h3>${r.title}</h3><p>${r.model} · ${r.id===4?'图像分割':'图像分类'} · ${r.year}</p>
+ ${(pair?['a','z']:['z']).map(k=>r[k]!==null?`<div class="entry"><div class="grow"><b>${k==='a'?'内部':'外部'} · ${r[k]}%</b><p>${loc(r,k)}</p></div>${b('查看原文','pairproof:'+k,'link','bookmark')}</div>`:'').join('')}
+ ${r.d!==null&&mode==='pair'?`<div class="section"><h3>外部减内部</h3><div class="formula">(${r.z}/100 − ${r.a}/100) × 100</div><b>= ${sign(r.d)} 个百分点</b></div>`:''}
+ ${hint(esc(r.reason)+(r.id===4?'。分割研究按像素统计，无法与图像级分类准确率配对。':r.status==='ok'?'。只描述本研究的测试结果，不推断机构变化造成了差异。':''))}
+ ${r.id===5?pill('本表提取 · 未建卡'):link(r.id,'打开精读卡片')}`,true)
+ origin={r}
+}
+function handle(i){
+ const r=row(i)
+ if(r.status==='out')return options(i)
+ if(r.changed)return update(i)
+ if(i===2&&!s.full)return dialog('补充缺失材料',`<h3>陈立等 · ${r.title}</h3><p>已保存摘要中的内部测试 94%。外部测试结果未覆盖。</p>
+ ${hint('已找到演示附件「陈立 2023.pdf」。仅补外部测试集、分母和准确率，保留已确认的内部结果。')}
+ <div class="actions">${b('取消','close')}${b('从全文补提','fill','main')}</div>`)
+ if(i===3&&!s.verified)return proof(r,'z')
+ pairDetails(r,m.mode)
+}
+function update(i){
+ const r=row(i),n=sourceRow(i)
+ return dialog('检查卡片更新',`<h3>${r.name}等 · 外部测试</h3><div class="hero">${r.z===null?'缺失':r.z+'%'} → ${n.z}%</div>
+ <p>${i===0?'作者勘误。采用后以新证据计算，历史记录保留原始版本。':i===3?'数值相同，复核状态由待核实改为已确认。':'全文已补充，新增了外部测试结果。'}</p><blockquote>${quote(n,'z')}</blockquote>
+ ${hint(m.locks[i]?'本行已锁定。解锁后才能采用更新。':'仅更新当前矩阵，其他矩阵保留各自的选择。',!!m.locks[i])}
+ <div class="actions">${b('暂缓','close')}${m.locks[i]?b('解锁','lock:'+i):b('采用更新','adopt:'+i,'main')}</div>`)
+}
+function options(i){
+ const r=row(i)
+ dialog('使用设置 · '+r.name+'等',`<h3>${r.title}</h3><p>${esc(r.reason)}</p>${i===4?hint('本研究的 96% 按像素计算，当前问题按整张图像计算。可查看原文，不纳入本次分类比较。')+b('查看原文','proof:4:a'):m.out[i]?b('恢复纳入检查','restore:'+i,'main'):`<label for="reason">暂不纳入的理由</label><textarea rows="2" id="reason" maxlength="120" placeholder="例如：测试集与另一研究重叠"></textarea><div id="err" class="error"></div>
+ <div class="tools">${b(m.locks[i]?'解锁更新':'锁定本行','lock:'+i)}${b('暂不纳入','exclude:'+i)}</div>`}`)
+}
+function log(i,msg){m.events.unshift(now()+'　'+(i>=0?report[i].name+'等 · ':'')+msg);save()}
+function refresh(i=-1){
+ close();focusId=i;render()
+ if(i>=0)$('r'+i)?.scrollIntoView({block:'nearest'})
+}
+function jump(j,i=-1){s.idx=j;view='table';filter='all';tab='table';refresh(i)}
+function activate(i){
+ m.ver[i]=source(i);log(i,'采用已核外部值 '+sourceRow(i).z+'%');jump(s.idx,i)
+}
+function setup(add=false,only=-1){
+ const avail=report.filter(r=>!add||!m.ids.includes(r.id))
+ if(!avail.length)return dialog('加入文献',hint('6 篇演示文献已全部加入，没有重复插入。'))
+ dialog(add?'加入文献':'新建证据矩阵',`${add?'<h3>'+esc(m.name)+'</h3>':`<label for="question">研究问题</label><input id="question" maxlength="90" value="${initial}"><label for="mode">比较方式</label><select id="mode"><option value="pair">研究内配对 · 内部与外部</option><option value="external">同条件对照 · 仅看外部测试</option><option value="theme">通用主题对照 · 情境、发现与边界</option></select>`}
+ <label>选择材料 · 演示文库</label>${avail.map(r=>`<label class="check"><input type="checkbox" name="paper" value="${r.id}" ${only===r.id||only<0&&(add||r.id<2)?'checked':''}>${r.name}等 · ${r.model}<small>${r.id===5?'无卡片 · 正文':r.id===4?'任务不同':r.id===2&&!s.full?'仅摘要':'精读卡片'}</small></label>`).join('')}
+ <div id="mapping"></div><div id="err" class="error"></div><div class="actions">${b('取消','close')}${b(add?'确认加入':'创建矩阵',add?'append':'create','main')}</div>`)
+ mapping()
+}
+const picked=()=>Array.from(dlg.querySelectorAll('input[name=paper]:checked'),x=>+x.value)
+function mapping(){
+ const ids=picked(),mode=$('mode')?.value||m.mode,pair=mode==='pair'
+ $('mapping').innerHTML=hint('<strong>预览 · '+ids.length+' 项研究</strong>研究与模型 → '+(pair?'内部准确率、外部准确率、变化':mode==='theme'?'验证情境、主要发现、适用边界':'外部准确率')+' → 使用状态<br>已核可比 '+ids.filter(i=>sourceRow(i).status==='ok').length+' 项，需复核或补充 '+ids.filter(i=>sourceRow(i).status==='wait').length+' 项，指标不符 '+ids.filter(i=>i===4).length+' 项。'+(ids.includes(5)?'何远等使用已核对的全文摘录，直接建表。':''))
+}
+function preview(){
+ const rs=valid()
+ dialog('生成比较记录',`<h3>${esc(m.name)}</h3><p class="muted">默认按全表选择，显示筛选不会改变范围。可取消勾选不需要的研究。</p>
+ ${rs.map(r=>`<label class="check"><input type="checkbox" name="paper" value="${r.id}" checked>${r.name}等 <small>${r.d===null?(m.mode==='theme'?topicResult(r):r.z+'%'):r.a+'% → '+r.z+'%　'+sign(r.d)+' 个百分点'}</small></label>`).join('')}
+ <div id="result"></div><label for="note">我的判断（选填）</label><textarea id="note" rows="2" maxlength="500" placeholder="记录适用条件、例外或下一步要核对的内容"></textarea>
+ <div class="actions">${b('取消','close')}${b('保存比较记录','commit','main','','id="commit"')}</div>`)
+ result()
+}
+function result(){
+ const ids=picked(),rs=valid().filter(r=>ids.includes(r.id))
+ $('result').innerHTML=hint('<strong>将纳入 '+rs.length+' 项研究</strong>'+summary(rs,m.mode))+'<div class="small">未纳入：'+(rows().filter(r=>!ids.includes(r.id)).map(r=>r.name+'（'+(r.status==='ok'?'本次未选':esc(r.reason))+'）').join('、')||'无')+'</div>'
+ $('commit').disabled=!rs.length
+}
+function stale(h,t=m){
+ if(h.rs.some(r=>r.v!==source(r.id)||row(r.id,t).status!=='ok'))return '待复核'
+ if(h.scope!==signature(t))return '范围有变化'
+ return ''
+}
+const signature=t=>JSON.stringify(t.ids.map(i=>[i,row(i,t).status,row(i,t).reason]))
+function historyPage(){
+ return m.history.map((h,j)=>`<div class="entry"><div class="grow"><h3>比较记录 #${j+1}　${stale(h)?pill(stale(h),'warn'):pill('已保存','ok')}</h3><p>${h.time} · ${h.rs.length} 项研究</p><p>${summary(h.rs,m.mode)}</p></div>${b('查看记录','record:'+j+':'+s.idx)}</div>`).reverse().join('')||'<div class="empty">还没有比较记录。'+b('预览并保存','preview','link')+'</div>'
+}
+function record(j,idx){
+ const t=s.m[idx],h=t.history[j]
+ dialog('比较记录 #'+(j+1),`<h3>${esc(t.name)}</h3><p class="small">${h.time} · ${modeName(t.mode)} · 当时纳入 ${h.rs.length} 项</p>
+ ${stale(h,t)?hint(stale(h,t)+'。以下保留生成时的数据，打开矩阵可查看当前情况。',true):''}
+ <p>${summary(h.rs,t.mode)}</p>${h.rs.map(r=>`<div class="entry"><div class="grow"><b>${r.name}等</b><p>${r.d===null?(t.mode==='theme'?topicResult(r):r.z+'%'):r.a+'% → '+r.z+'%　'+sign(r.d)+' 个百分点'}</p></div>${b('当时依据','old:'+j+':'+idx+':'+r.id,'link')}</div>`).join('')}
+ <h3>当时未纳入</h3><p>${esc(h.why||'无')}</p>${h.note?'<h3>我的判断</h3><p>'+esc(h.note)+'</p>':''}
+ ${b('打开当前矩阵','open:'+idx,'','grid')}`,true)
+}
+function download(){
+ const pair=m.mode!=='external'
+ const lines=[['研究问题','研究','年份','模型','内部准确率','外部准确率','外部减内部（百分点）','状态','理由','内部出处','外部出处','比较方式','主题发现'],
+ ...rows().map(r=>[m.name,r.name,r.year,r.model,pair?r.a+'%':'',r.z===null?'':r.z+'%',r.d??'',r.status==='ok'?'可比较':r.status==='wait'?'待处理':'暂不纳入',r.reason,pair?eid(r,'a')+' '+loc(r,'a'):'',r.z?eid(r,'z')+' '+loc(r,'z'):'',modeName(m.mode),m.mode==='theme'&&r.status==='ok'?topicResult(r):''])]
+ const csv=lines.map(a=>a.map(v=>'"'+(typeof v==='string'&&/^\s*[=+@-]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
+ const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}))
+ const a=document.createElement('a');a.href=url;a.download='证据矩阵-演示.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);close()
+}
+document.addEventListener('change',e=>{
+ if(e.target.id==='filter'){filter=e.target.value;refresh()}
+ if(e.target.id==='mode'||e.target.name==='paper'){
+  if($('mode')&&Object.values(questionFor).includes($('question').value))$('question').value=questionFor[$('mode').value]
+  $('mapping')?mapping():result()
+ }
+})
+document.addEventListener('input',e=>{
+ if(e.target.id==='search'){
+  let n=0
+  document.querySelectorAll('[data-search]').forEach(el=>{el.hidden=!el.dataset.search.toLowerCase().includes(e.target.value.toLowerCase());el.style.display=el.hidden?'none':'';if(!el.hidden)n++})
+  $('none').classList.toggle('hide',n!==0)
+ }
+})
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-a]')
+ if(!el)return
+ const [act,arg,y,z]=el.dataset.a.split(':'),i=+arg
+ switch(act){
+ case 'close':return close()
+ case 'nav':view=arg;tab='table';filter='all';return refresh()
+ case 'open':return jump(i)
+ case 'locate':return jump(i,+y)
+ case 'tab':tab=arg;filter='all';return refresh()
+ case 'all':filter='all';return refresh()
+ case 'card':cardId=i;view='card';return refresh()
+ case 'proof':return proof(row(i),y)
+ case 'src':return proof(sourceRow(i),y)
+ case 'ev':return proof(...proofList()[i],true)
+ case 'deep':return proof(origin.r,origin.k,true)
+ case 'pdf':{
+  const {r,k}=origin
+  return dialog('原文定位 · 虚构材料',`<div class="paper"><small>${r.name}等 · ${r.year} · ${loc(r,k)}</small><h3>${r.title}</h3><p>结果</p><mark>${quote(r,k)}</mark><p>以上数值限于本次测试及其样本范围。</p></div><div class="actions">${b('返回证据','deep','','back')}</div>`,true)
+ }
+ case 'diff':return pairDetails(row(i))
+ case 'pairproof':return proof(origin.r,arg)
+ case 'options':return options(i)
+ case 'restore':delete m.out[i];log(i,'恢复纳入检查');return jump(s.idx,i)
+ case 'exclude':{
+  const reason=$('reason').value.trim()
+  if(!reason)return $('err').textContent='请填写暂不纳入的理由。'
+  m.out[i]=reason;log(i,'暂不纳入：'+reason);return jump(s.idx,i)
+ }
+ case 'lock':m.locks[i]=!m.locks[i];log(i,m.locks[i]?'锁定':'解锁');refresh(i);return row(i).changed?update(i):options(i)
+ case 'handle':return handle(i)
+ case 'correct':return dialog('模拟作者发布勘误',`<h3>林晨等 · 表 2 外部测试</h3><blockquote>${quote({...report[0],z:81,v:1},'z')}</blockquote>${hint('确认后保留 79% 原摘录，新增 81% 的证据版本。已关联矩阵只收到更新提示。')}${b('确认修订为 81%','corrected','main')}`)
+ case 'corrected':s.correct=true;return refresh()
+ case 'fill':return dialog('核对全文候选值','<h3>陈立等 · 第 5 页 · 表 1</h3><blockquote>'+quote(report[2],'z')+'</blockquote>'+hint('只补外部测试。先确认卡片发现，再选择是否用于当前表。')+b('确认 86%','filled','main'))
+ case 'filled':case 'verify':{
+  const id=act==='filled'?2:3
+  if(id===2)s.full=true;else s.verified=true
+  refresh()
+  if(view==='table'&&m.ids.includes(id))update(id)
+  return
+ }
+ case 'adopt':if(!m.locks[i])activate(i);return
+ case 'new':return setup()
+ case 'add':return setup(true)
+ case 'join':return dialog('将发现加入矩阵',`<h3>${report[i].title}</h3><p>带入本篇的测试结果与出处，按目标矩阵规则映射。</p>${s.m.map((t,j)=>`<div class="entry"><div class="grow">${esc(t.name)}</div>${t.ids.includes(i)?b('已加入 · 定位','locate:'+j+':'+i,'link'):b('加入此表','insert:'+j+':'+i)}</div>`).join('')}<div class="actions">${b('新建矩阵','single:'+i,'main','plus')}</div>`)
+ case 'single':return setup(false,i)
+ case 'insert':{
+  const t=s.m[i],id=+y
+  if(!t.ids.includes(id)){t.ids.push(id);t.ver[id]=source(id);t.events.unshift(now()+'　加入 '+report[id].name+'等')}
+  return jump(i,id)
+ }
+ case 'append':case 'create':{
+  const ids=picked(),name=$('question')?.value.trim()
+  if(act==='create'&&!name)return $('err').textContent='请填写研究问题。'
+  if(!ids.length)return $('err').textContent='请至少选择一篇文献。'
+  if(act==='create'){m=make(name,ids,$('mode').value);s.m.push(m);s.idx=s.m.length-1}
+  else m.ids.push(...ids)
+  ids.forEach(j=>m.ver[j]=source(j));log(-1,'加入 '+ids.length+' 篇文献');return jump(s.idx)
+ }
+ case 'preview':return preview()
+ case 'commit':{
+  const ids=picked(),rs=valid().filter(r=>ids.includes(r.id))
+  if(!rs.length)return
+  m.history.push({rs,time:now(),scope:signature(m),note:$('note').value.trim(),why:rows().filter(r=>!ids.includes(r.id)).map(r=>r.name+'（'+(r.status==='ok'?'本次未选':r.reason)+'）').join('、')})
+  log(-1,'保存比较记录 #'+m.history.length);tab='history';refresh();return record(m.history.length-1,s.idx)
+ }
+ case 'record':return record(i,+y)
+ case 'old':return pairDetails(s.m[+y].history[i].rs.find(x=>x.id===+z),s.m[+y].mode)
+ case 'log':return dialog('处理记录',m.events.map(t=>'<div class="entry">'+esc(t)+'</div>').join('')||hint('暂无操作。加入、锁定、排除、恢复和采纳都会在这里记录。'))
+ case 'rules':return dialog('比较规则',`<h3>${esc(m.name)}</h3><div class="section"><b>固定条件</b><p>图像级分类准确率。分母为测试图像数，像素级结果另列。</p></div><div class="section"><b>${modeName(m.mode)}</b><p>${m.mode==='pair'?'同一研究、模型和指标，比较内部与外部两组。变化 = (外部正确数 / 外部总数 − 内部正确数 / 内部总数) × 100 个百分点。':m.mode==='theme'?'按研究情境、主要发现与适用边界并列。以同一模型已核的内部与外部结果为依据，保留与其他研究不同的发现，不做票数表决。':'只列各研究已经核实的外部测试结果。'}</p></div><div class="section"><b>证据要求</b><p>缺值、待核实、待处理勘误和不符合条件的项目不参与计算。保留各自样本与来源，不计算跨研究平均值。</p></div>${b('按其他问题建表','new','','plus')}`)
+ case 'export':return dialog('导出对照表',hint('导出全表 '+rows().length+' 项研究，包含暂不纳入和缺失原因、证据编号与出处。筛选不影响导出。仅含虚构数据。')+b('下载 CSV','download','main','download'))
+ case 'download':return download()
+ case 'reset':return dialog('重置演示？','<p>清除本浏览器保存的演示矩阵和比较记录，恢复最初的五篇样本。</p><div class="actions">'+b('取消','close')+b('恢复演示数据','confirmreset','main')+'</div>')
+ case 'confirmreset':s=fresh();return jump(0)
+ case 'guide':return dialog('试走一次研究流程',`<p>① 点 <b>79%</b>，从原句进入长期证据和精读卡片。点击 <b>−13</b> 可核对两端输入。</p><p>② 在<b>待处理</b>里为陈立补全文、为许言核对 84%，再决定是否采用。点行末 ··· 可排除或恢复。</p><p>③ <b>生成比较记录</b>，再点林晨的名字，在卡片模拟勘误。回到矩阵采用 81%，对照旧记录的 79%。</p><p>④ 新建矩阵试用主题对照、仅看外部测试，或加入无卡片的何远。</p>${hint('离线演示，材料、定位和提取结果均为虚构。仅在当前浏览器保存，不连接 Zotero 或模型。')}${b('回到矩阵','open:'+s.idx,'main')}`)
+ }
+})
+render()
+</script>
+</body></html>
