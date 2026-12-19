@@ -6,9 +6,9 @@
  * `persist: false`——它是面板级的，没有真实 itemKey，几何只在本会话内存里，
  * 绝不往 view-state 写假条目键。
  *
- * 内容分 6 个 tab：快速上手 / 精读与理解 / 笔记整理 / 文库管理 / 截图与标注 /
- * 界面与阅读。每条示例给出入口提示与一段可一键复制的提示词，纯界面操作只给
- * 入口说明、不给「复制」；文案全走 locales.ts（zh/en）。
+ * 内容分 7 个 tab：快速上手 / 精读与理解 / 笔记整理 / 文库管理 / 知识库 /
+ * 截图与标注 / 界面与阅读。每条示例给出入口提示与一段可一键复制的提示词，
+ * 纯界面操作只给入口说明、不给「复制」；文案全走 locales.ts（zh/en）。
  *
  * 面板根必须挂 `{...box.panelProps}`（WINDOW_DRAG_EXCLUDE）：macOS 宿主把整行
  * chrome 当几何拖拽区，浮层压住那行就会变成拖整个 DSH 窗口。
@@ -48,7 +48,7 @@ const PANEL_MIN_HEIGHT = 300
 /** 「已复制」显示多久后复位。 */
 const COPIED_FEEDBACK_MS = 1400
 
-type TabId = 'start' | 'reading' | 'notes' | 'library' | 'shots' | 'page'
+type TabId = 'start' | 'reading' | 'notes' | 'library' | 'kb' | 'shots' | 'page'
 
 interface TabSpec {
   id: TabId
@@ -75,6 +75,7 @@ const TABS: TabSpec[] = [
     tipItems: [7],
     footnoteKey: 'help.library.footnote',
   },
+  { id: 'kb', count: 10, withHint: true, footnoteKey: 'help.kb.footnote' },
   { id: 'shots', count: 5, withHint: false, tipItems: [4, 5], footnoteKey: 'help.shots.footnote' },
   { id: 'page', count: 6, withHint: false, tipItems: [1, 2, 3, 4, 5, 6] },
 ]
