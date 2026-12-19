@@ -161,7 +161,7 @@ export function RecordEvidence({library, id, cited}: {library: string; id: strin
 function ResultCard({item, open}: {item: Entry; open(): void}) {
   const text = item.quote || item.annotationComment || ''
   return <button type="button" className="zp-ev-result" onClick={open}>
-    <span style={{...row,...muted}}>
+    <span className="zp-ev-result-top" style={{...row,...muted}}>
       <span className="zp-ev-status" data-status={item.status}>{states[item.status]}</span>
       {kinds[item.kind]}
       <span style={{marginLeft:'auto'}}>{new Date(item.updated).toLocaleDateString()}</span>
@@ -511,8 +511,12 @@ export function EvidencePanel({ library, initial, adopt, close, refresh = 0, sou
           <input type="checkbox" aria-label={'选择证据 ' + item.quote.slice(0,60)}
             checked={selected.some(e => e.id === item.id)}
             onChange={e => select(e.target.checked ? [...selected,item] : selected.filter(x => x.id !== item.id))}/>}
-        <ResultCard item={item} open={() => change({id:item.id})}/>
-        <AddChat library={library} label={'证据 · '+item.title+' · v'+item.versionNumber} refs={[refOf(item)]}/>
+        <div className="zp-ev-card">
+          <ResultCard item={item} open={() => change({id:item.id})}/>
+          <div className="zp-ev-card-chat">
+            <AddChat library={library} label={'证据 · '+item.title+' · v'+item.versionNumber} refs={[refOf(item)]}/>
+          </div>
+        </div>
       </div>)}
       {list?.items.length === 0 && <p>未找到证据。可从阅读器选区、回答引用、笔记或标注保存。</p>}
       <div style={{...row,marginTop:10}}>

@@ -253,6 +253,17 @@ export function MatrixView({ w, view, screen, setView, setWork }: Props) {
       tell('已保存 · 版本 ' + saved.rev)
     })
   }
+  function rename() {
+    const name = window.prompt('新的名称', w.name)?.trim()
+    if (!name || name === w.name) return
+    void act(async () => {
+      const n = structuredClone(w)
+      n.name = name
+      const saved = await save(n)
+      setWork(saved)
+      tell('已重命名')
+    })
+  }
   function fill(rows: WorkRow[]) {
     const list = distinctPapers({
       ...w,
@@ -319,6 +330,7 @@ export function MatrixView({ w, view, screen, setView, setWork }: Props) {
                 {new Set(results.map((v) => v.study)).size} 项研究 · 版本 {w.rev}
               </small>
             </div>
+            <button onClick={rename}>重命名</button>
             <button
               onClick={() => navigate(() => ctx.open({ page: 'plan', kind: 'matrix', work: w, papers: [] }))}
             >

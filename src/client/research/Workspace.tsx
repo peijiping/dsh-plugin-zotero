@@ -288,15 +288,11 @@ function Catalog({
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   )
-  async function act(w: WorkInfo, op: 'add' | 'archive' | 'rename') {
+  async function act(w: WorkInfo, op: 'add' | 'archive') {
     try {
       const { work } = await read(ctx.library, w.id)
       if (op === 'add') return ctx.open({ page: 'plan', kind: 'matrix', papers, work })
-      if (op === 'rename') {
-        const name = window.prompt('新的名称', work.name)?.trim()
-        if (!name) return
-        work.name = name
-      } else work.archived = !work.archived
+      work.archived = !work.archived
       await save(work)
     } catch (e) {
       fail(message(e))
@@ -404,20 +400,21 @@ function Catalog({
                 }
               />
             )}
-            <b style={{ flex: 1 }}>{w.name}</b>
-            {!w.archived && (
+            {!add && !w.archived ? (
               <button
-                onClick={() =>
-                  add ? void act(w, 'add') : ctx.open({ page: 'work', id: w.id, paper: screen.key })
-                }
+                type="button"
+                className="zw-title"
+                onClick={() => ctx.open({ page: 'work', id: w.id, paper: screen.key })}
               >
-                {add ? '加入此矩阵' : '打开' + labels[kind]}
+                {w.name}
               </button>
+            ) : (
+              <b style={{ flex: 1 }}>{w.name}</b>
             )}
+            {!w.archived && add && <button onClick={() => void act(w, 'add')}>加入此矩阵</button>}
             {!add && (
               <>
                 <AddChat library={ctx.library} refs={[asRef(w)]} label={labels[kind]+' · '+w.name+' · v'+w.rev}/>
-                <button onClick={() => void act(w, 'rename')}>重命名</button>
                 <button onClick={() => void act(w, 'archive')}>{w.archived ? '恢复' : '归档'}</button>
               </>
             )}

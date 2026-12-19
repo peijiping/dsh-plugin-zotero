@@ -213,6 +213,11 @@ export function WorkEditor({ screen }: { screen: EditorScreen }) {
     show('')
     viewSet({ ...view, row: r.id, col: j })
   }
+  function rename() {
+    const name = window.prompt('新的名称', w.name)?.trim()
+    if (!name || name === w.name) return
+    persist((next) => { next.name = name })
+  }
   const flip = (id: string) => {
     show(panel === id ? '' : id)
     input('')
@@ -356,6 +361,7 @@ export function WorkEditor({ screen }: { screen: EditorScreen }) {
           仅补缺失
         </button>
         <button onClick={() => flip('fields')}>字段与行</button>
+        <button onClick={rename}>重命名</button>
         <button onClick={() => flip('export')}>导出</button>
         {!card && <button onClick={ctx.close}>关闭</button>}
       </div>
