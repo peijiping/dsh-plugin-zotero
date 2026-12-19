@@ -97,6 +97,8 @@ declare module '@deepseek-ai/dsh-client-ui-primitives' {
     delayMs?: number
     disabled?: boolean
     maxWidth?: number
+    /** true 时气泡挂到 document.body，避免被 overflow 容器裁掉。 */
+    portal?: boolean
     children: ReactElement
   }): ReactElement
 

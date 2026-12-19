@@ -130,7 +130,7 @@ const zh: Record<string, string> = {
   'type.annotation': '标注',
 
   'tree.knowledge': '我的知识库',
-  'tree.knowledgeBetaHint': '知识库处于测试阶段。请对照原文核实 AI 提取的内容和比较结果。',
+  'tree.knowledgeBetaHint': '知识库处于测试阶段。请对照原文核实 AI 提取的内容和比较结果。知识库的数据不在 Zotero 中；如需同步回 Zotero，请让大模型把知识数据同步到 Zotero 的笔记中。',
   'tree.source': '文库来源',
   'tree.library': '我的文库',
   'tree.recent': '最近阅读',
@@ -1126,7 +1126,7 @@ const en: Record<string, string> = {
   'type.annotation': 'Annotation',
 
   'tree.knowledge': 'My Knowledge Base',
-  'tree.knowledgeBetaHint': 'Knowledge Base is in beta. Check AI extractions and comparisons against the original papers before using them.',
+  'tree.knowledgeBetaHint': 'Knowledge Base is in beta. Check AI extractions and comparisons against the original papers before using them. Knowledge Base data is not stored in Zotero; to sync it back, ask the AI model to copy the knowledge data into Zotero notes.',
   'tree.source': 'Source library',
   'tree.library': 'My Library',
   'tree.recent': 'Recently Read',

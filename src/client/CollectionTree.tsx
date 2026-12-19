@@ -22,7 +22,7 @@
 
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 
-import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tooltip, type MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 
 import { isBibliographyStyle, MAX_BIBLIOGRAPHY_ITEMS, type BibliographyStyle } from '../zotero/bibliography'
 import type {
@@ -685,24 +685,30 @@ export function KnowledgeTree({ t, treeQuery, refresh, sourceName }: {
   const rowButton = { ...rowStyle, border: 0, padding: 0, paddingRight: 8, textAlign: 'left', color: 'inherit' } as const
   return (
     <div style={{ padding: '8px 6px 5px', borderBottom: '1px solid ' + UI_COLORS.divider, maxHeight: '50%', overflow: 'auto', flexShrink: 0 }}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-label={t('tree.knowledge') + ' Beta'}
-        title={t('tree.knowledgeBetaHint')}
-        onClick={filter ? undefined : toggleKnowledge}
-        style={{ ...rowButton, ...rowIndent(0), ...rowBackground(!open && !!libraryPanel), cursor: filter ? 'default' : 'pointer' }}
-      >
-        {filter ? <span style={iconBox} /> : <Chevron open={open} onToggle={toggleKnowledge} />}
-        <span style={iconBox}>{glyph(KNOWLEDGE_ICON)}</span>
-        <span style={{ ...titleStyle, flex: '0 1 auto' }}>{t('tree.knowledge')}</span>
-        <span style={{
-          flexShrink: 0, marginRight: 'auto', padding: '0 5px', borderRadius: 5,
-          fontSize: 10.5, fontWeight: 600, lineHeight: '16px',
-          background: UI_COLORS.selected, color: TREE_BLUE,
-        }}>Beta</span>
-        {library && <span title={sourceName} style={{ ...titleStyle, flex: '0 1 auto', maxWidth: '40%', fontSize: 11, opacity: 0.65 }}>{sourceName}</span>}
-      </button>
+      {/*
+        说明走宿主 Tooltip 而不是原生 title：桌面端（Electron）悬停不弹 title，
+        宿主气泡是普通 DOM，两端表现一致。portal 挂到 body，避免被本区块的
+        overflow:auto 裁掉；整行包住，悬停标题或 Beta 标记都能看到。
+      */}
+      <Tooltip label={t('tree.knowledgeBetaHint')} side="bottom" delayMs={300} maxWidth={320} portal>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={t('tree.knowledge') + ' Beta'}
+          onClick={filter ? undefined : toggleKnowledge}
+          style={{ ...rowButton, ...rowIndent(0), ...rowBackground(!open && !!libraryPanel), cursor: filter ? 'default' : 'pointer' }}
+        >
+          {filter ? <span style={iconBox} /> : <Chevron open={open} onToggle={toggleKnowledge} />}
+          <span style={iconBox}>{glyph(KNOWLEDGE_ICON)}</span>
+          <span style={{ ...titleStyle, flex: '0 1 auto' }}>{t('tree.knowledge')}</span>
+          <span style={{
+            flexShrink: 0, marginRight: 'auto', padding: '0 5px', borderRadius: 5,
+            fontSize: 10.5, fontWeight: 600, lineHeight: '16px',
+            background: UI_COLORS.selected, color: TREE_BLUE,
+          }}>Beta</span>
+          {library && <span title={sourceName} style={{ ...titleStyle, flex: '0 1 auto', maxWidth: '40%', fontSize: 11, opacity: 0.65 }}>{sourceName}</span>}
+        </button>
+      </Tooltip>
       {open && rows.map(({ kind, label, icon }) => {
         const active = libraryPanel?.kind === kind
         const count = kind === 'evidence' ? evidence : error ? undefined : entries.filter(w => w.kind === kind && !w.archived).length
