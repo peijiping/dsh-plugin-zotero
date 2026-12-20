@@ -1,3 +1,4 @@
+import { stopRetrieval } from '../research/retrieval/jobs.js'
 import { knowledgeTools, runKnowledge } from './knowledge-tools.js'
 import type { ApprovalExec } from './approval.js'
 import type { Context } from '@deepseek-ai/cordis'
@@ -73,7 +74,7 @@ export async function readEvidence(name: string, input: unknown) {
 
 export function registerResearchTools(ctx: Context) {
   const service = (ctx as unknown as {tools: ToolsService}).tools
-  const disposers: (() => void)[] = []
+  const disposers: (() => void)[] = [stopRetrieval]
   const dispose = () => disposers.splice(0).forEach(fn => fn())
   try {
     for (const {name, description, properties, required} of [...definitions,...knowledgeTools]) {

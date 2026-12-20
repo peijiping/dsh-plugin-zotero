@@ -144,7 +144,7 @@ export async function listModels(llm?: LlmLike, preferred?: { provider: string; 
   return models
 }
 
-async function generate(
+export async function generate(
   llm: LlmLike | undefined,
   args: Args,
   system: string,

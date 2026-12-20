@@ -2,7 +2,7 @@
  * 插入草稿的文本模板（见设计方案 §3）。
  *
  * 每段文本都带稳定标识（`itemKey` / `collectionKey`），方便模型接着用
- * `mcp__zotero__*` 工具跟进。
+ * `zotero_research_search` 工具跟进。
  */
 
 import { cleanModelText } from './citationOptimization'

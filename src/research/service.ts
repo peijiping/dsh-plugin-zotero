@@ -1,3 +1,4 @@
+import { openRetrieval } from './retrieval/index.js'
 import { matrixLog } from './knowledge.js'
 import { migrateTemplates, noteReceipt, saveTemplates } from './preferences.js'
 import { confirmEvidence } from './confirmEvidence.js'
@@ -34,6 +35,7 @@ export async function researchAction(
   const store = await openStore()
   try {
     switch (args.action) {
+      case 'retrieval-open': return await openRetrieval(store,args,signal)
       case 'templates':
         return migrateTemplates(store,args.legacy)
       case 'templates-save':

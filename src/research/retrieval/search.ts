@@ -1,0 +1,198 @@
+import { semantic } from './semantic.js'
+import type { Runtime } from '../tasks.js'
+import { link, names, page } from '../knowledge.js'
+import { invalid, string, type Args } from '../store.js'
+import { collect, normalize, type Scope, type Member, type Document, type Manifest } from './sources.js'
+import type { Cache } from './store.js'
+
+export type Ref = { paper: Member; doc: string; index: number; quote?: string }
+type Hit = Ref & { score: number; similarity?: number }
+type Run = { hits: Hit[]; coverage: Args; mode: string }
+export function required(x: unknown, max = 500) {
+  return string(x, max) || invalid('请提供非空参数')
+}
+function groups(a: Args) {
+  const q = required(a.question, 2000)
+  const terms = a.termGroups ?? [
+    (q.match(/[a-z0-9]+|[\p{Script=Han}]{2,}/giu) ?? [q]).slice(0, 16).map((t) => t.slice(0, 100)),
+  ]
+  if (!Array.isArray(terms) || !terms.length || terms.length > 12) invalid('请提供 1–12 组检索词')
+  const out = terms.map((g) =>
+    names([...new Set(Array.isArray(g) ? g : [])], 16).map((t) => normalize(required(t, 100))),
+  )
+  if (a.intent === 'counterexample')
+    out.push([
+      '下降',
+      '未显著',
+      '未提高',
+      '无显著',
+      '降低',
+      'decline',
+      'worse',
+      'no significant',
+      'decreased',
+      'failed to',
+    ])
+  return out
+}
+export function detail(c: Cache, ref: Ref) {
+  const { source, chunks } = c.get<Document>('doc', ref.doc)
+  const part = chunks[ref.index]
+  const quote = ref.quote ?? part.text
+  const offset = part.text.indexOf(quote)
+  const start = part.start + offset
+  return {
+    paperKey: ref.paper.key,
+    title: ref.paper.title,
+    ...source,
+    quote,
+    start,
+    end: start + quote.length,
+    before: ((chunks[ref.index - 1]?.text.slice(-300, -100) ?? '') + part.text.slice(0, offset)).slice(-200),
+    after: (part.text.slice(offset + quote.length) + (chunks[ref.index + 1]?.text.slice(100, 300) ?? '')).slice(0, 200),
+  }
+}
+function results(c: Cache, library: string, id: string, a: Args) {
+  const run = c.get<Run>('run', id)
+  const p = page(
+    run.hits.map((h, i) => ({ ...h, citationId: String(i + 1) })),
+    { limit: 12, ...a },
+  )
+  return {
+    ...p,
+    runId: id,
+    coverage: run.coverage,
+    mode: run.mode,
+    items: p.items.map((h) => {
+      const { before, after, ...d } = detail(c, h)
+      return { ...d, citationId: h.citationId, url: link(library, id, { kind: 'passage', citation: h.citationId }) }
+    }),
+  }
+}
+export function citation(c: Cache, id: unknown, citation: unknown) {
+  const r = c.get<Run>('run', id)
+  const key = required(citation)
+  if (!/^[1-9]\d*$/.test(key)) invalid('引用编号无效')
+  const h = r.hits[Number(key) - 1]
+  if (!h) invalid('该引用不属于本次检索')
+  return detail(c, h)
+}
+export async function search(c: Cache, a: Args, r: Runtime) {
+  const signal = r.signal
+  const library = string(a.library)
+  if (a.runId) return results(c, library, string(a.runId), a)
+  const s = c.get<Scope>('scope', a.scopeId)
+  const selected = a.sources === undefined ? s.sources : names(a.sources, 6)
+  if (selected.some((k) => !s.sources.includes(k))) invalid('不能扩大原材料范围')
+  const terms = groups(a)
+  const personalOnly = selected.every((k) => ['note', 'annotationText', 'annotationComment'].includes(k))
+  const all = a.intent === 'allMatches' || (personalOnly && a.mode !== 'hybrid')
+  if (a.intent === 'allMatches' && a.mode === 'hybrid') invalid('全部匹配请使用关键词检索')
+  let engine =
+    a.mode === 'hybrid'
+      ? await semantic(c, r, required(a.question, 2000), s.label, s.members.length, selected)
+      : undefined
+  const vectors: Hit[] = []
+  const hits: Hit[] = []
+  const issues: Args[] = []
+  let scanned = 0,
+    documents = 0
+  const kinds: Record<string, number> = {}
+  for (const paper of s.members) {
+    signal.throwIfAborted()
+    let m: Manifest
+    try {
+      m = await collect(c, paper, selected, signal)
+    } catch (e) {
+      signal.throwIfAborted()
+      issues.push({ key: paper.key, error: e instanceof Error ? e.message : '读取失败' })
+      continue
+    }
+    scanned++
+    if (m.warnings.length) issues.push({ key: paper.key, ...m, ids: undefined })
+    const local: Hit[] = []
+    const related: Hit[] = []
+    const pairs = new Map<string, string[]>()
+    const annotationFor = new Map<string, string>()
+    for (const doc of m.ids) {
+      const { source, chunks } = c.get<Document>('doc', doc)
+      if (source.kind.startsWith('annotation')) {
+        annotationFor.set(doc, source.key)
+        pairs.set(source.key, [...(pairs.get(source.key) ?? []), doc])
+      }
+      documents++
+      kinds[source.kind] = (kinds[source.kind] ?? 0) + 1
+      if (engine) {
+        try {
+          const scores = await engine.scores(
+            doc,
+            chunks.map((v) => v.text),
+          )
+          scores.forEach((similarity, index) => related.push({ paper, doc, index, score: 0, similarity }))
+        } catch {
+          signal.throwIfAborted()
+          engine = undefined
+        }
+      }
+      chunks.forEach(({ normalized }, index) => {
+        const matches = terms.map((g) => g.some((t) => normalized.includes(t)))
+        if (!(a.intent === 'counterexample' ? matches.slice(0, -1) : matches).some(Boolean)) return
+        const score =
+          matches.filter(Boolean).length +
+          (source.kind === 'annotationComment' ? 0.6 : 0) +
+          (a.intent === 'counterexample' && matches.at(-1) ? 3 : 0)
+        local.push({ paper, doc, index, score })
+      })
+    }
+    if (engine) vectors.push(...related.sort((a, b) => b.similarity! - a.similarity!).slice(0, 3))
+    const matched = new Set(local.map((h) => h.doc))
+    for (const match of [...local]) {
+      for (const doc of pairs.get(annotationFor.get(match.doc) ?? '') ?? []) {
+        if (matched.has(doc)) continue
+        matched.add(doc)
+        local.push({ paper, doc, index: 0, score: match.score + 0.1 })
+      }
+    }
+    local.sort((x, y) => y.score - x.score)
+    if (all) hits.push(...local)
+    else hits.push(...local.slice(0, 3))
+  }
+  signal.throwIfAborted()
+  hits.sort((x, y) => y.score - x.score)
+  if (engine) {
+    const fused = new Map<string, Hit>()
+    for (const list of [hits, vectors.sort((a, b) => b.similarity! - a.similarity!)]) {
+      list.slice(0, 50).forEach((h, i) => {
+        const key = h.doc + ':' + h.index
+        const old = fused.get(key)
+        fused.set(key, { ...h, score: (old?.score ?? 0) + 1 / (61 + i) })
+      })
+    }
+    const perPaper = new Map<string, number>()
+    hits.length = 0
+    for (const h of [...fused.values()].sort((a, b) => b.score - a.score)) {
+      const n = perPaper.get(h.paper.key) ?? 0
+      if (n < 3) {
+        hits.push(h)
+        perPaper.set(h.paper.key, n + 1)
+      }
+    }
+  }
+  const coverage = {
+    embedding: engine ? { model: engine.model, dimension: engine.dimension } : undefined,
+    perPaperLimit: all ? null : 3,
+    members: s.members.length,
+    scanned,
+    documents,
+    kinds,
+    matched: new Set(hits.map((h) => h.paper.key)).size,
+    issueCount: issues.length,
+    issues: issues.slice(0, 20),
+    terms,
+    warning:
+      '仅检索候选，不能据此推断比例。笔记与评论作者未经核实。' +
+      (a.mode === 'hybrid' && !engine ? '语义服务未配置或不可用，使用关键词。' : ''),
+  }
+  const id = c.put('run', { hits, coverage, mode: engine ? 'hybrid' : 'keyword' })
+  return results(c, library, id, a)
+}

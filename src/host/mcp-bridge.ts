@@ -99,6 +99,8 @@ function descriptionFor(tool: McpToolInfo): string {
   if (tool.name === 'write_item') parts.push(WRITE_ITEM_HINT)
   if (tool.name === 'add_by_identifier') parts.push(IDENTIFIER_HINT)
 
+  if (/search|collection_items|fulltext|annotations|list_items/i.test(tool.name) && !WRITE_TOOL_RE.test(tool.name))
+    parts.push('文库检索、回查原文、逐篇统计优先使用 zotero_research_search 和配套研究工具。不得通过 MCP 扩大已指定范围或绕过用户授权。')
   const base = tool.description ?? ''
   if (parts.length === 0) return base
   return `${parts.join('\n\n')}\n\n${base}`

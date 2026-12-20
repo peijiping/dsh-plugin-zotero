@@ -74,6 +74,8 @@ let viewerCssPromise: Promise<string> | null = null
 function loadViewerCss(): Promise<string> {
   viewerCssPromise ??= fetch(`${PDF_ASSET_BASE}pdf_viewer.css`)
     .then((response) => (response.ok ? response.text() : ''))
+    // Injected styles resolve relative image URLs against the host document.
+    .then(css => css.replace(/url\((["']?)images\//g, `url($1${PDF_ASSET_BASE}images/`))
     .catch(() => '')
   return viewerCssPromise
 }

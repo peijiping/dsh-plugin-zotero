@@ -138,7 +138,7 @@ export async function resolvePapers(a: Args, session: string, signal: AbortSigna
       let offset = 0
       while (true) {
         signal.throwIfAborted()
-        const params = { collectionKey, q, qmode: 'fields' as const, tags, limit: 100, offset }
+        const params = { collectionKey, q, qmode: 'fields' as const, tags, tagMode:a.tagMode==='any'?'any' as const:'all' as const, limit: 100, offset }
         if (search && tags.length) invalid('已保存搜索请单独选择，不叠加标签')
         const batch = search ? await listSavedSearchItems(search, params) : await listItems(params)
         for (const { key, title, year, creators, itemType } of batch.items)

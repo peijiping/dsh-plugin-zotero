@@ -15,6 +15,7 @@
 
 import { createElement, useEffect, type ComponentType, type ReactElement } from 'react'
 
+import { showRetrieval, closeRetrieval } from './research/retrieval'
 import { GuideIcon } from './GuideIcon'
 import {
   createHistoryRefNode,
@@ -237,6 +238,11 @@ export function apply(ctx: ClientContext): void {
         const params = new URL(href).searchParams
         const session=ctx.sidebarRight.mounted?.getSnapshot()
         if(!params.get('id') || !/^(?:group:\d{1,15})?$/.test(params.get('library')??'')) return
+        if (['survey','passage','surveyEvidence'].includes(params.get('kind')??'')) {
+          const request=++evidenceRequest
+          void showRetrieval(params,session,()=>request===evidenceRequest && session===ctx.sidebarRight.mounted?.getSnapshot(),openEvidence)
+          return
+        }
         ctx.sidebarRight.openTab?.('zotero')
         let attempts=0
         const send=()=>{
@@ -272,6 +278,7 @@ export function apply(ctx: ClientContext): void {
     document.addEventListener('click', onEvidenceClick, true)
     document.addEventListener('auxclick', onEvidenceClick, true)
     return () => {
+      closeRetrieval()
       disposeNoteLinks()
       document.removeEventListener(OPEN_SAVED, onSaved)
       document.removeEventListener(NOTE_EVIDENCE_EVENT, onNoteEvidence)

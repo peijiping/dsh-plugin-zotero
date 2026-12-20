@@ -994,8 +994,10 @@ export async function listSavedSearchItems(
 }
 
 /** 全量分类（扁平，含 parentCollection 与 numItems）。 */
-export async function listCollections(): Promise<ZoteroCollection[]> {
-  const { body } = await requestJson<RawItem[]>(`${libraryBase()}/collections?limit=1000`)
+export async function listCollections(strict=false): Promise<ZoteroCollection[]> {
+  const { body,total } = await requestJson<RawItem[]>(`${libraryBase()}/collections?limit=1000`)
+  if(strict&&(!Array.isArray(body)||total!==null&&body.length!==total||total===null&&body.length>=1000))
+    throw new ZoteroError('bad_request','分类清单不完整，请选择单个分类')
   if (!Array.isArray(body)) return []
   return body.map((raw) => {
     const data = (raw.data ?? {}) as RawItemData & { parentCollection?: string | false } & { name?: string }
@@ -2155,10 +2157,79 @@ export async function readResearchItem(key: string) {
     throw new ZoteroError('bad_request', '来源已删除或条目不匹配')
   }
   return {
-    key, parent: parentKeyOf(raw), type: data.itemType, version: versionOf(raw),
+    key, parent: parentKeyOf(raw), type: data.itemType, version: versionOf(raw), date:data.date??'',
     uri: itemURIFromLinks(raw.links), title: data.title || data.filename || '',
     abstract: data.abstractNote ?? '',
     note: data.itemType === 'note' ? toPlainText(sanitizeNoteHtml(data.note ?? '')) : '',
     annotation: data.itemType === 'annotation' ? toAnnotation(raw) : null,
   }
+}
+
+// Retrieval must distinguish an exhausted list from a partial response.
+export async function retrievalPages(
+  options: {
+    collectionKey?: string
+    savedSearch?: string
+    tags?: string[]
+    tagMode?: 'any' | 'all'
+    parent?: string
+    type?: 'annotation' | 'note'
+  },
+  signal: AbortSignal,
+) {
+  const { parent, type, savedSearch } = options
+  const { base, params } = itemListQuery({ ...options, offset: 0, limit: 100 })
+  const path = parent
+    ? `${libraryBase()}/items/${encode(parent)}/children`
+    : savedSearch
+      ? `${libraryBase()}/searches/${encode(savedSearch)}/items`
+      : type === 'note'
+        ? `${libraryBase()}/items`
+        : base
+  if (type) params.set('itemType', type)
+  const rows: RawItem[] = []
+  const seen = new Set<string>()
+  let expected: number | null = null
+  let version: string | null = null
+  while (true) {
+    signal.throwIfAborted()
+    params.set('start', String(rows.length))
+    const response = await request(path + '?' + params)
+    const batch = (await response.json()) as RawItem[]
+    const total = response.headers.get('Total-Results')
+    const revision = response.headers.get('Last-Modified-Version')
+    if (
+      !Array.isArray(batch) ||
+      (total !== null && !/^\d+$/.test(total)) ||
+      (expected !== null && Number(total) !== expected) ||
+      (version && revision !== version)
+    )
+      throw new ZoteroError('bad_request', '分页期间文库变化，请重新检索')
+    version = revision
+    expected = total === null ? null : Number(total)
+    for (const raw of batch) {
+      if (!raw.key || !raw.data?.itemType || seen.has(raw.key) || (parent && parentKeyOf(raw) !== parent))
+        throw new ZoteroError('bad_request', '条目重复或归属异常，请刷新文库')
+      seen.add(raw.key)
+      rows.push(raw)
+    }
+    if (rows.length === expected || (!batch.length && expected === null)) break
+    if (!batch.length || (expected !== null && rows.length > expected))
+      throw new ZoteroError('bad_request', '文库分页不完整，请刷新后重试')
+  }
+  return rows.map((raw) => ({
+    key: raw.key,
+    parent: parentKeyOf(raw),
+    type: raw.data!.itemType!,
+    title: raw.data!.title || raw.data!.filename || '',
+    date: raw.data!.date || '',
+    mime: raw.data!.contentType,
+    version: versionOf(raw),
+    note: raw.data!.itemType === 'note' ? toPlainText(sanitizeNoteHtml(raw.data!.note ?? '')) : '',
+    annotation: raw.data!.itemType === 'annotation' ? toAnnotation(raw) : null,
+  }))
+}
+
+export async function checkRetrievalAccess() {
+  if (currentLibrary()) await requestJson<RawItem[]>(`${libraryBase()}/items/top?limit=1`)
 }
