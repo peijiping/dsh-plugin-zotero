@@ -83,7 +83,8 @@ async function collections() {
 }
 export async function resolvePapers(a: Args, session: string, signal: AbortSignal) {
   const view = a.current ? currentView(session, string(a.library ?? ''), string(a.current)) : undefined
-  if (view && (!Array.isArray(view.keys) || !view.keys.length)) invalid('当前没有选中文献，请先在本会话选择')
+  if (view && (!Array.isArray(view.keys) || !view.keys.length))
+    invalid('当前没有选中文献：请询问用户是先勾选条目，还是改查整个文库；不要用当前分类代替选中，也不要擅自改为整库')
   const keys = names(view?.keys ?? a.paperKeys).map(itemKey)
   const papers = new Map<string, Paper>()
   const tags = names(a.tags, 50)
@@ -166,10 +167,20 @@ export async function searchKnowledge(s: Store, a: Args, session: string, signal
     return {
       panels: context(session)
         .filter((v) => v.library === s.library)
-        .map(({ templates, ...panel }) => ({
-          ...panel,
-          templates: Array.isArray(templates) ? templates.map((t) => t.name) : undefined,
-        })),
+        .map(({ templates, ...panel }) => {
+          const keys = Array.isArray(panel.keys) ? panel.keys : []
+          return {
+            ...panel,
+            ...(panel.type === 'selection'
+              ? {
+                  selectedCount: keys.length,
+                  selectionHint:
+                    'selectedCount 与 keys 只统计右侧文献列表中逐条勾选的条目；collection 只是当前浏览分类的键，不代表已选文献。用户明确说“选中的文献”且 selectedCount=0 时，先问一句：请先勾选条目，还是改查整个文库；不得擅自改用 collection 或整库。未提到选中范围时直接按默认整库检索，不要追问范围。',
+                }
+              : {}),
+            templates: Array.isArray(templates) ? templates.map((t) => t.name) : undefined,
+          }
+        }),
       personalTemplates: templates(s).map(t=>t.name),
       builtins: builtins.filter((t) => t.columns).map((t) => t.name),
       access: normalizeResearchAccess(getSettings().researchAccess),
@@ -184,18 +195,24 @@ export async function searchKnowledge(s: Store, a: Args, session: string, signal
     return { ...page(papers, a), unknownYear }
   }
   if (a.kind === 'evidence') {
-    const result = s.list({ ...a, kind: undefined })
+    // 已保存证据的唯一检索实现：evidenceKind 对应证据类型，field 是旧版 tag 别名。
+    const tag = a.tag ?? a.field
+    const result = s.list({ ...a, tag, kind: a.evidenceKind })
     return {
       ...result,
-      total: a.tag ? (result.counts.find((v) => v.name === a.tag)?.count ?? 0) : result.total,
-      items: result.items.map(({ id, title, versionNumber: rev, status, quote, paperKey, tags }) => ({
+      library: s.library,
+      total: tag ? (result.counts.find((v) => v.name === tag)?.count ?? 0) : result.total,
+      items: result.items.map(({ id, title, versionNumber: rev, kind, status, quote, paperKey, tags, field }) => ({
         id,
-        title,
         rev,
+        versionNumber: rev,
+        title,
+        kind,
         status,
         excerpt: quote.slice(0, 160),
         paperKey,
         tags,
+        field,
         url: link(s.library, id, { kind: 'evidence' }),
       })),
     }

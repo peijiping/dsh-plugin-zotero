@@ -97,11 +97,30 @@ test('SQLite 证据、模型读取和原文复核', async t => {
   await assert.rejects(request('edit',{id,expectedVersion:1,status:'rejected'}),/已更新/)
   const tools = new Map()
   const dispose = registerResearchTools({tools:{register(def){tools.set(def.name,def);return () => tools.delete(def.name)}}})
-  const result = await tools.get('zotero_search_evidence').execute({field:'有效性',status:'confirmed',query:'研究'})
-  assert.equal(JSON.parse(result.content[0].text).items[0].id,id)
-  const data = await readEvidence('zotero_extract_evidence',{ids:[id],fields:['quote','judgment']})
-  assert.equal(data[0].quote,'target')
-  assert.equal(data[0].judgment,'重要')
+  const result = await tools.get('zotero_research_search').execute({
+    kind: 'evidence',
+    field: '有效性',
+    status: 'confirmed',
+    query: '研究',
+  })
+  const searched = JSON.parse(result.content[0].text)
+  const item = searched.items[0]
+  assert.equal(item.id, id)
+  for (const key of ['rev', 'versionNumber', 'title', 'kind', 'status', 'excerpt', 'paperKey', 'tags', 'url'])
+    assert.ok(key in item, key)
+  assert.equal(searched.library, '')
+  assert.match(item.url, /kind=evidence/)
+  // 带 evidenceKind/tag 与不带筛选返回同一种条目字段集合，可传 field 也不再换结构
+  const byTag = JSON.parse(
+    (await tools.get('zotero_research_search').execute({ kind: 'evidence', evidenceKind: 'selection' })).content[0].text,
+  )
+  assert.ok(byTag.items.length > 0)
+  assert.deepEqual(Object.keys(byTag.items[0]).sort(), Object.keys(item).sort())
+  const data = await readEvidence('zotero_extract_evidence', { ids: [id], fields: ['quote', 'judgment'] })
+  assert.equal(data[0].quote, 'target')
+  assert.equal(data[0].judgment, '重要')
+  assert.equal(data[0].rev, data[0].versionNumber)
+  assert.match(data[0].url, /kind=evidence/)
   assert.ok(!('before' in data[0]))
   await assert.rejects(readEvidence('zotero_extract_evidence',{ids:[id],library:'group:7'}))
   await assert.rejects(readEvidence('zotero_extract_evidence',{ids:[id],fields:['__proto__']}))

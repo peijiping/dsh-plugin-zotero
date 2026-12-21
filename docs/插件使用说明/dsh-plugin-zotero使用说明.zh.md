@@ -9,7 +9,7 @@
 | 半边 | 能力 | 通道 |
 |---|---|---|
 | **人侧面板** | 浏览 Zotero 文献库（分类树 / 条目详情 / PDF 全文），把引用写进会话草稿；划词翻译（免密钥 Bing / DeepSeek 精翻，原文 / 译文左右对照、自动中英互译）；正文截图加入对话（微信式框选，图片 + 出处同条发送）；开启写权限后还能就地改标注与笔记 | 插件在 DSH 宿主 web server 上自注册的 `/dsh-zotero/api/*` 路由（翻译请求也由 Host 代理外发，webview 直连会被 CORS 挡） |
-| **模型侧** | 检索、精读、按需操作文库与本地知识库 | 桥接本机 Zotero 集成 MCP（`http://127.0.0.1:23120/mcp`），工具名 `mcp__zotero__*`；标注与笔记另用插件自带的 `zotero_*` 工具；本地知识库用 `zotero_research_*` 工具 |
+| **模型侧** | 检索、精读、按需操作文库与本地知识库 | 插件注册固定业务工具：`zotero_research_*` 科研工具、`zotero_library` / `zotero_citation` 只读工具；开启写入后提供 `zotero_collection` / `zotero_item` / `zotero_tag` / `zotero_import` / `zotero_note` / `zotero_annotation`。核心读写走本地 API 与插件知识库，集成 MCP（`http://127.0.0.1:23120/mcp`）只作内部适配器 |
 
 两条通道互不依赖：MCP 没起，面板照常用；Zotero 没开，模型工具自然也不可用。
 
@@ -95,7 +95,7 @@ curl -i http://127.0.0.1:23119/api/users/0/collections | head -1
 
 **它和目录浮层是同一套窗口行为**：画在右栏外侧（不挡正文）、按住标题栏拖位置、拖右下角改大小、标题栏右上角有图钉（钉住后点别处不收，`Esc` 与再点 `i` 仍关）。**拖到窗口最上面、压住对话头部那一行也不会变成拖整个 DSH 窗口**——浮层自己声明了窗口拖拽豁免（`data-window-drag-exclude`），任何位置按住标题栏动的都只是浮层。摆法同样**按条目各记一份**，换一篇文献就是另一套位置；没动过的条目落在贴着右栏左边界的初始位（宽 360、最小 280×240）。
 
-**工具条上 `Zotero` 按钮左边的「刷新」是页面级刷新**：点一下重读这条文献的整份详情（信息浮层里六块 + 页面上的高亮标注一起更新），专门用来同步**外部改动**——模型通过 `zotero_create_note` 之类的工具写入的笔记、在 Zotero 客户端里划的高亮或改过的元数据。Zotero 本地 API / 集成 MCP 都不推送变更通知，详情是打开条目 tab 时取的一份快照，外部写完不会自己变，也不必为此重开 tab。按钮放在页面层级而不是信息浮层里，是因为刷新同时影响页面上的标注，浮层收着时也应该能点。
+**工具条上 `Zotero` 按钮左边的「刷新」是页面级刷新**：点一下重读这条文献的整份详情（信息浮层里六块 + 页面上的高亮标注一起更新），专门用来同步**外部改动**——模型通过 `zotero_note` 之类的工具写入的笔记、在 Zotero 客户端里划的高亮或改过的元数据。Zotero 本地 API / 集成 MCP 都不推送变更通知，详情是打开条目 tab 时取的一份快照，外部写完不会自己变，也不必为此重开 tab。按钮放在页面层级而不是信息浮层里，是因为刷新同时影响页面上的标注，浮层收着时也应该能点。
 
 刷新期间图标旋转、按钮禁用，「正在刷新…」改为悬浮提示（按钮文案与宽度保持不变，工具条里的页码与标题不会被推得跳一下），完成提示「已刷新」；失败只给提示，不清空已有内容。**刷新不会把当前页重开一次**：标注覆盖层按新的标注数组重画，PDF 页面画布、文本层、缩放、滚动位置、阅读位置、当前附件、目录与浮层开合全部保留；网页快照也只是把新标注列表发给 iframe。只有外部替换了 PDF 附件文件本身才需要重载渲染器，那是另一回事。面板内自己做的写操作（新建 / 编辑 / 删除笔记与标注）存完会自动重取，不用再点。
 
@@ -355,7 +355,7 @@ PDF、网页快照、纯文本 / 笔记正文都能用，入口在**划选后弹
 
 分类树是**按需拉取**的：根节点展开**不再平铺全库条目**——这些条目本就挂在各分类下，平铺会造成重复显示；只有展开某个分类 / 虚拟分类时才去取它下面的条目（上限 200 条）。
 
-> 状态点「模型工具可用」只是对 23120 做端口探活，**不代表当前会话真的挂上了 `mcp__zotero__*` 工具**。真正的工具列表由模型侧会话决定。
+> 状态点「模型工具可用」只是对 23120 做端口探活，**不代表当前会话真的挂上了 `zotero_*` 工具**；工具入口独立于 MCP 在线状态，真正能否调用以模型侧会话和调用时的权限复核为准。
 
 面板正文会被**每个会话各挂一份**：分类树、搜索词、选中的条目放在模块级单例里，所以各会话看到的是同一块面板；但右侧栏的展开状态与标签页是**按会话**存的，所以新建或切换会话后需要**重新打开一次**面板。
 
@@ -393,8 +393,8 @@ PDF、网页快照、纯文本 / 笔记正文都能用，入口在**划选后弹
 十条行为约定：
 
 1. **草稿里只有一枚引用胶囊，不自动发送，不抢焦点**。胶囊显示为文件图标 + 摘录开头的短标签（约 40 字，鼠标悬停可看这段标签的完整文字）；上表那些完整文本是在**点发送那一刻**才展开给模型的，所以连着加几条摘录也不会把输入框堆满。插完还能继续改草稿、删胶囊。
-2. 九种文本都带 `itemKey` / `collectionKey`——插完可以直接让模型用 `mcp__zotero__*` 接着操作同一批文献（例如「把上面这些条目加进 XXX 分类」）。
-3. 摘录**保留原始措辞**，不做改写；它的 `itemKey`、标题、原文都定格在胶囊里，重开 DSH 或换会话后照样能展开，发送时不依赖 Zotero 在线（其余六种引用会在发送时现取文库数据）。单段摘录上限 4000 字，超限时提示缩小选区或改用条目引用，不会静默截断。超过 50 条的目录只列前 50 条并注明，完整清单提示模型用 `mcp__zotero__get_collection_items` 取。
+2. 九种文本都带 `itemKey` / `collectionKey`——插完可以直接让模型用 `zotero_*` 业务工具接着操作同一批文献（例如「把上面这些条目加进 XXX 分类」）。
+3. 摘录**保留原始措辞**，不做改写；它的 `itemKey`、标题、原文都定格在胶囊里，重开 DSH 或换会话后照样能展开，发送时不依赖 Zotero 在线（其余六种引用会在发送时现取文库数据）。单段摘录上限 4000 字，超限时提示缩小选区或改用条目引用，不会静默截断。超过 50 条的目录只列前 50 条并注明，完整清单提示模型用 `zotero_research_read(kind=members)` 取。
 4. 标注的原文会顺手清掉 PDF 抽取插进汉字之间的空格；评论里的加粗 / 斜体等字面量标签会被剥成纯文本。
 5. 笔记正文按 HTML 结构转纯文本：段落 / 引用块 / 列表各自分行，列表项加 `- `，标签与 HTML 实体（`&amp;` 等）解码成字符，图片等无文字内容不占位。
 6. **翻译引用**是「原文 + 当下这版译文」的定格：之后重新翻译不会改写已插入的胶囊；它的长度上限按两段合计算（合计 4000 字）。
@@ -417,74 +417,66 @@ PDF、网页快照、纯文本 / 笔记正文都能用，入口在**划选后弹
 | 当前模型不支持图片，请切换模型后重发 | 模型没有读图能力（如 `deepseek-v4-pro`），换支持图片的模型 |
 | 宿主图片附件通道暂不可用，无法把截图加入对话 | 面板拿不到宿主的会话服务，通常重启 DSH 后恢复 |
 
-## 5. MCP 集成：权限边界与写操作提醒
+## 5. 模型侧工具：MCP 适配、权限边界与写操作提醒
 
-模型侧工具由**插件自己**桥接（`src/host/mcp-bridge.ts`）：直连本机 Zotero 集成 MCP（地址取自配置字段 `mcpUrl`，默认 `http://127.0.0.1:23120/mcp`），按配置里的 `disabledMcpTools` 过滤后，以 `mcp__zotero__<原始名>` 注册给模型。[cordis.patch.yml](../../cordis.patch.yml) **不再**插入 `@deepseek-ai/dsh-mcp-client` —— 官方 MCP 客户端不支持按工具开关，且同 `serverName` 会与自注册工具重名冲突。
+模型侧工具由**插件自己**注册（`src/host/mcp-bridge.ts`、`src/host/write-tools.ts` 等），不再以 `mcp__zotero__<原始名>` 暴露集成 MCP 的底层工具。集成 MCP（地址取自 `mcpUrl`，默认 `http://127.0.0.1:23120/mcp`）只作为 Host 适配器的内部能力来源，按固定映射调用；`cordis.patch.yml` **不再**插入 `@deepseek-ai/dsh-mcp-client`。模型看到的固定入口为：
 
-服务端细节见 [Zotero集成MCP服务参考.md](../Zotero文档/Zotero集成MCP服务参考.md)。本机实测暴露 **25 个工具**。
-
-### ⚠️ 权限边界：这些工具里有写操作
-
-写能力有两处，都要单独收：**集成 MCP 的 25 个工具里有 10 个写工具**（下面这张表），以及**插件自有的 5 个标注 / 笔记工具**（只在「Zotero 写权限」打开时才注册）。
-
-| 工具 | 作用 |
+| 入口 | 作用 |
 |---|---|
-| `write_item` | 新建条目（`create`）/ 把本地文件导入为附件（`import`）/ 重挂附件（`reparent`） |
-| `write_note` | 新建 / 更新 / 追加笔记 |
-| `write_tag` | 加 / 删 / 替换标签 |
-| `write_metadata` | 改条目元数据字段与作者 |
-| `add_by_identifier` | 按 DOI / arXiv / ISBN / PMID 批量入库（走 Zotero 自带解析器） |
-| `create_collection` | 新建分类 |
-| `update_collection` | 改名 / 改父分类 |
-| `delete_collection` | **删除分类** |
-| `add_items_to_collection` | 把条目加进分类 |
-| `remove_items_from_collection` | 把条目移出分类 |
+| `zotero_research_search` / `zotero_research_read` | 科研检索、逐篇统计、知识库读写与原文回查；底层 MCP 的高级检索 / 读取以对应 `kind` + `options` 使用 |
+| `zotero_research_plan` / `run` / `task` / `apply` / `import` / `export` | 知识库规划、执行、进度、采纳与导入导出 |
+| `zotero_library` / `zotero_citation` | 只读：文库与分类结构、引用格式化与文献导出（MCP） |
+| `zotero_collection` / `zotero_item` / `zotero_tag` / `zotero_import` | 打开「允许写入 Zotero」后注册：分类、条目、标签与按标识符导入（MCP） |
+| `zotero_note` / `zotero_annotation` | 打开「允许写入 Zotero」后注册：笔记全套操作、修改或删除已有标注 |
 
-也就是说，**模型可以在你不知情的情况下改动文库**。删分类与改归属是不可逆的结构变更（`delete_collection` 尤其在模型理解错分类名时危险）。
+服务端细节见 [Zotero集成MCP服务参考.md](../Zotero文档/Zotero集成MCP服务参考.md)。本机实测 29 个底层能力全部映射到上述入口；未映射的未知能力不会自动向模型开放。
+
+### ⚠️ 权限边界：这些入口里有写操作
+
+写能力有几道相互独立的闸门：
+
+- **「允许写入 Zotero」总开关**：关闭时不注册 `zotero_collection / item / tag / import / note / annotation`，本地 API 与 MCP 写入口同时不可用，面板里的写操作也一起消失。
+- **集成 MCP 单项开关**（设置页「MCP 能力与模型工具映射」）：按底层能力逐个禁用对应的 MCP 通道；关闭某一项不会影响本地 API 与知识库。普通笔记的本地 API 写入仍由总开关控制（关掉 `write_note` 只拦住经 MCP 的追加、独立创建、指定 `tags` / `libraryID` 的笔记）。
+- **Zotero 端授权**：本地 API 写入要先在设置页点「授权 Zotero 写权限」；MCP 写入还需要在 Zotero 的 MCP 插件中开启「允许写操作」。群组文库只读。
+
+改动文库的 MCP 能力共 10 个，都经上述入口调用：`write_item`（create / reparent / import）、`write_note`（create / update / append）、`write_tag`、`write_metadata`、`add_by_identifier`、`create_collection`、`update_collection`、`delete_collection`、`add_items_to_collection`、`remove_items_from_collection`。
 
 ### 破坏性操作会先弹审批卡片
 
-会删东西的工具（`delete_collection` / `remove_items_from_collection` / `trash_item`，以及插件自带的 `zotero_delete_note` / `zotero_delete_annotation`）执行前一律先走宿主的审批通道：在对话框输入区上方弹出确认卡片，列出即将操作的条目 / 分类 key，只有你点「允许这一次」才继续；「拒绝」或「取消」就整条中止，Zotero 一点没动。
+会删东西的操作（`delete_collection` / `remove_items_from_collection` / `trash_item`，以及 `zotero_note(action=delete)` / `zotero_annotation(action=delete)`）执行前一律先走宿主的审批通道：在对话框输入区上方弹出确认卡片，写明操作后果（移入回收站可恢复 / 删除分类结构不可恢复、条目保留 / 移出分类条目仍留文库）与目标条目 / 分类 key，只有你点「允许这一次」才继续；「拒绝」或「取消」就整条中止，Zotero 一点没动。其余写操作不弹审批，但仍受总开关、单项开关与 Zotero 端授权约束。
 
-审批是 **fail closed** 的：宿主没装配审批服务、工具调用没带 agent、或审批服务返回任何非放行的结果，都会中止执行并给出一句人话原因，绝不「审批失败就照删」。卡片默认还会展示这次调用的完整参数，核对成本比事后翻回收站低得多。
+审批是 **fail closed** 的：宿主没装配审批服务、工具调用没带 agent、或审批服务返回任何非放行的结果，都会中止执行并给出一句人话原因，绝不「审批失败就照删」。审批通过后还会复核写入开关、单项开关与 MCP 地址，被关掉就不执行。
 
-> 破坏性工具里只有 `remove_items_from_collection` 是「移出分类」——条目仍留在文库，只是不再归属该分类；真正进回收站的是 `trash_item`（可恢复）与 `delete_collection`（分类连同其结构一起消失，条目本身留下）。
+### 为什么写操作优先走 MCP
 
-### 为什么写操作要优先走 MCP
-
-这些写工具在 Zotero 进程内直接改库，不经过本地 API，**不会触发 Zotero 的「本地 API 授权」弹窗**。
-
-反过来说，如果让模型用 shell/curl 直接打 `127.0.0.1:23119` 的写接口，就必须先 `POST /api/local/authorize` 换 key，而这个端点有两个坑：
+这些写操作在 Zotero 进程内直接改库，不经过本地 API，**不会触发 Zotero 的「本地 API 授权」弹窗**。如果让模型用 shell/curl 直接打 `127.0.0.1:23119` 的写接口，就必须先 `POST /api/local/authorize` 换 key，而这个端点有两个坑：
 
 1. **每次调用都会弹一次授权框**，它不会按应用名复用已有授权；
 2. 用户点「允许」拿到的 key 是**一次性**的，首个写请求就被 Zotero 删除；只有点「始终允许」才是长期 key。
 
-这就是「每写一次就要点一次允许」的根源。为此插件在 [mcp-bridge.ts](../../src/host/mcp-bridge.ts) 里给所有写工具的描述统一注入了「首选写通道」引导语，并把高频场景直接写进提示：
+为此插件在写入口的描述里统一注明「不要改用 shell/curl，也不要换通道重放」，并把高频场景写进提示：
 
-- **导入本地文件挂到某条目下**：`write_item` + `action: "import"` + `filePath` + `parentItemKey`，一次调用完成；
-- **按 DOI / arXiv / ISBN / PMID 入库**：`add_by_identifier`，元数据由 Zotero 解析器生成，比手填准。
+- **导入本地文件挂到某条目下**：`zotero_item(action=importFile, filePath, parentItemKey)`，一次调用完成；
+- **按 DOI / arXiv / ISBN / PMID 入库**：`zotero_import(action=identifiers, identifiers=[...])`，元数据由 Zotero 解析器生成，比手填准。
 
 建议：
 
 - 默认全开可以接受——多数调用是读工具，写工具偶尔很有用（比如「把刚找的文献收进 DRG 分类」）。
-- 想收紧成纯只读：把「设置 → Zotero文献库」里「MCP 工具」区的 10 个写工具关掉，**再把「Zotero 写权限」开关关掉**，两边一起才收得住——前者关掉模型改条目/分类的能力，后者同时摘掉模型的 5 个 `zotero_*` 写工具和面板里的全部写入口。
+- 想收紧成纯只读：把设置页「MCP 能力与模型工具映射」里的写能力关掉，**再把「允许写入 Zotero」开关关掉**，两边一起才收得住。
 - 涉及 `delete_collection` / `remove_items_from_collection` 的请求，建议先让模型列出目标再确认，不要一句话让它删。
 
-### 标注与笔记的写：插件自带的 `zotero_*` 工具
+### 标注与笔记的写：`zotero_note` / `zotero_annotation`
 
-集成 MCP 没有标注与笔记的写工具（`get_annotations` / `search_annotations` 都只读），这两类改动走本地 API，由插件自己注册 5 个工具：
+集成 MCP 没有标注写入能力（`get_annotations` / `search_annotations` 只读），也没有标注删除；笔记方面 MCP 只支持 create / update / append。合并后的入口统一为两个：
 
-| 工具 | 作用 |
+| 入口 | 作用 |
 |---|---|
-| `zotero_create_note` | 在某条目下新建笔记（正文是 HTML） |
-| `zotero_update_note` | 整篇替换笔记正文；含引文 / 标注锚点的也能改，但要把锚点属性原样带回 |
-| `zotero_delete_note` | **硬删**笔记，不进 Zotero 回收站 |
-| `zotero_update_annotation` | 改一条高亮 / 划线的颜色、评论、页码标签、标签，或两者互转 |
-| `zotero_delete_annotation` | **硬删**一条标注，不进回收站 |
+| `zotero_note` | `create` 新建笔记（传 `itemKey` 为子笔记，省略为独立笔记）、`update` 整篇替换正文、`append` 追加、`delete` 删除；更新含引文 / 标注锚点的笔记需把 `data-citation` / `data-annotation` 原样带回 |
+| `zotero_annotation` | `update` 改一条高亮 / 划线的颜色、评论、页码标签、标签或两者互转；`delete` 硬删标注（不进回收站） |
 
-**没有「新建标注」这个工具**，是刻意的：PDF 高亮要写用户空间坐标，那组数只有插件阅读器里的文本层算得准，让模型编坐标只会在库里画出莫名其妙的矩形。要给文字加高亮，请在右侧阅读面板划选后点色块。
+**没有「新建标注」这个入口**，是刻意的：PDF 高亮要写用户空间坐标，那组数只有插件阅读器里的文本层算得准，让模型编坐标只会在库里画出莫名其妙的矩形。要给文字加高亮，请在右侧阅读面板划选后点色块。
 
-这 5 个工具只在「Zotero 写权限」开关打开时注册，关掉即从模型的工具表里消失。它们经本地 API 写库，所以需要一次授权：在「设置 → Zotero文献库」里点「授权 Zotero 写权限」，在 Zotero 弹窗选 **「始终允许」**（选「允许」的 key 用一次就失效）。
+通道选择：普通子笔记的创建 / 更新优先走已授权的本地 API（保留证据编号补链与版本校验）；独立创建、追加、指定 `tags` / `libraryID` 或尚未取得本地授权时走集成 MCP。操作失败不会自动换另一通道重试。两个入口都在「允许写入 Zotero」打开时注册；本地 API 路径需要一次授权，在「设置 → Zotero文献库」里点「授权 Zotero 写权限」，在 Zotero 弹窗选 **「始终允许」**（选「允许」的 key 用一次就失效）。
 
 **「始终允许」的授权只点一次就够**：Zotero 发的长期 key 会被插件存到本机 `~/.dsh/storages/dsh-plugin-zotero/local-api-key.json`（文件权限 `0600`，只在 Host 进程内读写，不进配置表单、不回显给模型、不经 HTTP 暴露）。之后重启 dsh、重启 Zotero 都直接复用，不会再弹框；升级到带本功能的新版本时，插件还会从 Zotero 自己的密钥库（profile 目录的 `localAPIKeys.json`）里**导入**你此前点过的「始终允许」，升级后同样零点击。要撤销授权，在 Zotero 里清除本地 API 授权即可 —— 下一次写入会收到 401，插件随即删掉本地副本并回到「未授权」。
 
@@ -512,7 +504,7 @@ PDF、网页快照、纯文本 / 笔记正文都能用，入口在**划选后弹
 **知识库权限**（第一张卡片）
 
 - 「AI 知识库操作权限」下拉：**只读** / **读写**（默认读写）。读写允许模型新建和修改本地证据、精读卡片与矩阵；批量操作和修改已有数据仍需弹审批卡片，**不授予 Zotero 写入权限**。
-- 模型侧对应 `zotero_research_search / read / export / import / plan / run` 等工具；只读时规划与读取仍可用，写入会被拒绝。
+- 模型侧对应 `zotero_research_search / read / export / import / plan / run / task / apply` 等工具；只读时规划与读取仍可用，写入会被拒绝。
 
 **Zotero 写权限**（第一张卡片）
 
@@ -537,7 +529,7 @@ PDF、网页快照、纯文本 / 笔记正文都能用，入口在**划选后弹
 | 集成 MCP 地址 | `http://127.0.0.1:23120/mcp` | 集成 MCP 探活、工具列表与工具调用 |
 | MCP 探活超时（毫秒） | `800` | TCP 探活集成 MCP 端口超时 |
 
-MCP 卡片下方是 **「MCP 工具」** 小区（淡色二级标题）：现场列出集成 MCP 的全部工具（`mcp__zotero__<原始名>` + 描述），每行右侧一个开关。关掉某个工具后（改动自动保存），模型侧就不再注册它（等价于把它从模型的工具表里摘掉）；「重新读取」按钮可重新拉一次清单。
+MCP 卡片下方是 **「MCP 能力与模型工具映射」** 小区（淡色二级标题）：现场列出集成 MCP 的全部底层能力（原始名 + 映射到的 `zotero_*` 工具与操作 + 描述），每行右侧一个开关。关掉某项只在调用时禁用这条 MCP 通道（改动自动保存，不影响本地 API 与知识库）；未知能力标记为「未接入，模型不可调用」且开关禁用；「重新读取」按钮可重新拉一次清单。
 
 **划词翻译**
 
@@ -599,7 +591,7 @@ MCP 卡片下方是 **「MCP 工具」** 小区（淡色二级标题）：现场
 | `zotero_need_auth` | 写权限开关已开，但本机还没有可用的长期授权（从没授权过，或在 Zotero 里撤销了授权） | 「设置 → Zotero文献库」里点「授权 Zotero 写权限」，弹窗里选 **「始终允许」**；插件会把这次授权存到本机，之后重启不用再点 |
 | `zotero_stale`（412） | 这条标注 / 笔记在你编辑期间被 Zotero 那边改过，版本对不上 | 刷新详情拿到新版本再改，插件不会覆盖对方 |
 | `zotero_denied` | Zotero 弹窗里点了「拒绝」 | 重新点授权按钮并允许 |
-| 删条目 / 删分类报 `cannot get property "approval" without inject` | 1.6.0 的缺陷：审批服务没走 `ctx.get('approval')` 取，cordis 的 Context 代理在属性读取那一刻就抛错，请求根本没到 Zotero（同版本下 `zotero_delete_note` / `zotero_delete_annotation` 也一起坏） | 升级到修好的版本并**完全退出重开 DSH**（Host 改动不会热更）；旧版本期间只能在 Zotero 里手动删 |
+| 删条目 / 删分类报 `cannot get property "approval" without inject` | 1.6.0 的缺陷：审批服务没走 `ctx.get('approval')` 取，cordis 的 Context 代理在属性读取那一刻就抛错，请求根本没到 Zotero（同版本下 `zotero_note(action=delete)` / `zotero_annotation(action=delete)` 也一起坏） | 升级到修好的版本并**完全退出重开 DSH**（Host 改动不会热更）；旧版本期间只能在 Zotero 里手动删 |
 | 审批卡片没弹出、直接报「审批通道不可用」 | 当前部署没有装配宿主审批服务（headless / 被裁过的组合），插件按 fail closed 中止 | 属预期行为；换用完整桌面端，或在 Zotero 里手动完成删除 |
 | `zotero_rate_limited`（429） | 一分钟内申请授权超过 5 次 | 等一分钟再点一次；反复弹框说明第一次没选「始终允许」 |
 | 划选后不出标注色块 | 「Zotero 写权限」开关没开（色块那一排整体不出现），或选区不在 PDF 文本层上 | 打开开关；在 PDF 页面里用鼠标拖选 |

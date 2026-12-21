@@ -6,7 +6,7 @@
  * `persist: false`——它是面板级的，没有真实 itemKey，几何只在本会话内存里，
  * 绝不往 view-state 写假条目键。
  *
- * 内容分 7 个 tab：快速上手 / 精读与理解 / 笔记整理 / 文库管理 / 知识库 /
+ * 内容分 8 个 tab：快速上手 / 智能检索 / 精读与理解 / 笔记整理 / 文库管理 / 知识库 /
  * 截图与标注 / 界面与阅读。每条示例给出入口提示与一段可一键复制的提示词，
  * 纯界面操作只给入口说明、不给「复制」；文案全走 locales.ts（zh/en）。
  *
@@ -48,7 +48,7 @@ const PANEL_MIN_HEIGHT = 300
 /** 「已复制」显示多久后复位。 */
 const COPIED_FEEDBACK_MS = 1400
 
-type TabId = 'start' | 'reading' | 'notes' | 'library' | 'kb' | 'shots' | 'page'
+type TabId = 'start' | 'search' | 'reading' | 'notes' | 'library' | 'kb' | 'shots' | 'page'
 
 interface TabSpec {
   id: TabId
@@ -65,6 +65,7 @@ interface TabSpec {
 
 const TABS: TabSpec[] = [
   { id: 'start', count: 9, withHint: true, footnoteKey: 'help.start.footnote' },
+  { id: 'search', count: 6, withHint: true, footnoteKey: 'help.search.footnote' },
   { id: 'reading', count: 6, withHint: false, hintItems: [4, 6] },
   { id: 'notes', count: 4, withHint: false, hintItems: [4] },
   {
@@ -185,7 +186,7 @@ export function HelpWindow({ t, open, anchorRef, triggerRef, onClose }: Props): 
             })}
           </div>
 
-          <div style={bodyStyle}>
+          <div key={tab.id} style={bodyStyle}>
             <div style={sectionTitleStyle}>{t(`help.${tab.id}.title`)}</div>
             <p style={sectionDescStyle}>{t(`help.${tab.id}.desc`)}</p>
 

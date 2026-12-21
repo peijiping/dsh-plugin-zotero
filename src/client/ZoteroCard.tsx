@@ -124,6 +124,9 @@ const AUTOSAVE_DELAY_MS = 600
 
 /** 集成 MCP 的一个工具（与 Host `McpToolInfo` 对齐）。 */
 interface McpTool {
+  entry?: string
+  actions?: string[]
+  write?: boolean
   name: string
   description: string
 }
@@ -711,18 +714,21 @@ export function ZoteroSettingsSection(props: CardProps): ReactElement {
           </span>
           <Button variant="ghost" size="sm" onClick={() => reloadTools()}>{t('tools.reload')}</Button>
         </div>
+        <div style={HINT_STYLE}>{t('tools.scopeHint')}</div>
         <ul style={TOOL_LIST_STYLE}>
           {tools.tools.map((tool) => {
-            const enabled = !disabledSet.has(tool.name)
+            const enabled = !!tool.entry && !disabledSet.has(tool.name)
             return (
               <li key={tool.name} style={TOOL_ROW_STYLE}>
                 <div style={TOOL_INFO_STYLE}>
-                  <code style={TOOL_NAME_STYLE}>{`mcp__zotero__${tool.name}`}</code>
+                  <code style={TOOL_NAME_STYLE}>{tool.name}</code>
+                  <span style={TOOL_DESC_STYLE}>{tool.entry ? '→ '+tool.entry+' · '+tool.actions?.join(' / ') : t('tools.unmapped')}</span>
+                  {tool.write && state.writeEnabled.text !== 'true' && <span style={TOOL_DESC_STYLE}>{t('tools.readOnly')}</span>}
                   <span style={TOOL_DESC_STYLE}>{tool.description}</span>
                 </div>
                 <Switch
                   checked={enabled}
-                  disabled={locked}
+                  disabled={locked || !tool.entry}
                   label={tpl(t('tools.toggleLabel'), { name: tool.name })}
                   title={enabled ? t('tools.on') : t('tools.off')}
                   onChange={(next) => toggle(tool.name, next)}

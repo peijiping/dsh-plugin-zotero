@@ -4,9 +4,9 @@
 # - 人侧数据通道由 dsh-plugin-zotero 自己在宿主 web server 上注册路由。
 # - 模型侧工具由本插件**自持**：它直连本地 Zotero 集成 MCP
 #   （http://127.0.0.1:23120/mcp，由插件配置字段 `mcpUrl` 决定），
-#   按 `disabledMcpTools` 过滤后以 mcp__zotero__* 注册。
+#   由固定业务入口调用，执行时检查 disabledMcpTools 与写入权限。
 # - 因此这里**不再**插入 `@deepseek-ai/dsh-mcp-client`（它不支持按工具开关，
-#   且同 serverName 会与自注册工具重名冲突）。
+#   且会向模型重复暴露底层工具）。
 - insert:
     - id: dsh-plugin-zotero
       name: dsh-plugin-zotero

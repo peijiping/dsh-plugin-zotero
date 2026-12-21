@@ -4,9 +4,7 @@
  * 做三件事：
  * 1. 把 Zotero 本地 API 包装成只读 HTTP 端点，挂在 DSH 自己的 web server 上
  *    （`/dsh-zotero/api/*`）。
- * 2. 自持集成 MCP 连接，把它的工具按配置过滤后注册进 dsh 工具表（公开名
- *    `mcp__zotero__*`）。dsh 自带的 `dsh-mcp-client` 不支持按工具开关，故
- *    `cordis.patch.yml` 里不再插入 `mcp-zotero` 行，模型侧由本插件负责。
+ * 2. 由插件注册稳定的业务工具，集成 MCP 仅作为内部能力来源。
  * 3. 导出 Schemastery `Config`（逐字段 `.volatile()`），让 dsh「插件」页能
  *    渲染本插件的配置表单；保存后无需重启即生效。
  *
@@ -108,7 +106,7 @@ export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): v
     styleJournalTags: config.styleJournalTags.get(),
   }))
 
-  // 模型侧：自持集成 MCP 连接，按 disabledMcpTools 过滤后注册工具。
+  // 模型侧：工具入口独立于 MCP 在线状态，实际调用时复核权限。
   let bridge: McpToolBridge | undefined
   let writeBridge: ZoteroWriteToolBridge | undefined
   ctx.inject(['tools'], (toolCtx: Context) => {
@@ -126,9 +124,7 @@ export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): v
       },
       'dsh-plugin-zotero: tool bridge',
     )
-    instance.sync().catch((error: unknown) => {
-      console.warn('[dsh-plugin-zotero] 集成 MCP 工具注册失败：', error)
-    })
+    instance.register()
     try {
       writeInstance.sync()
     } catch (error) {

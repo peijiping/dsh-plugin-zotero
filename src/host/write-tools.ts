@@ -1,34 +1,19 @@
-/**
- * 模型侧的写工具（Host 半）。
- *
- * 为什么只有这五个：
- *
- * 1. 集成 MCP 的写工具覆盖条目 / 分类 / 标签 / 标识符，**唯独没有标注与笔记**
- *    （`get_annotations` / `search_annotations` 都是只读）。这两类要写，只有本地
- *    API 这一条通道。
- * 2. 「新建高亮」需要 PDF 用户空间的 `rects`，那组数只有阅读器里的文本层算得准。
- *    让模型自己编坐标，等于在用户库里画莫名其妙的矩形，还删不干净 —— 所以创建
- *    标注只留给面板里的划选，模型侧开放「改既有标注 + 笔记全套」。
- *
- * 版本号来源与面板不同：面板带着自己读到的那份版本去写，模型没有缓存，因此这里
- * 写之前现读一次状态。窗口只有一两个往返，真撞上并发改动就是 412，原样报回让模型
- * 重来，绝不静默覆盖。
- */
-
+/** 本地笔记写入保留证据回链和版本校验，修改标注沿用阅读器的安全约束。 */
 import type { Context } from '@deepseek-ai/cordis'
 
 import { deleteAnnotation, patchAnnotation } from '../zotero/annotation-writes.js'
 import { getAnnotationState, getNoteRaw, ZoteroError } from '../zotero/client.js'
 import { createNote, deleteNote, updateNote } from '../zotero/notes.js'
+import { writeChannelStatus } from '../zotero/write.js'
 import { getSettings } from '../zotero/config.js'
 import { requireApproval, type ApprovalExec, type ApprovalText } from './approval.js'
-import { blocksToText, type ToolsService } from './mcp-bridge.js'
+import { dispatch, toolOutput, type ToolsService } from './mcp-bridge.js'
 import { requireKey } from './router.js'
 import { prepareNoteEvidence, noteEvidenceReport } from './note-evidence.js'
 
 /** 每条写工具描述前面都挂的引导语：授权是一次点击，不是重试能解决的事。 */
 const AUTH_HINT =
-  '[写入 Zotero] 本工具经 Zotero 本地 API 改动用户文库，需要先在该插件「配置」页点「授权 Zotero 写权限」，' +
+  '[写入 Zotero] 本地 API 写入需要先在该插件「配置」页点「授权 Zotero 写权限」，' +
   '并在 Zotero 弹窗里选「始终允许」。若报「尚未取得 Zotero 写权限」，请把这句话转告用户后停下：' +
   '**不要重试**，也不要改用 shell/curl 直打 http://127.0.0.1:23119 —— 那个端点每次申请都弹框，' +
   '而且每分钟只允许 5 次，硬试只会把用户堵在弹窗里。'
@@ -53,9 +38,10 @@ interface WriteToolDefinition {
 /** 给删除工具用的审批文案：把被删的 key 摆到卡片上，让用户核对具体对象。 */
 function deleteApprovalText(label: string, keyField: string, args: unknown): ApprovalText {
   const record = args as Record<string, unknown> | null
-  const key = typeof record === 'object' && record !== null && typeof record[keyField] === 'string'
-    ? record[keyField]
-    : '(未识别)'
+  const key =
+    typeof record === 'object' && record !== null && typeof record[keyField] === 'string'
+      ? record[keyField]
+      : '(未识别)'
   return {
     en: `Delete Zotero ${label} ${key}? Hard delete, cannot be undone.`,
     zh: `即将删除 Zotero ${label} ${key} —— 硬删除，不进回收站、无法撤销。请核对后确认。`,
@@ -176,7 +162,7 @@ const TOOL_DEFINITIONS: WriteToolDefinition[] = [
     parameters: {
       type: 'object',
       properties: {
-        key: stringSchema('标注条目的 key（8 位），可从 `mcp__zotero__get_annotations` 的返回里拿。'),
+        key: stringSchema('标注条目的 key（8 位），可从 `zotero_research_read(kind=annotations)` 的返回里拿。'),
         color: stringSchema('改成哪个色板色值。'),
         comment: stringSchema('评论正文（字面量文本，`<b>` 等标签按字符串存）；传空串表示清除。'),
         type: stringSchema('标注类型，只能在 `highlight` 与 `underline` 之间互转。'),
@@ -238,73 +224,111 @@ const TOOL_DEFINITIONS: WriteToolDefinition[] = [
   },
 ]
 
-/**
- * 本插件自有的写工具注册表。
- *
- * 只在 `writeEnabled` 为真时注册：关掉开关，模型侧就完全看不到这些名字，比让它
- * 调用后吃一句「未开启」更省事。开关是 volatile 配置，改完不重启 dsh，因此靠
- * {@link sync} 在配置卡读状态时对齐一次。
- */
 export class ZoteroWriteToolBridge {
   private disposers: (() => void)[] = []
-  private enabled: boolean | null = null
-
   constructor(private readonly ctx: Context) {}
-
-  /** 按当前开关对齐注册；开关没变时什么都不做，配置卡每次展开都会调它。 */
-  sync(): void {
-    const enabled = getSettings().writeEnabled
-    if (enabled === this.enabled) return
-
-    for (const dispose of this.disposers) dispose()
-    this.disposers = []
-    this.enabled = enabled
-    if (!enabled) return
-
-    const ctx = this.ctx
-    const toolsService = (ctx as unknown as { tools: ToolsService }).tools
-    const next: (() => void)[] = []
+  sync() {
+    if (!getSettings().writeEnabled) {
+      this.dispose()
+      return
+    }
+    if (this.disposers.length) return
+    const service = (this.ctx as unknown as { tools: ToolsService }).tools
     try {
-      for (const tool of TOOL_DEFINITIONS) {
-        next.push(
-          toolsService.register({
-            name: tool.name,
-            description: tool.description,
-            parameters: tool.parameters,
-            output: {
-              schema: {
-                type: 'object',
-                properties: { content: { type: 'array', items: {} } },
-                required: ['content'],
-                additionalProperties: false,
-              },
-              render: (_args: unknown, value: { content: unknown }) => [
-                { type: 'text', text: blocksToText(value.content) },
-              ],
-            },
-            async execute(args: unknown, exec: ApprovalExec): Promise<unknown> {
-              if (tool.approval) {
-                await requireApproval(ctx, exec, tool.name, tool.approval(args))
+      for (const group of ['note', 'annotation'] as const) {
+        const note = group === 'note'
+        const handlers = TOOL_DEFINITIONS.filter((t) => t.name.endsWith('_' + group))
+        const actions = handlers.map((t) => t.name.split('_')[1])
+        if (note) actions.push('append')
+        const properties = Object.assign(
+          {},
+          ...handlers.map((t) => t.parameters.properties),
+          note
+            ? {
+                libraryID: { type: 'number', description: '群组文库数字 ID（仅集成服务通道生效）' },
+                tags: { type: 'array', items: { type: 'string' }, description: '笔记标签（仅集成服务通道生效）' },
+                itemKey: stringSchema('父条目 key。省略时新建独立笔记。'),
+                note: stringSchema(
+                  '笔记 HTML。create/update 传完整正文（纯文本请包成 `<p>…</p>`；不要含 script / iframe / `on…=` 事件属性），append 传追加内容。',
+                ),
               }
-              const session = (exec?.agent as {session?: {deriveMessages?: () => unknown[]}} | undefined)?.session
-              const messages = tool.name === 'zotero_create_note' || tool.name === 'zotero_update_note' ? session?.deriveMessages?.() ?? [] : []
+            : {},
+        )
+        const name = 'zotero_' + group
+        this.disposers.push(
+          service.register({
+            name,
+            description:
+              (note
+                ? '笔记 create(itemKey,note)、update(key,note)、append(key,note)、delete(key)。普通子笔记创建与更新优先走本地 API（保留证据编号补链与版本校验，更新须原样保留 data-citation 和 data-annotation；纯文本请包成 `<p>…</p>`，不要含 script / iframe / `on…=` 事件属性）；独立创建、追加、指定 tags 或 libraryID、未取得本地授权时走集成服务。不要自行编造附件、标注 key 或定位信息；未补链的编号必须如实告知用户。集成服务是否可用受 write_note 开关控制，本地 API 笔记写入由「允许写入 Zotero」控制。'
+                : '修改已有标注 update（颜色、评论、高亮↔下划线、页码标签、标签；只有 highlight 与 underline 可改，截图 / 墨迹 / 文本框请让用户在 Zotero 里动）或删除 delete，传 key。新建标注不在本工具范围：PDF 坐标只能由插件阅读器划选，请让用户在右侧阅读面板操作。' +
+                  COLOR_HINT) +
+              ' ' +
+              DESTRUCTIVE_HINT +
+              ' ' +
+              AUTH_HINT,
+            parameters: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { ...properties, action: { type: 'string', enum: actions } },
+              required: ['action'],
+            },
+            output: toolOutput,
+            execute: async (input: unknown, exec?: ApprovalExec) => {
+              if (!getSettings().writeEnabled) throw Error('未开启 Zotero 写入')
+              const { action, ...args } = readArgs(input)
+              if (typeof action !== 'string' || !actions.includes(action)) throw Error('无效操作')
+              const session = (exec?.agent as { session?: { deriveMessages?: () => unknown[] } } | undefined)?.session
+              const messages = note ? (session?.deriveMessages?.() ?? []) : []
+              if (
+                note &&
+                action !== 'delete' &&
+                (action === 'append' ||
+                  args.libraryID !== undefined ||
+                  args.tags !== undefined ||
+                  (action === 'create' && args.itemKey === undefined) ||
+                  !(await writeChannelStatus()).hasKey)
+              ) {
+                const create = action === 'create'
+                assertKnown(args, [create ? 'itemKey' : 'key', 'note', 'tags', 'libraryID'], name)
+                const { tags, libraryID } = args
+                const html = requireText(args, 'note')
+                const result = await prepareNoteEvidence(html, messages)
+                const response = await dispatch(
+                  this.ctx,
+                  'note',
+                  action,
+                  {
+                    content: result.html,
+                    ...(create
+                      ? args.itemKey !== undefined
+                        ? { parentKey: requireKey(args, 'itemKey') }
+                        : {}
+                      : { noteKey: requireKey(args, 'key') }),
+                    ...(tags === undefined ? {} : { tags }),
+                    ...(libraryID === undefined ? {} : { libraryID }),
+                  },
+                  exec,
+                )
+                return { content: [...response.content, { type: 'text', text: noteEvidenceReport(result) }] }
+              }
+              const tool = handlers.find((t) => t.name === 'zotero_' + action + '_' + group)!
+              const declared = tool.parameters as { properties: Record<string, unknown>; required: string[] }
+              assertKnown(args, Object.keys(declared.properties), name)
+              for (const k of declared.required) if (!Object.hasOwn(args, k)) throw Error('缺少 ' + k)
+              if (tool.approval) await requireApproval(this.ctx, exec, name, tool.approval(args))
+              if (!getSettings().writeEnabled) throw Error('未开启 Zotero 写入')
               return resultFor(await tool.execute(args, messages))
             },
           }),
         )
       }
-    } catch (error) {
-      for (const dispose of next) dispose()
-      this.enabled = null
-      throw error
+    } catch (e) {
+      this.dispose()
+      throw e
     }
-    this.disposers = next
   }
-
-  /** 注销本插件注册的全部写工具。 */
-  dispose(): void {
-    for (const dispose of this.disposers) dispose()
-    this.disposers = []
-    this.enabled = null
+  dispose() {
+    for (const d of this.disposers.splice(0)) d()
   }
 }

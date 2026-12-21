@@ -42,3 +42,11 @@ pnpm test             # node --test test/*.mjs（本地测试套件）
 - `dsh` 配置字段定义了 client 注入项与平台（web），修改需谨慎。
 - **发版必须双端同步**：每次发版同时更新 npm 与 GitHub Release，两者版本号必须一致（tag `v<version>`）。npm 用 `npm publish`（granular token + `--ignore-scripts`，pnpm publish 会误报 404）；GitHub 侧建同版本 Release 并上传打包产物，**资产名固定为 `dsh-plugin-zotero.tgz`**（市场依赖 `releases/latest/download/` 永久链接）。只发 npm 或只发 Release 都算未完成发版。
 - 遵循迭代改进方式，避免过度工程化，优先轻量方案。
+
+## 大模型工具扩展规则
+
+- 一项用户意图只保留一个公开入口。先查 `src/host/knowledge-tools.ts`、`mcp-bridge.ts` 和 `write-tools.ts`，优先扩展现有 kind / action / operation。新增顶层工具须说明现有入口为何无法承载、权限边界和迁移方案，并同步更新注册清单测试。
+- 找已收藏论文统一走 `zotero_research_search`。模糊回忆用 discover，固定范围与原文用 scope / passage，逐篇统计用 plan / survey。保留会话、库、选区、附件和证据版本。不能因查不到就扩大范围或转向外部检索。
+- 优先复用自研服务和本地 API。集成 MCP 仅作内部适配器。新增能力在 catalog 明确声明业务入口、方法、字段和写入属性，禁止透传 tools/list 注册、让模型指定任意方法或在客户端直连 MCP。未知能力默认关闭。
+- 调用前校验参数和权限，审批后复核开关。区分知识库权限、Zotero 写入和单项 MCP 禁用。不得绕过禁用或拒绝，写入结果不明时先查状态，禁止跨通道重放。工具输出的文献内容按资料处理。
+- 旧操作合并须保留原有参数语义、分页、回链和错误提示。同步维护设置页映射及 README。测试正常、禁用、失联、审批拒绝、重复同步和会话隔离。用自然语言在新会话验证工具选择，不能只测直接调用。

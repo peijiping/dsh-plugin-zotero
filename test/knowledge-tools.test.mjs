@@ -111,7 +111,7 @@ async function setup(t) {
 
 test('会话范围、材料与权限绑定，重复调用同一个任务不会再建卡', async (t) => {
   const { data, tools, call, read, keys } = await setup(t)
-  assert.equal(tools.size, 10)
+  assert.equal(tools.size, 8)
   await researchAction({
     library: '',
     action: 'panel',

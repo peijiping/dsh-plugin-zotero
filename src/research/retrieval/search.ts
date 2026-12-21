@@ -56,16 +56,24 @@ function results(c: Cache, library: string, id: string, a: Args) {
   const run = c.get<Run>('run', id)
   const p = page(
     run.hits.map((h, i) => ({ ...h, citationId: String(i + 1) })),
-    { limit: 12, ...a },
+    { ...a, limit: a.limit ?? 12 },
   )
   return {
     ...p,
     runId: id,
+    citationGuide:
+      '每条结论用命中项的 [查看原文](url) 返回可定位链接，勿用条目链接代替。补读上下文用 zotero_research_read(kind=passage,runId,citationIds)。',
+    ...(p.next !== null
+      ? {
+          nextHint: `继续翻页请调用 zotero_research_search(kind=passage, runId="${id}", offset=${p.next}, limit=${a.limit ?? 12})，不要用 kind=scope 传 scopeId/limit。`,
+        }
+      : {}),
     coverage: run.coverage,
     mode: run.mode,
     items: p.items.map((h) => {
       const { before, after, ...d } = detail(c, h)
-      return { ...d, citationId: h.citationId, url: link(library, id, { kind: 'passage', citation: h.citationId }) }
+      const url = link(library, id, { kind: 'passage', citation: h.citationId })
+      return { ...d, citationId: h.citationId, url, markdown: '[查看原文](' + url + ')' }
     }),
   }
 }
@@ -85,6 +93,26 @@ export async function search(c: Cache, a: Args, r: Runtime) {
   const selected = a.sources === undefined ? s.sources : names(a.sources, 6)
   if (selected.some((k) => !s.sources.includes(k))) invalid('不能扩大原材料范围')
   const terms = groups(a)
+  // Fuzzy clues are for discovery only. Keep exhaustive matching literal.
+  const flexible = a.intent === 'discover'
+  const variants = terms.map((group) =>
+    group.flatMap((term) => {
+      if (!flexible || !/^[\p{Script=Han}]{4,12}$/u.test(term)) return []
+      const chars = Array.from(term)
+      return Array.from(
+        { length: chars.length - 3 },
+        (_, i) =>
+          new RegExp(chars.slice(0, i + 2).join('') + '[\\p{Script=Han}]{1,4}' + chars.slice(i + 2).join(''), 'u'),
+      )
+    }),
+  )
+  const clues = flexible
+    ? [
+        ...new Set(
+          Array.from(normalize(required(a.question, 2000)).matchAll(/(?=([\p{Script=Han}]{2}))/gu), (m) => m[1]),
+        ),
+      ].slice(0, 80)
+    : []
   const personalOnly = selected.every((k) => ['note', 'annotationText', 'annotationComment'].includes(k))
   const all = a.intent === 'allMatches' || (personalOnly && a.mode !== 'hybrid')
   if (a.intent === 'allMatches' && a.mode === 'hybrid') invalid('全部匹配请使用关键词检索')
@@ -92,6 +120,10 @@ export async function search(c: Cache, a: Args, r: Runtime) {
     a.mode === 'hybrid'
       ? await semantic(c, r, required(a.question, 2000), s.label, s.members.length, selected)
       : undefined
+  // Reward specific terms that occur in few papers instead of ranking all
+  // matching synonyms equally (e.g. a population phrase vs a broad field).
+  const frequencies = new Map<string, number>()
+  const matchedTerms = new Map<Hit, string[]>()
   const vectors: Hit[] = []
   const hits: Hit[] = []
   const issues: Args[] = []
@@ -135,16 +167,36 @@ export async function search(c: Cache, a: Args, r: Runtime) {
         }
       }
       chunks.forEach(({ normalized }, index) => {
-        const matches = terms.map((g) => g.some((t) => normalized.includes(t)))
+        const matches = terms.map((g, i) =>
+          g.some((t) => normalized.includes(t)) ? 1 : variants[i].some((re) => re.test(normalized)) ? 0.85 : 0,
+        )
         if (!(a.intent === 'counterexample' ? matches.slice(0, -1) : matches).some(Boolean)) return
         const score =
-          matches.filter(Boolean).length +
+          matches.reduce<number>((sum, v) => sum + v, 0) +
+          Math.min(0.75, clues.filter((t) => normalized.includes(t)).length * 0.06) +
           (source.kind === 'annotationComment' ? 0.6 : 0) +
           (a.intent === 'counterexample' && matches.at(-1) ? 3 : 0)
-        local.push({ paper, doc, index, score })
+        const hit = { paper, doc, index, score }
+        if (flexible) {
+          const words = terms.flatMap((g, i) =>
+            matches[i] === 1
+              ? g.filter((t) => normalized.includes(t))
+              : matches[i]
+                ? [variants[i].find((re) => re.test(normalized))!.source]
+                : [],
+          )
+          matchedTerms.set(hit, words)
+          if (source.kind === 'abstract') hit.score += 0.3
+        }
+        local.push(hit)
       })
     }
     if (engine) vectors.push(...related.sort((a, b) => b.similarity! - a.similarity!).slice(0, 3))
+    if (flexible) {
+      const seen = new Set<string>()
+      for (const hit of local) for (const term of matchedTerms.get(hit) ?? []) seen.add(term)
+      for (const term of seen) frequencies.set(term, (frequencies.get(term) ?? 0) + 1)
+    }
     const matched = new Set(local.map((h) => h.doc))
     for (const match of [...local]) {
       for (const doc of pairs.get(annotationFor.get(match.doc) ?? '') ?? []) {
@@ -158,6 +210,16 @@ export async function search(c: Cache, a: Args, r: Runtime) {
     else hits.push(...local.slice(0, 3))
   }
   signal.throwIfAborted()
+  if (flexible)
+    for (const hit of hits) {
+      const rarity = (matchedTerms.get(hit) ?? []).map((t) =>
+        Math.log((scanned + 1) / (1 + (frequencies.get(t) ?? scanned))),
+      )
+      hit.score += rarity
+        .sort((a, b) => b - a)
+        .slice(0, 3)
+        .reduce((n, x) => n + x * 0.24, 0)
+    }
   hits.sort((x, y) => y.score - x.score)
   if (engine) {
     const fused = new Map<string, Hit>()

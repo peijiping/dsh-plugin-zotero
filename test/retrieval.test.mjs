@@ -109,7 +109,9 @@ async function setup(t) {
 }
 test('检索严格限定会话和文库，跨语言找原文，旧链接不能误跳', async (t) => {
   const { state, call, keys, scope } = await setup(t)
-  await assert.rejects(scope({}))
+  const whole = await call('search', { kind: 'scope' })
+  assert.equal(whole.label, '整库')
+  assert.equal(whole.papers, keys.length)
   await assert.rejects(scope({ wholeLibrary: true, paperKeys: keys }))
   const id = await scope({ paperKeys: [keys[0]] })
   const args = {
@@ -332,4 +334,100 @@ test('同篇两条标注仅评论命中也返回两组完整配对', async (t) =
       ['annotationComment', 'annotationText'],
     )
   }
+})
+
+test('凭记忆检索容忍中文短语中插入修饰语，同时保留原句和严限定范围', async (t) => {
+  const { state, keys, call } = await setup(t)
+  state.text = '研究对象为医学院在校学生。'
+  const input = { kind: 'discover', paperKeys: [keys[0]], question: '医学院学生', termGroups: [['医学院学生']] }
+  const hit = await call('search', input)
+  assert.equal(hit.items[0].quote, state.text)
+  assert.ok(hit.items[0].url.includes(hit.runId))
+  assert.equal((await call('search', { ...input, intent: 'allMatches' })).total, 0)
+  await assert.rejects(call('search', { ...input, wholeLibrary: true }))
+  await assert.rejects(call('search', { ...input, options: { q: '绕过范围' } }))
+})
+
+test('discover 后用同一组 paperKeys 批量补读题录，不能混用另一文库 ID', async (t) => {
+  const { keys, call, state } = await setup(t)
+  const args = { kind: 'metadata', paperKeys: keys.slice(0, 2) }
+  const metadata = await call('read', args)
+  assert.deepEqual(
+    metadata.items.map((row) => row.key),
+    args.paperKeys,
+  )
+  assert.equal(metadata.library, '')
+  assert.equal(metadata.items[0].title, 'Study 0')
+  assert.equal(metadata.items[0].rev, metadata.items[0].version)
+  assert.equal(metadata.items[0].data, undefined)
+  assert.equal(state.requests.length, 2)
+  await assert.rejects(call('read', { ...args, options: { libraryID: 3 } }))
+})
+
+test('不指定范围默认检索整个文库，discover 无需显式整库', async (t) => {
+  const { call, keys } = await setup(t)
+  const whole = await call('search', { kind: 'scope' })
+  assert.equal(whole.label, '整库')
+  assert.equal(whole.papers, keys.length)
+  const hit = await call('search', {
+    kind: 'discover',
+    question: '跨医院表现下降',
+    termGroups: [['external validation'], ['decreased']],
+  })
+  assert.equal(hit.range, '整库')
+  assert.ok(hit.items.length > 0)
+  await assert.rejects(call('search', { kind: 'scope', collection: keys[0], wholeLibrary: true }))
+  await assert.rejects(call('search', { kind: 'scope', collection: keys[0], tags: ['x'] }))
+})
+
+test('kind=scope 同时带问题时可一步建范围并检索，续页走 runId', async (t) => {
+  const { call } = await setup(t)
+  const hit = await call('search', {
+    kind: 'scope',
+    question: 'external validation',
+    termGroups: [['external validation']],
+    limit: 1,
+  })
+  assert.equal(hit.range, '整库')
+  assert.ok(hit.scopeId && hit.runId)
+  assert.equal(hit.items.length, 1)
+  assert.ok(typeof hit.next === 'number')
+  assert.match(hit.nextHint, /kind=passage.*runId=.*offset=/)
+  const next = await call('search', { kind: 'passage', runId: hit.runId, offset: hit.next, limit: 1 })
+  assert.equal(next.items.length, 1)
+  await assert.rejects(
+    call('search', { kind: 'scope', scopeId: hit.scopeId, limit: 50 }),
+    /kind=passage\(scopeId, question, termGroups\)/,
+  )
+  await assert.rejects(call('search', { kind: 'scope', limit: 50 }), /kind=passage/)
+})
+
+test('空选区明确提示，已有范围误用 kind=scope 带问题也能检索', async (t) => {
+  const { call, scope, keys } = await setup(t)
+  await researchAction({
+    library: '',
+    action: 'panel',
+    session: 'chat',
+    panel: 'p',
+    data: { type: 'selection', keys: [], collection: keys[0] },
+  })
+  const ctx = await call('search', { kind: 'context' })
+  const selection = ctx.panels.find((v) => v.type === 'selection')
+  assert.equal(selection.selectedCount, 0)
+  assert.equal(selection.collection, keys[0])
+  assert.match(selection.selectionHint, /不代表已选文献/)
+  await assert.rejects(call('search', { kind: 'scope', current: 'selection' }), /当前没有选中文献.*勾选/)
+  const scopeId = await scope({ paperKeys: [keys[0]], sources: ['abstract'] })
+  const hit = await call('search', {
+    kind: 'scope',
+    scopeId,
+    question: 'external validation',
+    termGroups: [['external validation']],
+  })
+  assert.equal(hit.items.length, 1)
+  await assert.rejects(
+    call('search', { kind: 'scope', scopeId, question: 'external validation', collection: keys[1] }),
+    /禁止混用不同范围/,
+  )
+  await researchAction({ library: '', action: 'panel', session: 'chat', panel: 'p' })
 })

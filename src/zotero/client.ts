@@ -2233,3 +2233,12 @@ export async function retrievalPages(
 export async function checkRetrievalAccess() {
   if (currentLibrary()) await requestJson<RawItem[]>(`${libraryBase()}/items/top?limit=1`)
 }
+
+/** Only the bibliographic record, without fetching attachments, notes or full text; fields stay flat like MCP details. */
+export async function readBibliographicData(key: string) {
+  const { body } = await requestJson<RawItem>(`${libraryBase()}/items/${encode(key)}`)
+  if (body.key !== key || !isBibliographicItem(body.data?.itemType) || (body.data as { deleted?: number })?.deleted)
+    throw new ZoteroError('bad_request', '文献条目已删除或类型不匹配')
+  const version = versionOf(body)
+  return { ...body.data, key: body.key ?? key, version, rev: version }
+}

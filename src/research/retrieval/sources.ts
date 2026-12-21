@@ -32,8 +32,17 @@ export async function scope(a: Args, session: string, signal: AbortSignal): Prom
   const sources = a.sources === undefined ? kinds.slice(0, 3) : names(a.sources, 6)
   if (sources.some((k) => !kinds.includes(k))) invalid('材料类型无效')
   const entries = ['current', 'paperKeys', 'collection', 'savedSearch', 'tags'].filter((k) => a[k] !== undefined)
-  if (entries.length + Number(a.wholeLibrary === true) !== 1 || a.query !== undefined || (a.recursive && !a.collection))
-    invalid('请指定唯一范围，问题关键词请在 passage 中传入。仅明确要求整库时使用 wholeLibrary')
+  // 不传任何范围字段即默认整个当前文库；wholeLibrary 仅保留为显式兼容标记。
+  const wholeLibrary = entries.length === 0
+  if (
+    entries.length > 1 ||
+    (!wholeLibrary && a.wholeLibrary === true) ||
+    a.query !== undefined ||
+    (a.recursive && !a.collection)
+  )
+    invalid(
+      '范围无效：最多指定一个范围（collection / tags / savedSearch / paperKeys / current），不能与整库标记混用；不传范围字段默认整库，问题关键词请在 passage 中传入',
+    )
   const from = numberOf(a.fromYear ?? 0, 0, 9999),
     to = numberOf(a.toYear ?? 9999, from, 9999)
   const included = (date: string) => {
@@ -44,8 +53,9 @@ export async function scope(a: Args, session: string, signal: AbortSignal): Prom
   let label = '整库'
   if (a.current !== undefined || a.paperKeys !== undefined) {
     const view = a.current !== undefined ? currentView(session, string(a.library), string(a.current)) : undefined
+    if (view && (!Array.isArray(view.keys) || !view.keys.length))
+      invalid('当前没有选中文献：请询问用户是先勾选条目，还是改查整个文库；不要用当前分类代替选中，也不要擅自改为整库')
     const keys = names(view ? view.keys : a.paperKeys)
-    if (!keys.length) invalid('当前没有选中文献')
     label = '指定文献'
     for (const id of keys) {
       signal.throwIfAborted()
@@ -82,7 +92,7 @@ export async function scope(a: Args, session: string, signal: AbortSignal): Prom
         if (included(p.date)) members.set(p.key, { key: p.key, title: p.title })
       }
     }
-    if (a.wholeLibrary && !from && to === 9999 && sources.includes('note')) {
+    if (wholeLibrary && !from && to === 9999 && sources.includes('note')) {
       for (const n of await retrievalPages({ type: 'note' }, signal))
         if (!n.parent && n.type === 'note') members.set(n.key, { key: n.key, title: '独立笔记', standalone: true })
     }

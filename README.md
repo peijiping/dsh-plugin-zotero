@@ -37,13 +37,13 @@
 - **导入文献**：单篇按 DOI 入库，或把本地 PDF（单个文件 / 整个文件夹）逐篇导入指定分类，按 DOI / 标题去重并报告跳过项；文件是复制进 Zotero，原文件保留。
 - **让 AI 整理**：批量改标签、回挂译文、整理已有分类；群组文库只读，写操作到 Zotero 里做。
 - **我的知识库（Beta）**：左栏独立入口「已保存证据 / 精读卡片 / 证据矩阵」，不写回 Zotero。精读卡片按模板从原文提取关键发现，逐字段保留出处、复核状态与修订历史，人工修订与个人记录不被重复提取覆盖；证据矩阵围绕一个研究问题比较多项研究，支持通用主题 / 同条件对照 / 研究内配对，标出缺口、待核与定义冲突，逐研究计算配对差值，比较记录保留当时的对照快照，可导出 CSV / Excel / JSON 并导入副本（已确认项需重新复核）。模型侧通过 `zotero_research_*` 工具在审批下读写；存储为本机 SQLite（`~/.dsh/storages/dsh-plugin-zotero/research/`），旧库升级前自动备份。
-- **安全可控**：默认纯只读；开启写权限并授权后才能改库，标注 / 笔记走本地 API，其余写操作优先走集成 MCP，模型工具可逐个开关。知识库权限默认读写、可改只读，批量操作与修改已有数据走审批；删除 / 移入回收站等破坏性操作会先弹审批卡片，未确认一律不执行；没有审批服务时直接拒绝（fail closed）。
+- **安全可控**：默认纯只读；开启写权限并授权后才能改库，标注 / 笔记走本地 API，其余写操作优先走集成 MCP，MCP 底层能力可逐个开关。知识库权限默认读写、可改只读，批量操作与修改已有数据走审批；删除 / 移入回收站等破坏性操作会先弹审批卡片，未确认一律不执行；没有审批服务时直接拒绝（fail closed）。
 
 面板布局与 Zotero 本体一致：顶部状态栏显示连接状态、提供刷新与跳回 Zotero 的入口，左侧分类树（「我的文库」+「群组文库」「已保存搜索」两个固定区块）与可拖高、可折叠的标签面板，右侧条目列表（附件数统一显示在副标题最右，读过的条目图标与标题淡化）。条目动作收进右键菜单（加入对话 / 复制参考文献 / 多选综述对比），列表头不再堆按钮。分隔条宽度、选中范围与展开状态按本机记住（含当前文库与已保存搜索，刷新后回到原位）；列表带「最近阅读」入口，单击选中、`Ctrl` / `Cmd` 多选、双击开详情标签页，边读边摘、边问边改。
 
 ## 让 AI 建目录、整理分类、导入与导出文献
 
-在对话里直接说需求即可，不用记命令。写操作走 Zotero 的 MCP 桥接插件：先到 Zotero「**工具 → 插件 → Zotero MCP Plugin**」勾选「**允许写操作**」；群组文库只读，写操作只作用于个人文库。
+在对话里直接说需求即可，不用记命令。先在 DSH 插件设置开启「允许写入 Zotero」。分类管理和导入还需要到 Zotero「**工具 → 插件 → Zotero MCP Plugin**」勾选「**允许写操作**」；群组文库只读，写操作只作用于个人文库。
 
 - **新建目录**：`帮我在 Zotero 中新建一个目录，叫「口腔异味」，放在「我的文库」下。` 模型会先查重名，再创建分类，并回报名称、上级目录与 Collection Key。
 - **批量归类**：`这是我刚下载的文献，帮我整理一下分类，按不同分类放到 Zotero 中「口腔异味」目录下，分类不存在就先创建。` 建议加一句「先给我分类方案和每类篇数，确认后再写入」；模型会按标题、摘要和正文判断主题，而不是只看文件名，试跑几篇再全量更稳。
@@ -159,9 +159,9 @@ MCP 插件不是第 2 步那个、或端口不是 23120 时，改「**MCP 设置
 
 <sub>配置字段：`mcpUrl`、`mcpProbeTimeoutMs`。</sub>
 
-### MCP 工具（AI 能力逐项开关）
+### MCP 能力与模型工具映射
 
-清单现场读取，每行开关单独控制 AI 能否使用。名字含 `write_` / `create_` / `update_` / `delete_` / `add_` / `remove_` 的会改库；「重新读取」重新拉清单，失败通常是 Zotero 未开或桥接插件未装。
+清单现场读取，每行显示底层能力及对应的模型工具。关闭单项仅禁用这条 MCP 路径，本地 API 和知识库仍可用。未知能力不会自动对模型开放。「重新读取」重新拉清单，失败通常是 Zotero 未开或桥接插件未装。
 
 ### 划词翻译
 
@@ -232,7 +232,7 @@ MCP 插件不是第 2 步那个、或端口不是 23120 时，改「**MCP 设置
 | 半边 | 能力 | 通道 |
 |---|---|---|
 | **人侧面板** | 在 DSH 右侧栏浏览 Zotero 个人文库 / 群组文库 / 已保存搜索（分类树 / 标签面板 / 条目列表 / 三档搜索 / 条目详情 / 期刊指标 / 笔记 / 标注 / PDF 阅读），把条目（含多选批量）、参考文献、摘录、标注、笔记、标签、整目录或综述对比写进会话草稿；开启写权限后还能就地新建 / 修改 / 删除高亮、划线与笔记 | 插件在宿主 web server 自注册的 `/dsh-zotero/api/*` 路由（写 action 另需自定义写头） |
-| **模型侧** | 检索、精读、按需操作文库；条目 / 分类 / 标签 / 标识符的写走集成 MCP，标注与笔记的写走插件自带的 `zotero_*` 工具 | 插件**自持**连接本机 Zotero 集成 MCP，工具以 `mcp__zotero__*` 注册给模型 |
+| **模型侧** | 检索、精读、按需操作文库；条目 / 分类 / 标签 / 标识符的写走集成 MCP，标注与笔记的写走插件自带的 `zotero_*` 工具 | 模型调用插件业务工具，插件按操作选择本地 API、知识库或集成 MCP |
 
 MCP 没起，面板照常可用；Zotero 没开，模型工具自然也不可用。
 
@@ -247,7 +247,7 @@ MCP 没起，面板照常可用；Zotero 没开，模型工具自然也不可用
 
 ```
 人侧    浏览器面板 ──同源 fetch──▶ /dsh-zotero/api/*（Host 路由）──HTTP──▶ Zotero 本地 API（127.0.0.1:23119）
-模型侧  启动 / 设置页打开 ──sync──▶ 集成 MCP（127.0.0.1:23120）──注册──▶ dsh 工具表（mcp__zotero__*）
+模型侧  DSH ──▶ zotero_* 业务工具 ──▶ 本地 API / 插件知识库 / 集成 MCP（127.0.0.1:23120）
 ```
 
 - Host 路由为 `GET /dsh-zotero/api/<action>`（写 action 走 `POST`），读侧主要 action 有 `health` / `tree` / `groups` / `items` / `tags` / `tag-usage` / `item` / `bibliography` / `collection-bib` / `fulltext` / `file` / `attachment-info` / `notes` / `note-raw` / `read-position` / `view-state` / `auth-status` / `journal-rank` / `journal-tags` / `mcp-tools`；写侧有 `authorize` / `note-create|update|delete` / `item-tag` / `item-collection` / `annotation-create|patch|delete` / `read-position-save` / `view-state-save` / `review-evidence-save` / `translate` / `journal-tags` / `open-url`。`items` 支持 `library`（`group:<id>` 切群组文库）、`searchKey`（已保存搜索）、`q` / `qmode`（三档搜索口径）与 `tag`（重复出现为 AND，`A || B` 为 OR）组合过滤。
@@ -265,7 +265,7 @@ src/                      # 插件源码（主包，ESM / NodeNext / strict）
 ├── index.ts              # Host 半入口：Config schema、HTTP 路由、MCP 桥接与写工具注册
 ├── host/
 │   ├── router.ts         # HTTP 路由 /dsh-zotero/api/<action>，含回环 + 写头栅栏 + 文库上下文
-│   ├── mcp-bridge.ts     # 自持集成 MCP 连接 + 按开关过滤注册模型工具
+│   ├── mcp-bridge.ts     # 业务工具映射、参数校验和集成 MCP 调用
 │   ├── approval.ts       # 破坏性操作的宿主审批（取不到服务一律 fail closed）
 │   ├── write-tools.ts    # 模型侧标注 / 笔记写工具（writeEnabled 关时不注册）
 │   ├── easyscholar.ts    # easyScholar 期刊等级查询 + 限速
@@ -336,7 +336,7 @@ docs/                     # 使用说明、Zotero API / MCP 参考、发布与 n
 - Node + **pnpm**（统一用 pnpm，勿与 npm / yarn 混用）。
 - **TypeScript ^5.9**：`tsdown@0.22.0` 的 peer 依赖不支持 TypeScript 7.x。
 - Zotero 桌面版已运行，且已开启本地 API（见[第 3 步](#第-3-步打开-zotero-的本机通信开关)）。
-- **模型侧必需**：Zotero 已安装集成 MCP 插件（插件市场中的 **Zotero MCP Plugin** / `zotero-integrated-mcp`），监听 23120——若用其他 MCP 插件或端口不同，需在设置页改「集成 MCP 地址」（`mcpUrl`）；并在 MCP 插件设置中**开启「允许写操作」**。只装插件不开写操作时，模型侧读类工具照常，但让模型新建 / 修改分类会直接报错（插件返回「写操作已禁用」）。详见[模型侧 MCP 与权限边界](#模型侧-mcp-与权限边界)。
+- **使用 MCP 补充能力时需要**：Zotero 已安装集成 MCP 插件（插件市场中的 **Zotero MCP Plugin** / `zotero-integrated-mcp`），监听 23120——若用其他 MCP 插件或端口不同，需在设置页改「集成 MCP 地址」（`mcpUrl`）；并在 MCP 插件设置中**开启「允许写操作」**。只装插件不开写操作时，模型侧读类工具照常，但让模型新建 / 修改分类会直接报错（插件返回「写操作已禁用」）。详见[模型侧 MCP 与权限边界](#模型侧-mcp-与权限边界)。
 - `dsh` CLI 可用。
 
 ## 构建
@@ -381,19 +381,29 @@ dsh --profile zotero                 # 启动
 - 入口是「设置」对话框的 `settings.section` 席位（section id `zotero`，`order: 30`），仅当 Host 服务本插件的 settings 命名空间时才注册。命名空间 id `dsh-plugin-zotero` 必须与 [cordis.patch.yml](cordis.patch.yml) 的 insert 行 id 同步。
 - **表单没有保存按钮**：最后一次改动后防抖 600ms 落盘；离开页面时合法草稿立刻冲盘、非法草稿直接丢弃；写盘失败**不自动重试**（否则每 600ms 打一次后端），等用户下一次编辑。
 - 落盘目标是 profile 的 patch 层 `~/.dsh/profiles/<profile>/cordis.patch.yml`。所有字段走 Schemastery `.volatile()`，只提交新值并唤醒引用，**无需重启**即时生效。「已覆盖」表示该值来自 patch 层而非默认值，「恢复默认」清掉覆盖；若被更高优先级的 patch 层覆盖，保存会报「被覆盖」错误。
-- 表单露出十个字段（`zoteroBaseUrl`、`requestTimeoutMs`、`fulltextMaxBytes`、`defaultLimit`、`mcpUrl`、`mcpProbeTimeoutMs`、`translateProvider`、`translateTarget`、`easyScholarKey`、`styleJournalTags`），另有两个不以输入框露出的字段：`writeEnabled`（写权限总开关）、`disabledMcpTools`（被停用的 MCP 工具**原始名**，由「MCP 工具」区开关维护，模型侧据此过滤注册）。`fulltextMaxBytes` 是历史键名，单位是字符。实现见 [src/index.ts](src/index.ts)、[src/zotero/config.ts](src/zotero/config.ts)、[src/client/ZoteroCard.tsx](src/client/ZoteroCard.tsx)。
+- 表单露出十个字段（`zoteroBaseUrl`、`requestTimeoutMs`、`fulltextMaxBytes`、`defaultLimit`、`mcpUrl`、`mcpProbeTimeoutMs`、`translateProvider`、`translateTarget`、`easyScholarKey`、`styleJournalTags`），另有两个不以输入框露出的字段：`writeEnabled`（写权限总开关）、`disabledMcpTools`（保留被停用的 MCP 原始名，调用时校验）。`fulltextMaxBytes` 是历史键名，单位是字符。实现见 [src/index.ts](src/index.ts)、[src/zotero/config.ts](src/zotero/config.ts)、[src/client/ZoteroCard.tsx](src/client/ZoteroCard.tsx)。
 
 ### 模型侧 MCP 与权限边界
 
-模型侧工具由**插件自己**桥接：[src/host/mcp-bridge.ts](src/host/mcp-bridge.ts) 直连本机 Zotero 集成 MCP，按配置里的 `disabledMcpTools` 过滤后以 `mcp__zotero__*` 注册给模型。[cordis.patch.yml](cordis.patch.yml) **不再**插入 `@deepseek-ai/dsh-mcp-client` —— 它不支持按工具开关，且同 `serverName` 会与自注册工具重名冲突。插件未安装或服务未起时模型侧工具全部不可用；装了但没开写操作时读类工具正常、`create_collection` 等写工具被拒。
+插件向 DSH 注册 8 个科研工具和 2 个只读文库工具。开启写入后再提供 6 个管理工具。集成 MCP 仅由 [Host 适配器](src/host/mcp-bridge.ts) 按明确映射调用。请避免在 DSH 里另外注册同一个 Zotero MCP 服务。
 
-⚠️ 模型的写能力有两处来源，都要单独关才收得住：集成 MCP 工具（含 `write_item` / `write_note` / `write_tag` / `write_metadata` / `add_by_identifier` / `create_collection` / `update_collection` / `delete_collection` / `add_items_to_collection` / `remove_items_from_collection`，可在「MCP 工具」里逐个关掉），以及插件自有的 `zotero_update_annotation` / `zotero_delete_annotation` / `zotero_create_note` / `zotero_update_note` / `zotero_delete_note`（只在「Zotero 写权限」开关打开时注册）。
+| 用户需求 | 模型入口 |
+|---|---|
+| 根据线索找收藏的论文、检索证据和标注 | `zotero_research_search`。忘记标题用 discover，按范围检索用 scope 和 passage，高级布尔或标注条件通过 options 指定 |
+| 查看文献、原句、卡片、矩阵与统计名单 | `zotero_research_read`。按批次提取证据用 kind=evidence 和 ids |
+| 规划、执行、查看进度、采纳科研结果 | `zotero_research_plan / run / task / apply`（共用 zotero_research_ 前缀） |
+| 研究成果导入导出 | `zotero_research_import`、`zotero_research_export` |
+| 查文库结构、生成引用和导出 BibTeX | `zotero_library`、`zotero_citation` |
+| 修改分类、条目、标签，导入文献 | `zotero_collection`、`zotero_item`、`zotero_tag`、`zotero_import` |
+| 管理笔记与已有标注 | `zotero_note`、`zotero_annotation`。新建标注仍在阅读器中划选 |
 
-**写操作为什么优先走 MCP**：这些工具在 Zotero 进程内直接改库，不经过本地 API，因此**不会触发「本地 API 授权」弹窗**。反过来，若让模型用 shell/curl 直接打 `127.0.0.1:23119` 的写接口，就必须先用 `POST /api/local/authorize` 换 key —— 该端点每次调用都会弹一次授权框，且点「允许」拿到的是一次性 key（首个写请求即被 Zotero 删除）。为此插件在 [mcp-bridge.ts](src/host/mcp-bridge.ts) 给写工具描述统一注入「首选写通道」引导语，并点明标注 / 笔记这两类只能走插件自带的 `zotero_*` 工具；「导入本地文件」用 `write_item` 的 `action: "import"` + `filePath` + `parentItemKey` 一条调用即可。
+没有启动 MCP 时，插件原生的文库检索和知识库仍可使用。旧的 MCP 名称、单独的证据查询和笔记标注工具不再注册。历史对话保留，若模型继续沿用旧工具名，可新建会话。
+
+关闭「允许写入 Zotero」同时关闭插件的本地和 MCP 写入口。MCP 破坏性写入（删除分类 / 移出分类 / 移入回收站）另走单次审批，要求 Zotero 端允许写操作；其余 MCP 写操作受总开关、单项能力开关与 Zotero 端授权约束。普通子笔记创建和修改优先走已授权的本地 API，独立笔记创建、追加、带标签或未获得本地授权时由集成服务处理。操作失败不会通过另一通道自动重试。仅修改插件知识库的权限单独设置。
 
 ### 写权限与授权
 
-点击路径见[第 5 步](#第-5-步可选想让-ai-帮你改文献库)。机制上分两道闸：`writeEnabled` 决定面板写入口与模型侧 `zotero_*` 工具**是否注册**，本地 API key 决定 Zotero **认不认**这次写入，两者缺一不可。
+点击路径见[第 5 步](#第-5-步可选想让-ai-帮你改文献库)。本地 API 写入需要同时打开 `writeEnabled` 并取得本地 API key。
 
 - 授权走 `POST /api/local/authorize`，Zotero 弹框会挂住这条请求直到用户点按钮，因此等待期间按钮禁用（再点只是多弹一个框，还可能撞上 Zotero 每分钟 5 次的授权限流）。
 - 选「始终允许」拿到的长期 key 存到 `~/.dsh/storages/dsh-plugin-zotero/local-api-key.json`（`0600`，只在 Host 进程内读写，不进配置存储、不在表单里回显），之后**重启 dsh / 重启 Zotero 都直接复用**。选「允许」拿到的是一次性 key，首个写请求即被 Zotero 删除。
