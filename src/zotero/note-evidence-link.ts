@@ -29,6 +29,7 @@ export function nativeNoteEvidenceTarget(href: string): NoteEvidenceLinkTarget |
   const params = new URLSearchParams(match[5])
   if (match[1] === 'select') return params.size ? null : target
   if ([...params.keys()].some(key => key !== 'page' && key !== 'annotation')) return null
+  if (params.getAll('page').length > 1 || params.getAll('annotation').length > 1) return null
   const page = params.get('page')
   const annotation = params.get('annotation')
   if (page !== null && (!/^[1-9]\d*$/u.test(page) || !Number.isSafeInteger(Number(page)))) return null

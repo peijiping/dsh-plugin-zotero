@@ -228,7 +228,9 @@ export function apply(ctx: ClientContext): void {
   // The host Markdown renderer accepts absolute HTTP(S) links. Handle this reserved
   // address before its normal browser or external-link delegate can run.
   ctx.effect(() => {
-    const disposeNoteLinks = installNoteEvidenceNavigation(openEvidence)
+    const disposeNoteLinks = installNoteEvidenceNavigation(openEvidence, () => {
+      showToast(t('evidence.nativeLinkFailed'))
+    })
     function onEvidenceClick(event: MouseEvent): void {
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
       const href = anchor?.getAttribute('href') ?? ''

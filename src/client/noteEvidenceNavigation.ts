@@ -1,17 +1,34 @@
 import { nativeNoteEvidenceTarget } from '../zotero/note-evidence-link'
+import { ASSISTANT_TEXT_SELECTOR } from './answerEvidenceLinks'
 import type { EvidenceTarget } from './evidence'
 
-/** Native links stay in the saved HTML; inside our notes they open our reader. */
-export function installNoteEvidenceNavigation(open: (target: EvidenceTarget) => void): () => void {
+/** Delegate native links in notes and assistant replies, including restored chat history. */
+export function installNoteEvidenceNavigation(
+  open: (target: EvidenceTarget) => void,
+  unavailable: () => void,
+): () => void {
   function navigate(event: MouseEvent | KeyboardEvent): void {
-    if (event instanceof KeyboardEvent && event.key !== 'Enter') return
+    if (event.defaultPrevented) return
+    if (event instanceof KeyboardEvent) {
+      if (event.key !== 'Enter' || event.repeat || event.isComposing) return
+    } else if (event.button !== 0 && event.button !== 1) return
     const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null
-    const target = anchor?.closest('.dsh-zotero-note')
-      ? nativeNoteEvidenceTarget(anchor.getAttribute('href') ?? '') : null
-    if (!target) return
+    if (!anchor) return
+    const href = anchor.getAttribute('href') ?? ''
+    if (!href.startsWith('zotero://')) return
+    const inNote = anchor.closest('.dsh-zotero-note')
+    if (!inNote && !anchor.closest(ASSISTANT_TEXT_SELECTOR)) return
+    const target = nativeNoteEvidenceTarget(href)
+    // Leave other Zotero operations (collections, searches, etc.) to the host.
+    if (!target && (inNote || !/^zotero:\/\/(?:select|open-pdf)\/(?:library|groups\/[^/]+)\/items\//u.test(href))) return
     event.preventDefault()
     event.stopPropagation()
-    open({...target, id: `N-${target.key}`})
+    if (!target) return unavailable()
+    try {
+      open({ ...target, id: `N-${target.key}` })
+    } catch {
+      unavailable()
+    }
   }
   document.addEventListener('click', navigate, true)
   document.addEventListener('auxclick', navigate, true)

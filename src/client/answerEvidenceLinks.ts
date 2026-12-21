@@ -7,7 +7,7 @@ export type DigestCitation = [id: string, href: string, label: string, paperKey:
 
 const FLOW = '[data-chat-flow]'
 const ROW = '[data-chat-flow-kind][data-chat-turn]'
-const ANSWER = '[data-chat-flow-kind="assistant-step"] [data-text-interaction-source]'
+export const ASSISTANT_TEXT_SELECTOR = '[data-chat-flow-kind="assistant-step"] [data-text-interaction-source]'
 const LEGACY_DIGEST_ID = 'E-[0-9a-f]{12}|N-[A-Z2-9]{8}'
 const LEGACY_DIGEST_LABEL = new RegExp(String.raw`^\[?(${LEGACY_DIGEST_ID})\]?$`, 'u')
 const CITATION = new RegExp(String.raw`\[(Z[1-9]\d{0,5}\.[1-9]\d{0,5}|${DIGEST_EVIDENCE_ID}|${LEGACY_DIGEST_ID})\]`, 'gu')
@@ -58,7 +58,7 @@ export function linkEvidenceAnswers(): () => void {
   function update(): void {
     frame = undefined
     for (const flow of document.querySelectorAll(FLOW)) {
-      for (const answer of flow.querySelectorAll(ANSWER)) {
+      for (const answer of flow.querySelectorAll(ASSISTANT_TEXT_SELECTOR)) {
         if (linked.has(answer)) continue
         const row = answer.closest(ROW)
         if (row === null) continue

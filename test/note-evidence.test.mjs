@@ -79,7 +79,7 @@ test('群组文库链接、旧笔记来源以及新的显式笔记来源均保�
 })
 
 test('严格校验原生链接，拒绝外部网址和非标准定位参数', () => {
-  for (const uri of ['https://example.org',native+'&sel=arbitrary',native.replace('page=18','page=-1'),native.replace('ABCE2345','invalid'),native+'#fragment','zotero://select/library/items/CGA6JRMA?page=3']) {
+  for (const uri of ['https://example.org',native+'&sel=arbitrary',native+'&page=3',native+'&annotation=ABCE2345',native.replace('page=18','page=-1'),native.replace('ABCE2345','invalid'),native+'#fragment','zotero://select/library/items/CGA6JRMA?page=3']) {
     assert.equal(nativeNoteEvidenceTarget(uri),null,uri)
   }
   assert.equal(nativeNoteEvidenceTarget('zotero://select/library/items/CGA6JRMA').key,'CGA6JRMA')
