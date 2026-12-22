@@ -4,7 +4,7 @@ import type { EvidenceTarget } from './evidence'
 
 /** Delegate native links in notes and assistant replies, including restored chat history. */
 export function installNoteEvidenceNavigation(
-  open: (target: EvidenceTarget) => void,
+  open: (target: EvidenceTarget, destination?: 'sidebar') => void,
   unavailable: () => void,
 ): () => void {
   function navigate(event: MouseEvent | KeyboardEvent): void {
@@ -25,7 +25,9 @@ export function installNoteEvidenceNavigation(
     event.stopPropagation()
     if (!target) return unavailable()
     try {
-      open({ ...target, id: `N-${target.key}` })
+      // Chat item links must keep the PDF tab. Leave PDF positioning and note-body links alone.
+      const destination = !inNote && !target.attachmentKey ? 'sidebar' : undefined
+      open({ ...target, id: `N-${target.key}` }, destination)
     } catch {
       unavailable()
     }

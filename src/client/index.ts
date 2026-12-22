@@ -84,7 +84,7 @@ interface SidebarRightTabsService {
 interface SidebarRightService {
   openTab?(kind:string):void
   mounted?:{getSnapshot():string|undefined}
-  openResource(address: string, options?: { params?: unknown }): void
+  openResource(address: string, options?: { params?: unknown; destination?: 'sidebar' }): void
 }
 
 /** slots 服务。 */
@@ -206,14 +206,18 @@ export function apply(ctx: ClientContext): void {
   }
 
   let evidenceRequest = 0
-  function openEvidence(source: EvidenceTarget): void {
+  function openEvidence(source: EvidenceTarget, destination?: 'sidebar'): void {
     const target = targetForOpenReader(source)
     evidenceRequest += 1
     if (target.library !== undefined) {
       rememberItemLibrary(target.key, target.library)
       if (target.attachmentKey) rememberItemLibrary(target.attachmentKey, target.library)
     }
-    ctx.sidebarRight.openResource(`${ITEM_ADDRESS_PREFIX}${target.key}`, { params: { evidence: { ...target } } })
+    // DSH matches the stable address in this session and focuses or adds a tab without closing another.
+    ctx.sidebarRight.openResource(`${ITEM_ADDRESS_PREFIX}${target.key}`, {
+      destination,
+      params: { evidence: { ...target } },
+    })
   }
 
   function openReviewEvidence(ref: ReviewEvidenceRef): void {
