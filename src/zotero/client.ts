@@ -145,6 +145,7 @@ interface RawItemData {
   annotationSortIndex?: string
   /** PDF 几何或网页选择器的 JSON 字符串；PDF 墨迹使用 paths 而非 rects。 */
   annotationPosition?: string
+  dateAdded?: string
   dateModified?: string
 }
 
@@ -191,15 +192,20 @@ function shortMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** 把连接失败转为面向普通用户的提示，避免直接暴露本地端口与 `fetch failed`。 */
+export function zoteroUnreachableMessage(error: unknown): string {
+  if (error instanceof Error && error.name === 'TimeoutError') {
+    return '连接 Zotero 超时，请确认 Zotero 桌面应用仍在运行且未卡顿，然后重试。'
+  }
+  return '无法连接到 Zotero，请先打开 Zotero 桌面应用后重试。如果已打开，请检查 Zotero「设置 → 高级 → 其他」中的「允许本机其他应用与 Zotero 通信」是否已勾选。'
+}
+
 async function request(url: string): Promise<Response> {
   let res: Response
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(getSettings().requestTimeoutMs) })
   } catch (error) {
-    throw new ZoteroError(
-      'zotero_unreachable',
-      `无法连接 Zotero 本地 API（${getSettings().zoteroBaseUrl}）：${shortMessage(error)}`,
-    )
+    throw new ZoteroError('zotero_unreachable', zoteroUnreachableMessage(error))
   }
   if (res.status === 403) {
     throw new ZoteroError(
@@ -2157,7 +2163,7 @@ export async function readResearchItem(key: string) {
     throw new ZoteroError('bad_request', '来源已删除或条目不匹配')
   }
   return {
-    key, parent: parentKeyOf(raw), type: data.itemType, version: versionOf(raw), date:data.date??'',
+    key, parent: parentKeyOf(raw), type: data.itemType, version: versionOf(raw), date: data.date || data.dateModified || data.dateAdded || '',
     uri: itemURIFromLinks(raw.links), title: data.title || data.filename || '',
     abstract: data.abstractNote ?? '',
     note: data.itemType === 'note' ? toPlainText(sanitizeNoteHtml(data.note ?? '')) : '',
@@ -2222,7 +2228,7 @@ export async function retrievalPages(
     parent: parentKeyOf(raw),
     type: raw.data!.itemType!,
     title: raw.data!.title || raw.data!.filename || '',
-    date: raw.data!.date || '',
+    date: raw.data!.date || raw.data!.dateModified || raw.data!.dateAdded || '',
     mime: raw.data!.contentType,
     version: versionOf(raw),
     note: raw.data!.itemType === 'note' ? toPlainText(sanitizeNoteHtml(raw.data!.note ?? '')) : '',

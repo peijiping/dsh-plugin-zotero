@@ -10,6 +10,7 @@
  */
 
 import { SaveEvidence } from '../research/EvidencePanel'
+import { useRelatedReader } from '../research/RelatedPanel'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react'
 
 import { useNoteAnnotations } from '../NoteAnnotationContext'
@@ -59,6 +60,7 @@ interface Props {
 
 export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot, annotate, translate, noteSelections }: Props): ReactElement {
   const notes = useNoteAnnotations()
+  const related = useRelatedReader()
   const [addingToNote, setAddingToNote] = useState(false)
   const currentText = useRef(text)
   currentText.current = text
@@ -263,6 +265,20 @@ export function SelectionBar({ t, text, x, y, onInsert, onDismiss, selectionRoot
           <ChatIcon size={12} />
           {t('action.insertItemShort')}
         </button>
+        {related !== null && text.trim() !== '' && (
+          <button
+            type="button"
+            className={SOFT_BUTTON_CLASS}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              related.findRelated(text)
+              finish()
+            }}
+            style={iconButtonStyle}
+          >
+            {t('action.findRelated')}
+          </button>
+        )}
       </div>
     </div>
   )

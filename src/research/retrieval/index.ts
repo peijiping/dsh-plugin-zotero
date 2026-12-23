@@ -6,12 +6,13 @@ import { Cache } from './store.js'
 import { scope, collect, type Document } from './sources.js'
 import { search, citation } from './search.js'
 import { job, rows, subset, surveyEvidence } from './jobs.js'
+import { relatedSearch } from './related.js'
 
 export function handles(action: string, a: Args) {
   return (
-    (action === 'search' && ['discover', 'scope', 'passage'].includes(String(a.kind))) ||
+    (action === 'search' && ['discover', 'scope', 'passage', 'related'].includes(String(a.kind))) ||
     (action === 'read' && ['passage', 'survey'].includes(String(a.kind))) ||
-    (action === 'plan' && ['survey', 'index'].includes(String(a.operation))) ||
+    (action === 'plan' && ['survey', 'index', 'relate'].includes(String(a.operation))) ||
     (['run', 'task'].includes(action) && String(a.task).startsWith('retrieval-'))
   )
 }
@@ -20,6 +21,36 @@ export async function retrieval(store: Store, action: string, a: Args, r: Runtim
   await checkRetrievalAccess()
   const c = new Cache(store, r.session)
   try {
+    if (action === 'search' && a.kind === 'related') {
+      const allowedRelated = [
+        'kind',
+        'relation',
+        'paperKey',
+        'current',
+        'claim',
+        'question',
+        'termGroups',
+        'wholeLibrary',
+        'collection',
+        'recursive',
+        'tags',
+        'tagMode',
+        'savedSearch',
+        'paperKeys',
+        'attachment',
+        'attachments',
+        'sources',
+        'fromYear',
+        'toYear',
+        'useCache',
+        'refresh',
+        'expand',
+        'annotate',
+      ]
+      const bad = Object.keys(a).filter((k) => k !== 'library' && !allowedRelated.includes(k))
+      if (bad.length) invalid('kind=related 参数无效，不支持 ' + bad.join(', '))
+      return await relatedSearch(c, a, r)
+    }
     const discover = action === 'search' && a.kind === 'discover'
     // 模型常把“已有范围 + 问题”误写成 kind=scope。只有 scopeId 和检索条件同时存在
     // 时语义才唯一（在既有范围内检索），按 passage 处理，避免整轮反复报错。
@@ -72,7 +103,9 @@ export async function retrieval(store: Store, action: string, a: Args, r: Runtim
             ? ['kind', 'runId', 'limit', 'offset']
             : ['kind', 'scopeId', 'question', 'intent', 'termGroups', 'sources', 'mode', 'limit', 'offset']
         : action === 'plan'
-          ? ['operation', 'scopeId', 'question', 'criterion', 'model', 'provider']
+          ? a.operation === 'relate'
+            ? ['operation', 'runId', 'question', 'criterion', 'model', 'provider']
+            : ['operation', 'scopeId', 'question', 'criterion', 'model', 'provider']
           : action === 'read'
             ? a.kind === 'survey'
               ? ['kind', 'resultSetId', 'bucket', 'offset', 'limit']

@@ -13,6 +13,13 @@ type Group = {
     evidence?: { quote: string; kind: string }
   }[]
 }
+export type ShowRetrievalOptions = {
+  /** 跳过摘要预览弹窗，直接打开文献（用于「关联」面板等已有预览卡片的入口）。 */
+  directOpen?: boolean
+  /** 检索记录过期/原文变化/无会话时的兜底打开；返回 true 表示已打开，不再弹错误提示。 */
+  onFallback?: () => boolean
+}
+
 let current: HTMLDialogElement | undefined
 export function closeRetrieval() {
   current?.close()
@@ -22,6 +29,7 @@ export async function showRetrieval(
   session: string | undefined,
   isCurrent: () => boolean,
   open: (target: EvidenceTarget) => void,
+  options?: ShowRetrievalOptions,
 ) {
   const request = {
     action: 'retrieval-open',
@@ -32,7 +40,10 @@ export async function showRetrieval(
     bucket: params.get('bucket'),
   }
   const library = params.get('library') ?? ''
-  if (!session) return showToast('请回到原检索会话')
+  if (!session) {
+    if (options?.onFallback?.()) return
+    return showToast('请回到原检索会话')
+  }
   try {
     const dialog = document.createElement('dialog')
     dialog.style.cssText =
@@ -67,7 +78,7 @@ export async function showRetrieval(
         closeRetrieval()
         if (isCurrent()) open(item)
       }
-      if (!source) {
+      if (!source || options?.directOpen) {
         navigate()
         return
       }
@@ -85,6 +96,9 @@ export async function showRetrieval(
     const labels: Record<string, string> = {
       yes: '明确符合',
       no: '明确不符合',
+      support: '支持该结论',
+      contradict: '存在分歧',
+      same: '相同方法或数据',
       unclear: '无法判断',
       missing: '缺少材料',
       pending: '未处理',
@@ -130,6 +144,7 @@ export async function showRetrieval(
     present()
     await load()
   } catch {
+    if (options?.onFallback?.()) return
     showToast('原文已变化、不可用或检索记录已过期，请重新检索')
   }
 }

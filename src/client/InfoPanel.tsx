@@ -52,6 +52,7 @@ import { tpl, type Translate } from './locales'
 import { NoteSections } from './NoteSections'
 import { ItemCollections } from './ItemCollections'
 import { ResearchProvider, ResearchTab } from './research/Workspace'
+import { RelatedTab } from './research/RelatedPanel'
 import { libraryOfItem } from './library'
 import { fetchBibliography, fetchJournalTags, openJournalUrl, updateItemTag } from './api'
 import { extraChips, extraSupplementChips, journalTagChips, readJournalMetrics, type MetricChip } from './journalMetrics'
@@ -105,6 +106,9 @@ interface Props {
   digestHint: string
   /** 量出悬浮按钮行宽度，供工具条的 `paddingLeft` 让位（语言/文案会改变宽度）。 */
   onRowWidth?(width: number): void
+  /** 从划词浮条带入的结论原句，用于「关联」页签锚点。 */
+  relatedClaim?: string
+  onClearRelatedClaim?(): void
 }
 
 interface BlockProps {
@@ -296,6 +300,8 @@ export function InfoPanel({
   onDigest,
   digestHint,
   onRowWidth,
+  relatedClaim,
+  onClearRelatedClaim,
 }: Props): ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null)
   /** 分裂按钮外壳：全文选择器的 triggerRef，点它不被判成点浮层外面。 */
@@ -318,6 +324,7 @@ export function InfoPanel({
     { id: 'annotations', label: t('detail.tab.annotations') },
     { id: 'reading', label: '精读' },
     { id: 'matrices', label: '矩阵' },
+    { id: 'related', label: t('detail.tab.related') },
   ] as const
   const [addingTag, setAddingTag] = useState(false)
   const [addingCollection, setAddingCollection] = useState(false)
@@ -882,6 +889,23 @@ export function InfoPanel({
               {activeTab === id && <ResearchTab key={detail.key} detail={detail} kind={id === 'reading' ? 'card' : 'matrix'} />}
             </div>
           ))}
+          <div
+            role="tabpanel"
+            id={`${tabId}-related-panel`}
+            aria-labelledby={`${tabId}-related-tab`}
+            hidden={activeTab !== 'related'}
+            style={{ ...bodyStyle, display: activeTab === 'related' ? 'block' : 'none' }}
+          >
+            <RelatedTab
+              t={t}
+              detail={detail}
+              library={detail.library ?? libraryOfItem(detail.key)}
+              active={open && activeTab === 'related'}
+              claim={relatedClaim}
+              onClearClaim={() => onClearRelatedClaim?.()}
+              onOpenItem={onOpenItem}
+            />
+          </div>
           <span
             aria-hidden="true"
             title={t('detail.resize')}

@@ -13,9 +13,11 @@ export function required(x: unknown, max = 500) {
 }
 function groups(a: Args) {
   const q = required(a.question, 2000)
-  const terms = a.termGroups ?? [
-    (q.match(/[a-z0-9]+|[\p{Script=Han}]{2,}/giu) ?? [q]).slice(0, 16).map((t) => t.slice(0, 100)),
-  ]
+  const fallback = (q.match(/[a-z0-9]+|[\p{Script=Han}]{2,}/giu) ?? [q]).slice(0, 16).map((t) => t.slice(0, 100))
+  // 中文整句不分词，长串几乎不可能字面命中，会静默返回空结果。
+  if (a.termGroups === undefined && fallback.some((t) => /[\p{Script=Han}]{7,}/u.test(t)))
+    invalid('中文问题请提供 termGroups：按概念拆成 1–12 组中英文同义词，如 [["外部验证","external validation"],["下降","decrease"]]')
+  const terms = a.termGroups ?? [fallback]
   if (!Array.isArray(terms) || !terms.length || terms.length > 12) invalid('请提供 1–12 组检索词')
   const out = terms.map((g) =>
     names([...new Set(Array.isArray(g) ? g : [])], 16).map((t) => normalize(required(t, 100))),
@@ -27,13 +29,51 @@ function groups(a: Args) {
       '未提高',
       '无显著',
       '降低',
+      '更差',
+      '不如',
+      '劣于',
+      '没有提高',
+      '未改善',
+      '无改善',
+      '无明显',
       'decline',
       'worse',
       'no significant',
+      'not significant',
       'decreased',
       'failed to',
+      'did not',
+      'no improvement',
+      'no benefit',
+      'inferior',
+      'underperform',
+      'outperformed by',
+      'not superior',
     ])
   return out
+}
+// 把命中片段收窄到含检索词最多的句子，便于高亮定位并减少返回体积。
+// 返回原文子串；找不到合适句子时返回 undefined，沿用整段。
+export function snippet(text: string, terms: string[][]) {
+  if (text.length <= 320) return
+  const sentences = Array.from(text.matchAll(/[^。！？；!?\n]+?(?:[。！？；!?\n]|\.(?=\s)|$)/gu), (m) => ({
+    start: m.index!,
+    text: m[0],
+  }))
+  let best = -1,
+    score = 0
+  sentences.forEach((s, i) => {
+    const n = normalize(s.text)
+    const v = terms.filter((g) => g.some((t) => n.includes(t))).length
+    if (v > score) [best, score] = [i, v]
+  })
+  if (best < 0) return
+  let { start, text: quote } = sentences[best]
+  if (quote.trim().length < 80 && sentences[best + 1]) quote += sentences[best + 1].text
+  quote = quote.slice(0, 400)
+  const lead = quote.length - quote.trimStart().length
+  quote = quote.trim()
+  return quote && text.slice(start + lead).startsWith(quote) ? quote : undefined
 }
 export function detail(c: Cache, ref: Ref) {
   const { source, chunks } = c.get<Document>('doc', ref.doc)
@@ -176,7 +216,7 @@ export async function search(c: Cache, a: Args, r: Runtime) {
           Math.min(0.75, clues.filter((t) => normalized.includes(t)).length * 0.06) +
           (source.kind === 'annotationComment' ? 0.6 : 0) +
           (a.intent === 'counterexample' && matches.at(-1) ? 3 : 0)
-        const hit = { paper, doc, index, score }
+        const hit: Hit = { paper, doc, index, score, quote: snippet(chunks[index].text, terms) }
         if (flexible) {
           const words = terms.flatMap((g, i) =>
             matches[i] === 1

@@ -18,6 +18,7 @@ import { isLocatable, type AnnotationFilter } from './annotationRuns'
 import type { EvidenceLocation, EvidenceTarget } from './evidence'
 import type { AttachmentCitation } from './cite'
 import { EvidenceReader, ReaderEvidence } from './research/EvidencePanel'
+import { RelatedReaderProvider } from './research/RelatedPanel'
 import { NoteAnnotationProvider } from './NoteAnnotationContext'
 import { registerReader } from './openReaders'
 import { libraryOfItem } from './library'
@@ -29,7 +30,7 @@ import { tpl, type Translate } from './locales'
 import { OutlinePanel } from './OutlinePanel'
 import { showToast } from './paneStore'
 import { shotWatermark } from './compose'
-import { bootstrapViewState } from './viewStateStore'
+import { bootstrapViewState, setInfoTab } from './viewStateStore'
 import { DocumentView } from './viewer/DocumentView'
 import { useShotController } from './viewer/shot/controller'
 import { buildShotMeta } from './viewer/shot/metadata'
@@ -134,6 +135,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
   const evidence = noteEvidence ?? externalEvidence
   const [infoOpen, setInfoOpen] = useState(false)
   const [outlineOpen, setOutlineOpen] = useState(false)
+  const [relatedClaim, setRelatedClaim] = useState<string | undefined>(undefined)
   const [outline, setOutline] = useState<OutlineState>({ documentKey: '', items: null })
   const [outlineActive, setOutlineActive] = useState<OutlineActiveState>({ documentKey: '', index: null })
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -180,6 +182,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
     setAnnotationFilter({ type: 'all', color: null })
     setInfoOpen(false)
     setOutlineOpen(false)
+    setRelatedClaim(undefined)
     setRefreshing(false)
     pendingLocate.current = null
   }
@@ -248,6 +251,13 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
 
   /** 收起信息浮层；`InfoPanel` 内部再用 `useDismiss` 接管「点浮层外 / Esc」。 */
   const closeInfo = useCallback((): void => setInfoOpen(false), [])
+  const handleFindRelated = useCallback((text: string): void => {
+    const trimmed = text.trim()
+    if (trimmed) setRelatedClaim(trimmed)
+    setOutlineOpen(false)
+    setInfoTab('related')
+    setInfoOpen(true)
+  }, [])
 
   /**
    * 页面级刷新：状态放这一层，工具条按钮与整份详情共用同一份。
@@ -308,6 +318,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
   const startScreenshot = useCallback((): void => {
     setInfoOpen(false)
     setOutlineOpen(false)
+    setRelatedClaim(undefined)
     shot.start()
   }, [shot.start])
   const outlineSourceLabel = t(OUTLINE_SOURCE_LABEL[detail.itemType === 'note' ? 'note' : renderer.id]
@@ -471,6 +482,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
   const status = reviewPosition?.target === evidence ? reviewPosition?.status : undefined
 
   return (
+    <RelatedReaderProvider onFindRelated={handleFindRelated}>
     <EvidenceReader key={`${library}:${detail.key}`}
       library={library} paper={detail.key} attachment={attachmentKey} note={isNote}>
     <NoteAnnotationProvider key={`${library}:${detail.key}`} detail={readingDetail} navigate={(target) => {
@@ -575,9 +587,12 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
           n: readingDetail.notes.length,
         })}
         onRowWidth={handleRowWidth}
+        relatedClaim={relatedClaim}
+        onClearRelatedClaim={() => setRelatedClaim(undefined)}
       />
     </div></NoteAnnotationProvider>
     </EvidenceReader>
+    </RelatedReaderProvider>
   )
 }
 

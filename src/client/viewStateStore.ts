@@ -170,7 +170,7 @@ export function bootstrapViewState(): void {
   if (loaded || loading !== null) return
   loading = fetchViewState()
     .then((state) => {
-      if (!tabTouched && (state.infoTab === 'details' || state.infoTab === 'notes' || state.infoTab === 'annotations' || state.infoTab === 'reading' || state.infoTab === 'matrices')) {
+      if (!tabTouched && (state.infoTab === 'details' || state.infoTab === 'notes' || state.infoTab === 'annotations' || state.infoTab === 'reading' || state.infoTab === 'matrices' || state.infoTab === 'related')) {
         infoTab = state.infoTab
       }
       if (!touched) {

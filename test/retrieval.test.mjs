@@ -35,17 +35,27 @@ async function setup(t) {
     state.requests.push(path)
     const list = (rows) => Response.json(rows, { headers: { 'Total-Results': String(rows.length) } })
     if (path.endsWith('/items/top')) {
+      if (state.top) return list(state.top)
       const i = Number(u.searchParams.get('start'))
       return Response.json([papers[state.bad ? 0 : i]], { headers: { 'Total-Results': '4' } })
     }
     if (path.endsWith('/children')) {
       if (path.includes(file.key))
         return list(state.pair ? [annotation, { ...annotation, key: 'JKLMNPQR' }] : [annotation])
-      return list(path.includes(keys[0]) ? [file, note, ...(state.multi ? [{ ...file, key: 'HHHHHHHH' }] : [])] : [])
+      return list(
+        path.includes(keys[0])
+          ? [
+              file,
+              note,
+              ...(state.multi ? [{ ...file, key: 'HHHHHHHH' }] : []),
+              ...(state.snapshot ? [{ ...file, key: 'HHHHHHHH', data: { ...file.data, contentType: 'text/html' } }] : []),
+            ]
+          : [],
+      )
     }
     if (path.endsWith('/fulltext'))
       return Response.json({ content: state.text ?? 'External validation accuracy decreased in hospital B.' })
-    const match = [...papers, file].find((x) => path.endsWith('/' + x.key))
+    const match = [...papers, file, ...(state.extra ?? [])].find((x) => path.endsWith('/' + x.key))
     if (!match) throw Error('Unexpected ' + path)
     return Response.json(match)
   }
@@ -430,4 +440,42 @@ test('空选区明确提示，已有范围误用 kind=scope 带问题也能检�
     /禁止混用不同范围/,
   )
   await researchAction({ library: '', action: 'panel', session: 'chat', panel: 'p' })
+})
+
+test('PDF + 网页快照时以 PDF 为正文，长段命中收窄到句子', async (t) => {
+  const { state, call, keys } = await setup(t)
+  state.snapshot = true
+  const filler = 'Background on imaging models and their training regimes. '.repeat(12)
+  state.text = filler + 'Accuracy decreased from 94% to 78% on external validation. ' + filler
+  const hit = await call('search', {
+    kind: 'discover',
+    paperKeys: [keys[0]],
+    question: 'external validation',
+    termGroups: [['external validation'], ['decreased']],
+  })
+  const item = hit.items.find((x) => x.kind === 'fulltext')
+  assert.equal(item.attachment, 'EFGHJKLM')
+  assert.ok(item.quote.startsWith('Accuracy decreased from 94% to 78% on external validation.'))
+  assert.ok(item.quote.length < 200)
+  assert.equal(state.text.slice(item.start, item.end), item.quote)
+  assert.ok(!hit.coverage.issues.some((x) => x.choices))
+})
+
+test('中文长句未给 termGroups 时明确要求拆词，分类内独立笔记可检索', async (t) => {
+  const { state, call, keys } = await setup(t)
+  await assert.rejects(
+    call('search', { kind: 'discover', question: '帮我找一下之前收藏的论文中关于外部验证的研究' }),
+    /termGroups/,
+  )
+  const standalone = { key: 'QRSTUVWX', version: 1, data: { itemType: 'note', note: '<p>思考：数据泄漏风险</p>' } }
+  state.top = [standalone]
+  state.extra = [standalone]
+  const r = await call('search', {
+    kind: 'scope',
+    collection: keys[1],
+    sources: ['note'],
+    question: '泄漏',
+    termGroups: [['泄漏']],
+  })
+  assert.equal(r.items[0].key, 'QRSTUVWX')
 })

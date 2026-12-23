@@ -54,6 +54,20 @@ export function notifyDocumentPress(): void {
 }
 
 /**
+ * 浮层里再弹出的模态对话框（`createPortal` 到 `document.body`，带 `aria-modal="true"`）
+ * 在 DOM 上位于 `ref` 外面，但它覆盖在浮层之上。点它（含遮罩与关闭按钮）只针对模态框，
+ * 不算「点浮层外面」，否则连底下的浮层也会一起被收掉。
+ */
+function insideModalDialog(target: EventTarget | null): boolean {
+  const element = target instanceof Element
+    ? target
+    : target instanceof Node
+      ? target.parentElement
+      : null
+  return element?.closest('[aria-modal="true"]') != null
+}
+
+/**
  * 浮层打开期间（`open` 为 true）点 `ref` 外面或按 Esc 就调 `onDismiss`。
  *
  * `onDismiss` 由 ref 转发：调用方传内联箭头也不会让监听反复重挂。
@@ -76,7 +90,8 @@ export function useDismiss(
     if (!open) return
     const dismiss = (): void => dismissRef.current()
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') dismiss()
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      dismiss()
     }
     document.addEventListener('keydown', onKeyDown)
 
@@ -92,6 +107,7 @@ export function useDismiss(
       ref.current?.contains(target) === true || extraRef?.current?.contains(target) === true
     const onPointerDown = (event: PointerEvent): void => {
       if (inside(event.target as Node | null)) return
+      if (insideModalDialog(event.target)) return
       dismiss()
     }
     document.addEventListener('pointerdown', onPointerDown, true)

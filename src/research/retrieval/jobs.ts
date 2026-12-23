@@ -5,9 +5,33 @@ import { invalid, string, type Args, type Store } from '../store.js'
 import type { Runtime } from '../tasks.js'
 import { collect, type Scope, type Member, type Document } from './sources.js'
 import { detail, required, type Ref } from './search.js'
+import {
+  compareDatasetOverlap,
+  MAX_RELATE_CHARS,
+  MAX_RELATED_PAPERS,
+  relatedRunKey,
+  updateRelatedCacheResult,
+  type DatasetFields,
+  type OverlapStatus,
+  type RelatedRun,
+  type Relation,
+} from './related.js'
 import { Cache } from './store.js'
 
-type Row = { paper: Member; bucket: string; reason?: string; ref?: Ref; warnings?: string[]; chars?: number }
+type ComparisonFields = { population?: string; sampleSize?: string; detail?: string; result?: string }
+type SnippetInput = { source: number; kind: string; text: string; ref: Ref }
+type Row = {
+  paper: Member
+  bucket: string
+  reason?: string
+  ref?: Ref
+  warnings?: string[]
+  chars?: number
+  dataset?: DatasetFields
+  overlap?: OverlapStatus
+  comparison?: ComparisonFields
+  anchorComparison?: ComparisonFields
+}
 type Job = {
   task: string
   operation: string
@@ -20,23 +44,37 @@ type Job = {
   rows: Row[]
   resultSetId?: string
   created: number
+  relation?: Relation
+  anchor?: RelatedRun['anchor']
+  anchorDataset?: DatasetFields
+  anchorComparison?: ComparisonFields
+  relatedRunId?: string
+  snippetsByPaper?: Record<string, SnippetInput[]>
 }
 const active = new Map<string, AbortController>()
 export function stopRetrieval() {
   for (const controller of active.values()) controller.abort()
 }
 function counts(j: Job) {
-  const n: Record<string, number> = { yes: 0, no: 0, unclear: 0, missing: 0, pending: 0, indexed: 0 }
-  for (const row of j.rows) n[row.bucket]++
+  const n: Record<string, number> =
+    j.operation === 'relate'
+      ? { support: 0, contradict: 0, same: 0, unclear: 0, missing: 0, pending: 0 }
+      : { yes: 0, no: 0, unclear: 0, missing: 0, pending: 0, indexed: 0 }
+  for (const row of j.rows) n[row.bucket] = (n[row.bucket] ?? 0) + 1
   return n
 }
 function status(j: Job, library: string) {
   const { task, state, operation, question, criterion, scope, provider, model, resultSetId } = j
   const n = counts(j)
+  const isRelate = operation === 'relate'
   return {
     task,
     state: state === 'running' && !active.has(task) ? 'interrupted' : state,
     operation,
+    relation: j.relation,
+    anchor: j.anchor,
+    anchorDataset: j.anchorDataset,
+    anchorComparison: j.anchorComparison,
     question,
     criterion,
     provider,
@@ -46,10 +84,10 @@ function status(j: Job, library: string) {
     total: j.rows.length,
     done: j.rows.length - n.pending,
     counts: n,
-    evaluated: n.yes + n.no + n.unclear,
-    determined: n.yes + n.no,
+    evaluated: isRelate ? n.support + n.contradict + n.same + n.unclear : n.yes + n.no + n.unclear,
+    determined: isRelate ? n.support + n.contradict + n.same : n.yes + n.no,
     materialsIncomplete: j.rows.filter((row) => row.warnings?.length).length,
-    review: operation === 'survey' ? '模型判断，待人工复核。仅原句经过文本核对。' : undefined,
+    review: operation === 'survey' || isRelate ? '模型判断，待人工复核。仅原句经过文本核对。' : undefined,
     resultSetId,
     urls: resultSetId
       ? Object.fromEntries(
@@ -59,13 +97,13 @@ function status(j: Job, library: string) {
         )
       : undefined,
     errors: j.rows.filter((r) => r.bucket === 'pending' && r.reason).slice(0, 10),
-    maxCalls: operation === 'survey' ? n.pending : 0,
-    maxInputCharsPerPaper: 60000,
+    maxCalls: operation === 'survey' || isRelate ? n.pending : 0,
+    maxInputCharsPerPaper: isRelate ? MAX_RELATE_CHARS : 60000,
   }
 }
 export function subset(c: Cache, a: Args) {
   const j = c.get<Job>('result', a.resultSetId)
-  if (j.operation !== 'survey' || !a.bucket) invalid('请选择已发布的统计分组')
+  if (!['survey', 'relate'].includes(j.operation) || !a.bucket) invalid('请选择已发布的统计分组')
   const members = j.rows.filter((r) => r.bucket === a.bucket).map((r) => r.paper)
   if (!members.length) invalid('分组无成员')
   return { ...j.scope, label: j.resultSetId + ' / ' + string(a.bucket), members }
@@ -107,7 +145,158 @@ export function originalQuote(text: string, quote: string) {
   return text.slice(offsets[start], offsets[start + needle.length - 1] + 1)
 }
 
+function cleanOptional(v: unknown, max = 200): string | undefined {
+  if (typeof v !== 'string') return undefined
+  const s = v.trim().slice(0, max)
+  return s || undefined
+}
+
+async function collectAnchorMaterials(c: Cache, anchor: NonNullable<Job['anchor']>, r: Runtime) {
+  const m = await collect(c, { key: anchor.key, title: anchor.title }, ['abstract', 'fulltext'], r.signal)
+  const materials: { source: number; kind: string; text: string }[] = []
+  let chars = 0
+  for (const doc of m.ids) {
+    const { source, chunks } = c.get<Document>('doc', doc)
+    for (const chunk of chunks) {
+      if (chars + chunk.text.length > MAX_RELATE_CHARS) break
+      materials.push({ source: materials.length + 1, kind: source.kind, text: chunk.text })
+      chars += chunk.text.length
+    }
+    if (chars >= MAX_RELATE_CHARS) break
+  }
+  if (!materials.length && anchor.claim)
+    materials.push({ source: 1, kind: 'abstract', text: anchor.claim })
+  return materials
+}
+
+async function ensureAnchorInfo(c: Cache, j: Job, r: Runtime) {
+  if (!j.anchor) return
+  if (j.relation === 'dataset') {
+    if (j.anchorDataset) return
+    const materials = await collectAnchorMaterials(c, j.anchor, r)
+    if (!materials.length) return
+    const output = await generate(
+      r.llm,
+      { provider: j.provider, model: j.model },
+      '从锚点论文片段中提取数据集信息，输出 JSON {"source":"医院或数据集名(未说明则空)","sampleSize":"样本量(未说明则空)","period":"采集时间如2020-2022(未说明则空)"}。只提取原文明确写出的信息，不得推测。',
+      { title: j.anchor.title, claim: j.anchor.claim, materials },
+      r.signal,
+    )
+    try {
+      const v = JSON.parse(output.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''))
+      j.anchorDataset = {
+        source: cleanOptional(v.source, 120),
+        sampleSize: cleanOptional(v.sampleSize, 60),
+        period: cleanOptional(v.period, 60),
+      }
+    } catch {
+      j.anchorDataset = {}
+    }
+    return
+  }
+  if (j.anchorComparison) return
+  const materials = await collectAnchorMaterials(c, j.anchor, r)
+  if (!materials.length) return
+  const output = await generate(
+    r.llm,
+    { provider: j.provider, model: j.model },
+    '从锚点论文片段中提取用于并排对比的关键要素，输出 JSON {"population":"研究对象(未说明则空)","sampleSize":"样本量(未说明则空)","detail":"关键条件如病史来源或方法(未说明则空)","result":"核心研究结果(未说明则空)"}。只提取原文明确写出的信息，不得推测。',
+    { title: j.anchor.title, claim: j.anchor.claim, materials },
+    r.signal,
+  )
+  try {
+    const v = JSON.parse(output.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''))
+    j.anchorComparison = {
+      population: cleanOptional(v.population, 120),
+      sampleSize: cleanOptional(v.sampleSize, 60),
+      detail: cleanOptional(v.detail, 160),
+      result: cleanOptional(v.result, 160),
+    }
+  } catch {
+    j.anchorComparison = {}
+  }
+}
+
+async function processRelate(j: Job, paper: Member, r: Runtime): Promise<Row> {
+  const inputs = j.snippetsByPaper?.[paper.key] ?? []
+  if (!inputs.length) return { paper, bucket: 'missing', reason: '没有可供判定的命中片段' }
+  const materials = inputs.map(({ source, kind, text }) => ({ source, kind, text }))
+  const chars = materials.reduce((sum, m) => sum + m.text.length, 0)
+  const isDataset = j.relation === 'dataset'
+  const prompt = isDataset
+    ? '你负责判断候选论文是否与锚点论文使用了相同数据集并提取字段。materials 是候选论文的命中片段，source 是段落编号。输出 JSON {"decision":"same|unclear","reason":"简述","source":1,"quote":"逐字连续原句","dataset":{"source":"医院或数据集名","sampleSize":"样本量","period":"采集时间"}}。quote 必须逐字复制自对应 source 段落。未明确写出的字段留空，不得推测。个人评论和笔记不能作为论文结论。'
+    : '你负责判断候选论文与锚点论文结论的关系。materials 是候选论文的命中片段，source 是段落编号。输出 JSON {"decision":"support|contradict|same|unclear","reason":"简述","source":1,"quote":"逐字连续原句","anchorComparison":{"population":"锚点研究对象","sampleSize":"锚点样本量","detail":"锚点关键条件","result":"锚点研究结果"},"comparison":{"population":"候选研究对象","sampleSize":"候选样本量","detail":"候选关键条件","result":"候选研究结果"}}。quote 必须逐字复制自对应 source 段落。support/contradict/same 都必须有原文明确支持，分歧(contradict)必须来自正文(fulltext)。缺少描述、仅引用他人或推测均为 unclear。个人评论和笔记不能作为论文结论。'
+
+  const output = await generate(
+    r.llm,
+    { provider: j.provider, model: j.model },
+    prompt,
+    { anchor: j.anchor, candidateTitle: paper.title, criterion: j.criterion, materials },
+    r.signal,
+  )
+  try {
+    const v = JSON.parse(output.trim().replace(/^```(?:json)?\s*|\s*```$/gi, ''))
+    const reason = required(v.reason, 1000)
+    if (v.decision === 'unclear') return { paper, bucket: 'unclear', reason, chars }
+    const allowed = isDataset ? ['same'] : ['support', 'contradict', 'same']
+    const src = inputs[v.source - 1]
+    const quote = src && originalQuote(src.text, required(v.quote, 1000))
+    if (
+      !allowed.includes(v.decision) ||
+      !Number.isInteger(v.source) ||
+      !quote ||
+      ['note', 'annotationComment'].includes(src.kind) ||
+      (v.decision === 'contradict' && src.kind !== 'fulltext')
+    )
+      invalid('依据不足')
+
+    const dataset: DatasetFields | undefined =
+      isDataset && v.dataset && typeof v.dataset === 'object'
+        ? {
+            source: cleanOptional(v.dataset.source, 120),
+            sampleSize: cleanOptional(v.dataset.sampleSize, 60),
+            period: cleanOptional(v.dataset.period, 60),
+          }
+        : undefined
+    const overlap = isDataset ? compareDatasetOverlap(j.anchorDataset, dataset) : undefined
+    const comparison: ComparisonFields | undefined =
+      !isDataset && v.comparison && typeof v.comparison === 'object'
+        ? {
+            population: cleanOptional(v.comparison.population, 120),
+            sampleSize: cleanOptional(v.comparison.sampleSize, 60),
+            detail: cleanOptional(v.comparison.detail, 160),
+            result: cleanOptional(v.comparison.result, 160),
+          }
+        : undefined
+    const anchorComparison: ComparisonFields | undefined =
+      !isDataset
+        ? (v.anchorComparison && typeof v.anchorComparison === 'object'
+            ? {
+                population: cleanOptional(v.anchorComparison.population, 120) ?? j.anchorComparison?.population,
+                sampleSize: cleanOptional(v.anchorComparison.sampleSize, 60) ?? j.anchorComparison?.sampleSize,
+                detail: cleanOptional(v.anchorComparison.detail, 160) ?? j.anchorComparison?.detail,
+                result: cleanOptional(v.anchorComparison.result, 160) ?? j.anchorComparison?.result,
+              }
+            : j.anchorComparison)
+        : undefined
+    return {
+      paper,
+      bucket: v.decision,
+      reason,
+      ref: { ...src.ref, quote },
+      chars,
+      dataset,
+      overlap,
+      comparison,
+      anchorComparison,
+    }
+  } catch {
+    return { paper, bucket: 'unclear', reason: '判断或原句无法核验，需人工复核', chars }
+  }
+}
+
 async function processOne(c: Cache, j: Job, paper: Member, r: Runtime): Promise<Row> {
+  if (j.operation === 'relate') return processRelate(j, paper, r)
   const m = await collect(c, paper, j.scope.sources, r.signal)
   const warnings = m.warnings
   if (m.choices) warnings.push(m.choices.map((f) => f.title + ' ' + f.key).join(', '))
@@ -115,13 +304,13 @@ async function processOne(c: Cache, j: Job, paper: Member, r: Runtime): Promise<
   const materials: { source: number; kind: string; text: string }[] = []
   const refs: Ref[] = []
   let chars = 0
-  for (const doc of m.ids) {
+  docs: for (const doc of m.ids) {
     const { source, chunks } = c.get<Document>('doc', doc)
     if (source.kind === 'title') continue
     for (const [index, chunk] of chunks.entries()) {
       if (chars + chunk.text.length > 60000) {
         warnings.push('模型输入达到上限，仅检查部分材料')
-        break
+        break docs
       }
       materials.push({ source: materials.length + 1, kind: source.kind, text: chunk.text })
       refs.push({ doc, paper, index })
@@ -157,6 +346,10 @@ async function processOne(c: Cache, j: Job, paper: Member, r: Runtime): Promise<
 }
 async function execute(c: Cache, j: Job, r: Runtime) {
   try {
+    if (j.operation === 'relate') {
+      await ensureAnchorInfo(c, j, r)
+      c.put('job', j, j.task)
+    }
     for (const [i, row] of j.rows.entries()) {
       if (row.bucket !== 'pending') continue
       if (r.signal.aborted) break
@@ -179,6 +372,9 @@ async function execute(c: Cache, j: Job, r: Runtime) {
     try {
       c.put('result', j, j.resultSetId)
       c.put('job', j, j.task)
+      if (j.operation === 'relate' && j.relatedRunId) {
+        updateRelatedCacheResult(c, j.relatedRunId, j.resultSetId)
+      }
       c.db.exec('COMMIT')
     } catch (e) {
       c.db.exec('ROLLBACK')
@@ -189,6 +385,61 @@ async function execute(c: Cache, j: Job, r: Runtime) {
 export async function job(store: Store, c: Cache, action: string, a: Args, r: Runtime) {
   const library = store.library
   if (action === 'plan') {
+    if (a.operation === 'relate') {
+      const rel = c.get<RelatedRun>('related', relatedRunKey(string(a.runId)))
+      const candidates = rel.candidates.filter((cand) => !cand.paper.standalone).slice(0, MAX_RELATED_PAPERS)
+      if (!candidates.length) invalid('没有可判定的候选文献')
+      if (!r.llm || !(a.provider ?? r.preferred?.provider) || !(a.model ?? r.preferred?.model))
+        invalid('请选择可用的 DSH 分析模型，仍可使用本地关键词关联召回')
+      const provider = required(a.provider ?? r.preferred?.provider ?? '')
+      const model = required(a.model ?? r.preferred?.model ?? '')
+      if (!r.llm?.listProviders().some((p) => p.id === provider)) invalid('没有可用模型，仍可使用本地召回结果')
+      const snippetsByPaper: Record<string, SnippetInput[]> = {}
+      for (const cand of candidates) {
+        const list: SnippetInput[] = []
+        const seenChunk = new Set<string>()
+        let chars = 0
+        for (const s of cand.snippets) {
+          const chunkId = `${s.ref.doc}:${s.ref.index}`
+          if (seenChunk.has(chunkId)) continue
+          seenChunk.add(chunkId)
+          const doc = c.find<Document>('doc', s.ref.doc)
+          const text = doc?.chunks[s.ref.index]?.text ?? s.quote
+          if (!text || chars + text.length > MAX_RELATE_CHARS) continue
+          list.push({ source: list.length + 1, kind: s.kind, text, ref: s.ref })
+          chars += text.length
+        }
+        snippetsByPaper[cand.paper.key] = list
+      }
+      const question =
+        a.question !== undefined
+          ? required(a.question, 2000)
+          : rel.anchor.claim || `与《${rel.anchor.title}》的关联关系`
+      const criterion =
+        a.criterion !== undefined
+          ? required(a.criterion, 2000)
+          : rel.relation === 'dataset'
+            ? `判断是否与《${rel.anchor.title}》使用相同数据集，并提取数据来源、样本量和采集时间`
+            : `判断候选论文相对锚点结论（${rel.anchor.claim || rel.anchor.title}）是支持(support)、存在分歧(contradict)还是相同方法/数据(same)`
+      const j: Job = {
+        task: 'retrieval-' + randomUUID(),
+        operation: 'relate',
+        state: 'planned',
+        scope: { label: rel.scopeLabel, sources: rel.sources, members: candidates.map((x) => x.paper) },
+        question,
+        criterion,
+        provider,
+        model,
+        rows: candidates.map((cand) => ({ paper: cand.paper, bucket: 'pending' })),
+        created: Date.now(),
+        relation: rel.relation,
+        anchor: rel.anchor,
+        relatedRunId: rel.runId,
+        snippetsByPaper,
+      }
+      c.put('job', j, j.task)
+      return status(j, library)
+    }
     const scope = c.get<Scope>('scope', a.scopeId)
     const survey = a.operation === 'survey'
     const members = scope.members.filter((p) => !survey || !p.standalone)
@@ -228,7 +479,9 @@ export async function job(store: Store, c: Cache, action: string, a: Args, r: Ru
       `${j.scope.label}（${library || '个人库'}），处理 ${n} 篇，材料 ${j.scope.sources.join(', ')}。详见当前范围。` +
         (j.operation === 'index'
           ? '仅建立本地索引。'
-          : `将逐篇发送给 ${j.provider}/${j.model}，至多 ${n} 次，每篇至多 60000 字。问题：${j.question}。判定标准：${j.criterion}`),
+          : j.operation === 'relate'
+            ? `关联判定将仅发送第一层命中片段给 ${j.provider}/${j.model}，至多 ${n} 次，每篇至多 ${MAX_RELATE_CHARS} 字（不发送全文）。锚点：${j.anchor?.title ?? ''}。判定标准：${j.criterion}`
+            : `将逐篇发送给 ${j.provider}/${j.model}，至多 ${n} 次，每篇至多 60000 字。问题：${j.question}。判定标准：${j.criterion}`),
     )
     r.signal.throwIfAborted()
     controller.signal.throwIfAborted()

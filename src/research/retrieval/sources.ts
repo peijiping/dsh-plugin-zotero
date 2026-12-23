@@ -12,6 +12,7 @@ export type Source = {
   key: string
   attachment?: string
   pageLabel?: string
+  date?: string
   revision: string
   truncated?: boolean
 }
@@ -88,6 +89,9 @@ export async function scope(a: Args, session: string, signal: AbortSignal): Prom
         signal,
       )
       for (const p of rows) {
+        // 分类/标签/已保存搜索中的独立笔记也属于范围，检索笔记时不能漏掉。
+        if (p.type === 'note' && !p.parent && sources.includes('note') && !from && to === 9999)
+          members.set(p.key, { key: p.key, title: '独立笔记', standalone: true })
         if (['attachment', 'annotation', 'note'].includes(p.type)) continue
         if (included(p.date)) members.set(p.key, { key: p.key, title: p.title })
       }
@@ -141,7 +145,7 @@ export async function collect(c: Cache, p: Member, sources: string[], signal: Ab
   const paper = await readResearchItem(p.key)
   if (p.standalone) {
     if (paper.type !== 'note' || paper.parent) invalid('笔记归属变化')
-    add('note', p.key, paper.note)
+    add('note', p.key, paper.note, { date: paper.date || undefined })
     return m
   }
   if (!paper.type || ['attachment', 'annotation', 'note'].includes(paper.type)) invalid('条目已变化')
@@ -149,11 +153,14 @@ export async function collect(c: Cache, p: Member, sources: string[], signal: Ab
   add('abstract', p.key, paper.abstract)
   if (!sources.some((k) => kinds.slice(2).includes(k))) return m
   const children = await retrievalPages({ parent: p.key }, signal)
-  for (const n of children) if (n.type === 'note') add('note', n.key, n.note)
+  for (const n of children) if (n.type === 'note') add('note', n.key, n.note, { date: n.date || undefined })
   const files = children.filter((f) => f.type === 'attachment' && (!p.attachment || p.attachment === f.key))
   if (p.attachment && !files.length) invalid('指定附件已不可用')
   if (sources.includes('fulltext')) {
-    const candidates = files.filter((f) => p.attachment || !f.mime || /pdf|epub|html|^text\//i.test(f.mime))
+    let candidates = files.filter((f) => p.attachment || !f.mime || /pdf|epub|html|^text\//i.test(f.mime))
+    // 常见的「PDF + 网页快照」只有一份 PDF 时以 PDF 为正文；多份 PDF 仍须明确指定。
+    const pdfs = candidates.filter((f) => /pdf/i.test(f.mime ?? ''))
+    if (candidates.length > 1 && pdfs.length === 1) candidates = pdfs
     if (candidates.length > 1) {
       m.choices = candidates.map(({ key, title }) => ({ key, title }))
       m.warnings.push('多个附件，请指定原文后重新建立范围')
@@ -178,7 +185,7 @@ export async function collect(c: Cache, p: Member, sources: string[], signal: Ab
           m.warnings.push('标注格式无法读取')
           continue
         }
-        const extra = { attachment: f.key, pageLabel: v.pageLabel }
+        const extra = { attachment: f.key, pageLabel: v.pageLabel, date: row.date || undefined }
         add('annotationText', v.key, v.text, extra)
         add('annotationComment', v.key, v.comment, extra)
       }

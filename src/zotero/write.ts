@@ -28,7 +28,7 @@ import {
   libraryBase,
   zoteroProbeUrl,
 } from './config.js'
-import { ZoteroError } from './client.js'
+import { ZoteroError, zoteroUnreachableMessage } from './client.js'
 import { forgetKey, loadStoredKey, readZoteroRememberedKey, storeKey } from './key-store.js'
 
 /** 写通道支持的 HTTP 动词（本地 API 与 Web API 同构）。 */
@@ -99,10 +99,6 @@ let restoring: Promise<void> | undefined
  * 同时按 `baseUrl` 分区：用户在配置页改地址后旧 ID 不再适用。
  */
 let cachedServerId: { baseUrl: string; id: string } | undefined
-
-function shortMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 function invalidateServerId(): void {
   cachedServerId = undefined
@@ -181,10 +177,7 @@ async function serverId(force: boolean): Promise<string> {
     res = await fetch(zoteroProbeUrl(), { signal: AbortSignal.timeout(getSettings().requestTimeoutMs) })
   } catch (error) {
     invalidateServerId()
-    throw new ZoteroError(
-      'zotero_unreachable',
-      `无法连接 Zotero 本地 API（${baseUrl}）：${shortMessage(error)}`,
-    )
+    throw new ZoteroError('zotero_unreachable', zoteroUnreachableMessage(error))
   }
   if (res.status === 403) {
     throw new ZoteroError(
@@ -315,7 +308,7 @@ export async function authorize(): Promise<{ remembered: boolean }> {
       })
     } catch (error) {
       invalidateServerId()
-      throw new ZoteroError('zotero_unreachable', `无法连接 Zotero 本地 API 申请授权：${shortMessage(error)}`)
+      throw new ZoteroError('zotero_unreachable', zoteroUnreachableMessage(error))
     }
     const text = res.status === 204 ? '' : await res.text().catch(() => '')
     if (!res.ok) {
@@ -366,7 +359,7 @@ async function attemptWrite<T>(
   } catch (error) {
     // 连不上通常意味着 Zotero 退出或重启（Server ID 随之失效），清缓存。
     invalidateServerId()
-    throw new ZoteroError('zotero_unreachable', `写入 Zotero 本地 API 失败（${url}）：${shortMessage(error)}`)
+    throw new ZoteroError('zotero_unreachable', `写入 Zotero 失败：${zoteroUnreachableMessage(error)}`)
   }
   const text = res.status === 204 ? '' : await res.text().catch(() => '')
   if (!res.ok) {

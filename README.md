@@ -141,9 +141,9 @@ dsh --profile zotero                 # 启动，默认访问 http://127.0.0.1:30
 
 | 用户需求 | 模型入口 |
 |---|---|
-| 根据线索找收藏的论文、检索证据和标注 | `zotero_research_search`（模糊回忆 `discover`，固定范围 `scope` / `passage`，高级布尔或标注过滤走 `options`） |
+| 根据线索找收藏的论文、关联阅读、检索证据和标注 | `zotero_research_search`（模糊回忆 `discover`，关联阅读 `related`，固定范围 `scope` / `passage`，高级布尔或标注过滤走 `options`） |
 | 查看文献、原句、卡片、矩阵与统计名单 | `zotero_research_read`（按批次提取证据用 `kind=evidence` 和 `ids`） |
-| 规划、执行、查看进度、采纳科研结果 | `zotero_research_plan` / `run` / `task` / `apply` |
+| 规划、执行、查看进度、采纳科研结果 | `zotero_research_plan`（含 `survey` 逐篇统计、`relate` 关联关系判定与数据集重叠比对）/ `run` / `task` / `apply` |
 | 研究成果导入导出 | `zotero_research_import`、`zotero_research_export` |
 | 查文库结构、生成引用和导出 BibTeX | `zotero_library`、`zotero_citation` |
 | 修改分类、条目、标签，导入文献 | `zotero_collection`、`zotero_item`、`zotero_tag`、`zotero_import` |

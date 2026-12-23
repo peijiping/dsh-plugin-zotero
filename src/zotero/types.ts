@@ -638,7 +638,7 @@ export interface ZoteroItemBoxes {
 }
 
 /** 信息浮层的顶层页签。 */
-export type ZoteroInfoTab = 'details' | 'notes' | 'annotations' | 'reading' | 'matrices'
+export type ZoteroInfoTab = 'details' | 'notes' | 'annotations' | 'reading' | 'matrices' | 'related'
 
 /**
  * 本插件的「视图状态」。

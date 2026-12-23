@@ -1,4 +1,4 @@
-import { openRetrieval } from './retrieval/index.js'
+import { openRetrieval, retrieval } from './retrieval/index.js'
 import { matrixLog } from './knowledge.js'
 import { migrateTemplates, noteReceipt, saveTemplates } from './preferences.js'
 import { confirmEvidence } from './confirmEvidence.js'
@@ -36,6 +36,42 @@ export async function researchAction(
   try {
     switch (args.action) {
       case 'retrieval-open': return await openRetrieval(store,args,signal)
+      case 'related-search':
+      case 'related-plan':
+      case 'related-run':
+      case 'related-task':
+      case 'related-rows': {
+        const session = string(args.session) || 'reader'
+        const runtime = {
+          session,
+          signal,
+          llm: getLlm?.() as LlmLike | undefined,
+          preferred: defaultModel?.(),
+          readBackup: async () => invalid('不支持'),
+          approve: async () => {},
+        }
+        const payload = (args.payload && typeof args.payload === 'object' ? args.payload : {}) as Args
+        const actionMap: Record<string, string> = {
+          'related-search': 'search',
+          'related-plan': 'plan',
+          'related-run': 'run',
+          'related-task': 'task',
+          'related-rows': 'read',
+        }
+        const defaults: Record<string, Args> = {
+          'related-search': { kind: 'related' },
+          'related-plan': { operation: 'relate' },
+          'related-run': {},
+          'related-task': {},
+          'related-rows': { kind: 'survey' },
+        }
+        return await retrieval(
+          store,
+          actionMap[String(args.action)],
+          { ...defaults[String(args.action)], ...payload, library: store.library },
+          runtime,
+        )
+      }
       case 'templates':
         return migrateTemplates(store,args.legacy)
       case 'templates-save':
