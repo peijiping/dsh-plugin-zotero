@@ -201,3 +201,80 @@ test('MCP 失联时给出明确错误且不影响工具表', async (t) => {
   await assert.rejects(call('research_search', { kind: 'advanced', options: { q: 'x' } }), /无法连接集成 MCP/)
   assert.equal(tools.size, 16)
 })
+
+test('多路复用工具判别字段置顶带说明，key 描述不被 delete 覆盖，缺参错参给出自纠错提示', async (t) => {
+  const { call, tools } = setup(t)
+  for (const name of [
+    'zotero_note',
+    'zotero_annotation',
+    'zotero_library',
+    'zotero_collection',
+    'zotero_item',
+    'zotero_tag',
+    'zotero_import',
+    'zotero_citation',
+  ]) {
+    const props = tools.get(name).parameters.properties
+    assert.equal(Object.keys(props)[0], 'action', `${name} 的 action 应排在 properties 第一位`)
+    assert.match(props.action.description ?? '', /必填/, `${name} 的 action 应有说明`)
+  }
+  assert.equal(Object.keys(tools.get('zotero_research_search').parameters.properties)[0], 'kind')
+  assert.match(tools.get('zotero_research_search').parameters.properties.kind.description ?? '', /必填/)
+  assert.equal(Object.keys(tools.get('zotero_research_read').parameters.properties)[0], 'kind')
+  assert.match(tools.get('zotero_research_read').parameters.properties.kind.description ?? '', /metadata/)
+  assert.equal(Object.keys(tools.get('zotero_research_plan').parameters.properties)[0], 'operation')
+  assert.match(tools.get('zotero_research_plan').parameters.properties.operation.description ?? '', /必填/)
+
+  // 修复 delete 覆盖 update 的 key 描述 bug
+  assert.match(tools.get('zotero_note').parameters.properties.key.description, /update.*append.*delete/)
+  assert.match(tools.get('zotero_annotation').parameters.properties.key.description, /update.*delete/)
+  assert.match(tools.get('zotero_annotation').parameters.properties.key.description, /kind=annotations/)
+
+  // 复现真实报错 1：zotero_note 漏传 action / 传非法 action / 漏传必填字段
+  await assert.rejects(
+    call('note', { itemKey: 'L4MGK583', note: '<p>hello</p>' }),
+    /zotero_note 缺少必填参数 action.*create \/ update \/ append \/ delete/,
+  )
+  await assert.rejects(
+    call('note', { action: 'add', itemKey: 'L4MGK583', note: '<p>hello</p>' }),
+    /zotero_note 的参数 action="add" 无效.*create \/ update \/ append \/ delete/,
+  )
+  await assert.rejects(
+    call('note', { action: 'append', note: '<p>hello</p>' }),
+    /zotero_note\(action=append\) 缺少必填参数「key」/,
+  )
+  await assert.rejects(
+    call('annotation', { key: 'ABCDEFGH' }),
+    /zotero_annotation 缺少必填参数 action.*update \/ delete/,
+  )
+  await assert.rejects(
+    call('library', {}),
+    /zotero_library 缺少必填参数 action.*list \/ byName/,
+  )
+  await assert.rejects(
+    call('library', { action: 'bad' }),
+    /zotero_library 的参数 action="bad" 无效.*list \/ byName/,
+  )
+
+  // MCP 通道无证据补链时不附加空文本块
+  const appended = await call('note', { action: 'append', key: 'ABCDEFGH', note: '<p>plain</p>' })
+  assert.equal(appended.content.length, 1)
+
+  // 复现真实报错 2：zotero_research_read 顶层混入未声明参数 mode
+  await assert.rejects(
+    call('research_read', { kind: 'metadata', mode: 'preview', options: { itemKey: 'L4MGK583', mode: 'standard' } }),
+    /不支持顶层参数：mode/,
+  )
+  await assert.rejects(
+    call('research_search', {}),
+    /zotero_research_search 缺少必填参数：kind/,
+  )
+  await assert.rejects(
+    call('research_search', { kind: 'invalid_kind' }),
+    /zotero_research_search 的参数 kind="invalid_kind" 无效/,
+  )
+  await assert.rejects(
+    call('research_search', { kind: 'context', bogus: 1 }),
+    /zotero_research_search 不支持参数：bogus/,
+  )
+})

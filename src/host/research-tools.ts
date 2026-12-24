@@ -177,8 +177,14 @@ export function registerResearchTools(ctx: Context) {
                   ? 'research_read'
                   : null
             if (group === 'research_read' && a?.paperKeys !== undefined) {
-              if (a.kind !== 'metadata' || Object.keys(a).some((k) => !['kind', 'library', 'paperKeys'].includes(k)))
-                invalid('paperKeys 只用于读取条目元数据，不能混用 options')
+              const extra = Object.keys(a).filter((k) => !['kind', 'library', 'paperKeys'].includes(k))
+              if (a.kind !== 'metadata' || extra.length) {
+                invalid(
+                  a.kind !== 'metadata'
+                    ? 'paperKeys 只用于 kind="metadata" 批量读取条目元数据，不能混用其他 kind'
+                    : `zotero_research_read(kind=metadata) 使用 paperKeys 批量读取时不支持参数：${extra.join(', ')}（不能混用 options）`,
+                )
+              }
               const library = normalizeLibrary(string(a.library ?? ''))
               if (library === null) invalid('文库无效')
               const keys = names(a.paperKeys, 20).map(itemKey)
@@ -193,8 +199,16 @@ export function registerResearchTools(ctx: Context) {
               return { content: [{ type: 'text', text: JSON.stringify({ library, items }) }] }
             }
             if (group && typeof a?.kind === 'string' && actions(group).includes(a.kind)) {
-              if (Object.keys(a).some((k) => !['kind', 'options'].includes(k)))
-                invalid('高级参数放入 options，不能混用其他范围或库。群组须明确内部 libraryID')
+              const extra = Object.keys(a).filter((k) => !['kind', 'options'].includes(k))
+              if (extra.length) {
+                const metadataHint =
+                  group === 'research_read' && a.kind === 'metadata'
+                    ? '；批量读题录请改用顶层 paperKeys 且不要传 options'
+                    : ''
+                invalid(
+                  `${name}(kind=${a.kind}) 仅接受顶层参数 kind 与 options，不支持顶层参数：${extra.join(', ')}。请将高级参数放入 options（群组文库须在 options 中明确内部 libraryID）${metadataHint}`,
+                )
+              }
               const response = await dispatch(ctx, group, a.kind, a.options ?? {}, exec)
               return group === 'research_read' && a.kind === 'metadata' ? metadataEnvelope(response) : response
             }

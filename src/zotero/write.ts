@@ -162,7 +162,7 @@ export async function ensureWritable(): Promise<void> {
   if (credentials === undefined) {
     throw new ZoteroError(
       'zotero_need_auth',
-      '尚未取得 Zotero 写权限：请在插件「配置」页点一次「授权 Zotero 写权限」，并在 Zotero 弹窗里选「始终允许」——该授权会保存下来，之后不会再问。',
+      '尚未取得 Zotero 写权限：请在插件「配置」页点一次「授权 Zotero 写权限」，并在 Zotero 弹窗里选「始终允许」——该授权会保存下来，之后不会再问。请将此提示转告用户后停下，不要重试，也不要改用 shell/curl 直打本地端口。',
     )
   }
 }

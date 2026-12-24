@@ -238,46 +238,69 @@ export class ZoteroWriteToolBridge {
       for (const group of ['note', 'annotation'] as const) {
         const note = group === 'note'
         const handlers = TOOL_DEFINITIONS.filter((t) => t.name.endsWith('_' + group))
-        const actions = handlers.map((t) => t.name.split('_')[1])
-        if (note) actions.push('append')
+        const actions = note ? ['create', 'update', 'append', 'delete'] : handlers.map((t) => t.name.split('_')[1])
+        const actionSchema = {
+          type: 'string',
+          enum: actions,
+          description: note
+            ? '必填，操作类型：create（新建笔记，传 note，可选 itemKey/tags/libraryID）、update（整篇替换，传 key 与 note）、append（追加内容，传 key 与 note）、delete（硬删，传 key）。'
+            : '必填，操作类型：update（修改已有标注，传 key 及待修改字段）、delete（硬删标注，传 key）。',
+        }
         const properties = Object.assign(
           {},
           ...handlers.map((t) => t.parameters.properties),
           note
             ? {
-                libraryID: { type: 'number', description: '群组文库数字 ID（仅集成服务通道生效）' },
-                tags: { type: 'array', items: { type: 'string' }, description: '笔记标签（仅集成服务通道生效）' },
-                itemKey: stringSchema('父条目 key。省略时新建独立笔记。'),
+                key: stringSchema('目标笔记条目 key（8 位），action 为 update / append / delete 时必填。'),
+                itemKey: stringSchema('父条目 key（8 位），action 为 create 时可选；省略时新建独立笔记。'),
                 note: stringSchema(
                   '笔记 HTML。create/update 传完整正文（纯文本请包成 `<p>…</p>`；不要含 script / iframe / `on…=` 事件属性），append 传追加内容。',
                 ),
+                tags: { type: 'array', items: { type: 'string' }, description: '笔记标签（仅集成服务通道生效）' },
+                libraryID: { type: 'number', description: '群组文库数字 ID（仅集成服务通道生效）' },
               }
-            : {},
+            : {
+                key: stringSchema(
+                  '目标标注条目 key（8 位），action 为 update / delete 时必填；可从 `zotero_research_read(kind=annotations)` 的返回里获取。',
+                ),
+              },
         )
         const name = 'zotero_' + group
         this.disposers.push(
           service.register({
             name,
-            description:
-              (note
-                ? '笔记 create(itemKey,note)、update(key,note)、append(key,note)、delete(key)。普通子笔记创建与更新优先走本地 API（保留证据编号补链与版本校验，更新须原样保留 data-citation 和 data-annotation；纯文本请包成 `<p>…</p>`，不要含 script / iframe / `on…=` 事件属性）；独立创建、追加、指定 tags 或 libraryID、未取得本地授权时走集成服务。不要自行编造附件、标注 key 或定位信息；未补链的编号必须如实告知用户。集成服务是否可用受 write_note 开关控制，本地 API 笔记写入由「允许写入 Zotero」控制。'
-                : '修改已有标注 update（颜色、评论、高亮↔下划线、页码标签、标签；只有 highlight 与 underline 可改，截图 / 墨迹 / 文本框请让用户在 Zotero 里动）或删除 delete，传 key。新建标注不在本工具范围：PDF 坐标只能由插件阅读器划选，请让用户在右侧阅读面板操作。' +
-                  COLOR_HINT) +
-              ' ' +
-              DESTRUCTIVE_HINT +
-              ' ' +
-              AUTH_HINT,
+            description: note
+              ? '操作 Zotero 笔记，必须传 action：action="create" 新建（note，可选 itemKey/tags/libraryID）、action="update" 整篇替换（key+note）、action="append" 追加（key+note）、action="delete" 硬删（key）。普通子笔记创建与更新优先走本地 API（保留证据编号补链与版本校验，更新须原样保留 data-citation 和 data-annotation；纯文本请包成 `<p>…</p>`，不要含 script / iframe / `on…=` 事件属性）；独立创建、追加、指定 tags 或 libraryID、未取得本地授权时自动走集成服务。不要自行编造附件、标注 key 或定位信息；未补链的编号必须如实告知用户。集成服务是否可用受 write_note 开关控制，本地 API 笔记写入由「允许写入 Zotero」控制。' +
+                ' ' +
+                DESTRUCTIVE_HINT +
+                ' 写入失败时如实转告用户，不要改用 shell/curl 绕过插件。'
+              : '修改或删除已有 PDF 标注，必须传 action：action="update" 修改（key 及颜色、评论、高亮↔下划线、页码标签、标签；只有 highlight 与 underline 可改，截图 / 墨迹 / 文本框请让用户在 Zotero 里动）、action="delete" 硬删（key）。新建标注不在本工具范围：PDF 坐标只能由插件阅读器划选，请让用户在右侧阅读面板操作。' +
+                COLOR_HINT +
+                ' ' +
+                DESTRUCTIVE_HINT +
+                ' 本地 API 写入需先在插件「配置」页授权 Zotero 写权限；失败时如实转告用户，不要改用 shell/curl 绕过插件。',
             parameters: {
               type: 'object',
               additionalProperties: false,
-              properties: { ...properties, action: { type: 'string', enum: actions } },
+              properties: { action: actionSchema, ...properties },
               required: ['action'],
             },
             output: toolOutput,
             execute: async (input: unknown, exec?: ApprovalExec) => {
               if (!getSettings().writeEnabled) throw Error('未开启 Zotero 写入')
               const { action, ...args } = readArgs(input)
-              if (typeof action !== 'string' || !actions.includes(action)) throw Error('无效操作')
+              if (typeof action !== 'string' || !actions.includes(action)) {
+                const hint = note
+                  ? '示例：新建子笔记请传 {"action":"create","itemKey":"父条目key","note":"<p>正文</p>"}；更新传 action="update" + key + note；追加传 action="append" + key + note；删除传 action="delete" + key。'
+                  : '示例：修改标注请传 {"action":"update","key":"标注key",...}；删除传 {"action":"delete","key":"标注key"}。'
+                if (action === undefined || action === '') {
+                  throw new ZoteroError('bad_request', `${name} 缺少必填参数 action。可选值：${actions.join(' / ')}。${hint}`)
+                }
+                throw new ZoteroError(
+                  'bad_request',
+                  `${name} 的参数 action=${JSON.stringify(action)} 无效，仅支持：${actions.join(' / ')}。${hint}`,
+                )
+              }
               const session = (exec?.agent as { session?: { deriveMessages?: () => unknown[] } } | undefined)?.session
               const messages = note ? (session?.deriveMessages?.() ?? []) : []
               if (
@@ -291,6 +314,12 @@ export class ZoteroWriteToolBridge {
               ) {
                 const create = action === 'create'
                 assertKnown(args, [create ? 'itemKey' : 'key', 'note', 'tags', 'libraryID'], name)
+                if (!create && !Object.hasOwn(args, 'key')) {
+                  throw new ZoteroError('bad_request', `${name}(action=${action}) 缺少必填参数「key」。`)
+                }
+                if (!Object.hasOwn(args, 'note')) {
+                  throw new ZoteroError('bad_request', `${name}(action=${action}) 缺少必填参数「note」。`)
+                }
                 const { tags, libraryID } = args
                 const html = requireText(args, 'note')
                 const result = await prepareNoteEvidence(html, messages)
@@ -310,12 +339,17 @@ export class ZoteroWriteToolBridge {
                   },
                   exec,
                 )
-                return { content: [...response.content, { type: 'text', text: noteEvidenceReport(result) }] }
+                const report = noteEvidenceReport(result)
+                return { content: report ? [...response.content, { type: 'text', text: report }] : response.content }
               }
               const tool = handlers.find((t) => t.name === 'zotero_' + action + '_' + group)!
               const declared = tool.parameters as { properties: Record<string, unknown>; required: string[] }
               assertKnown(args, Object.keys(declared.properties), name)
-              for (const k of declared.required) if (!Object.hasOwn(args, k)) throw Error('缺少 ' + k)
+              for (const k of declared.required) {
+                if (!Object.hasOwn(args, k)) {
+                  throw new ZoteroError('bad_request', `${name}(action=${action}) 缺少必填参数「${k}」。`)
+                }
+              }
               if (tool.approval) await requireApproval(this.ctx, exec, name, tool.approval(args))
               if (!getSettings().writeEnabled) throw Error('未开启 Zotero 写入')
               return resultFor(await tool.execute(args, messages))
