@@ -93,6 +93,8 @@ interface Props {
   onInsertNote(note: ZoteroNote): void
   /** 面板里的写操作成功后重取整份详情。 */
   onChanged(): void
+  /** 手动重取整份详情（笔记页签的全局刷新按钮复用）。 */
+  onRefresh(): Promise<void>
   annotationFilter: AnnotationFilter
   onAnnotationFilterChange(filter: AnnotationFilter): void
   /** 启动截图（「加入对话」右边的「截图加入对话」文字按钮）。 */
@@ -292,6 +294,7 @@ export function InfoPanel({
   onInsertAnnotation,
   onInsertNote,
   onChanged,
+  onRefresh,
   annotationFilter,
   onAnnotationFilterChange,
   onScreenshot,
@@ -849,6 +852,7 @@ export function InfoPanel({
               active={open && activeTab === 'notes'}
               onInsert={onInsertNote}
               onChanged={onChanged}
+              onRefresh={onRefresh}
             />
           </div>
           <div

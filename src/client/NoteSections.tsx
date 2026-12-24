@@ -35,14 +35,16 @@ function Section({ label, count, open, onToggle, onCreate, composing, t, childre
 }
 
 const headingButton = { border: 0, background: 'transparent', color: 'inherit', cursor: 'pointer', padding: '4px 2px', fontSize: 15 } as const
+const refreshButtonStyle = { flexShrink: 0, display: 'grid', placeItems: 'center', width: 36, height: 36, padding: 0, borderRadius: 6, border: '1px solid color-mix(in srgb, CanvasText 15%, transparent)', background: 'Canvas', color: 'inherit' } as const
 
 /** Zotero 风格：当前条目笔记与当前文库全部笔记分别折叠、分别新建。 */
-export function NoteSections({ t, detail, active, onInsert, onChanged }: {
+export function NoteSections({ t, detail, active, onInsert, onChanged, onRefresh }: {
   t: Translate
   detail: ZoteroItemDetail
   active: boolean
   onInsert(note: ZoteroNote): void
   onChanged(): void
+  onRefresh(): Promise<void>
 }): ReactElement {
   const sections = useInfoSections()
   const library = libraryOfItem(detail.key)
@@ -52,6 +54,7 @@ export function NoteSections({ t, detail, active, onInsert, onChanged }: {
   const [composing, setComposing] = useState<'notes' | 'allNotes' | null>(null)
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [revision, setRevision] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   const [result, setResult] = useState<{ library: string; search: string; notes: ZoteroNote[]; total: number } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -101,10 +104,32 @@ export function NoteSections({ t, detail, active, onInsert, onChanged }: {
     setInfoSection(section, true)
     setComposing((value) => value === section ? null : section)
   }
+  // 全局刷新：重取详情（含条目笔记）并重拉「所有笔记」列表。
+  // 编辑器只在挂载时注入一次正文，重取详情不会收起已展开笔记或重置光标；不抢焦点，避免打断输入。
+  async function refreshAll(): Promise<void> {
+    if (refreshing) return
+    setRefreshing(true)
+    setRevision((value) => value + 1)
+    try {
+      await onRefresh()
+    } finally {
+      setRefreshing(false)
+    }
+  }
 
   return (
     <ActiveNoteContext.Provider value={active}><div>
-      <input type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder={t('note.search')} aria-label={t('note.search')} style={{ boxSizing: 'border-box', width: '100%', padding: '9px 10px', borderRadius: 6, border: '1px solid color-mix(in srgb, CanvasText 15%, transparent)', background: 'Canvas', color: 'CanvasText' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <input type="search" value={query} onChange={(event) => setQuery(event.currentTarget.value)} placeholder={t('note.search')} aria-label={t('note.search')} style={{ boxSizing: 'border-box', flex: 1, minWidth: 0, padding: '9px 10px', borderRadius: 6, border: '1px solid color-mix(in srgb, CanvasText 15%, transparent)', background: 'Canvas', color: 'CanvasText' }} />
+        <button type="button" disabled={refreshing} onMouseDown={(event) => event.preventDefault()} onClick={() => void refreshAll()} title={refreshing ? t('detail.refreshing') : t('note.refreshHint')} aria-label={refreshing ? t('detail.refreshing') : t('action.refresh')} style={{ ...refreshButtonStyle, opacity: refreshing ? 0.55 : 0.85, cursor: refreshing ? 'default' : 'pointer' }}>
+          <svg className={refreshing ? 'dsh-zp-refresh-spin' : undefined} width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M13 8a5 5 0 1 1-1.5-3.55" />
+              <path d="M13.2 3.1v3.2H10" />
+            </g>
+          </svg>
+        </button>
+      </div>
       <Section t={t} label={t('note.itemNotes')} count={itemNotes.length} open={sections.notes} onToggle={() => toggle('notes')} onCreate={detail.writeEnabled && parentItem !== null ? () => create('notes') : undefined} composing={composing === 'notes'}>
         {itemNotes.length === 0 && composing !== 'notes' && <p style={{ opacity: 0.6 }}>{t('detail.noNotes')}</p>}
         <NoteList key={`${library}:${detail.key}`} t={t} notes={itemNotes} parentItem={parentItem} canWrite={detail.writeEnabled} composing={composing === 'notes'} onComposingChange={(open) => setComposing(open ? 'notes' : null)} onInsert={onInsert} onChanged={changed} />

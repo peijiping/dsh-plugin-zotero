@@ -576,6 +576,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
         onInsertAnnotation={onInsertAnnotation}
         onInsertNote={onInsertNote}
         onChanged={onChanged}
+        onRefresh={onRefresh}
         annotationFilter={annotationFilter}
         onAnnotationFilterChange={setAnnotationFilter}
         onScreenshot={startScreenshot}
