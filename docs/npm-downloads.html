@@ -92,6 +92,20 @@
   .lg-line{width:18px;height:0;border-top:2.5px solid var(--accent);border-radius:2px}
   .lg-ma{width:18px;height:0;border-top:2px dashed var(--ma)}
   .lg-rel{width:18px;height:12px;border-left:1.5px dashed var(--release)}
+  .seg{display:inline-flex;background:#f1f5f9;border-radius:8px;padding:2px;gap:2px}
+  .seg button{
+    border:0;
+    background:transparent;
+    color:#64748b;
+    font-size:12px;
+    font-family:inherit;
+    padding:4px 12px;
+    border-radius:6px;
+    cursor:pointer;
+    line-height:1.4;
+  }
+  .seg button:hover{color:var(--ink)}
+  .seg button.active{background:#fff;color:var(--accent);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.09)}
   .legend .spacer{flex:1}
 
   .chart-wrap{
@@ -165,7 +179,7 @@
     color:var(--release);
     font-size:11.5px;
     line-height:1.5;
-    max-width:240px;
+    max-width:300px;
     white-space:normal;
   }
   .hint{
@@ -190,7 +204,7 @@
 <body>
 <div class="page">
   <header>
-    <h1><code>dsh-plugin-zotero</code><span>npm 每日下载量 · 2026-10-19 首发 → 2026-11-30</span></h1>
+    <h1><code>dsh-plugin-zotero</code><span>npm 每日下载量 · 2026-10-19 首发 → 2026-12-22</span></h1>
     <p class="sub">数据来源 npm downloads API（按天统计，最新一天通常滞后 1–2 天）。红色虚线为发版日，顶部标注该日最新版本号。</p>
   </header>
 
@@ -198,8 +212,13 @@
 
   <section class="card">
     <div class="legend">
-      <span><i class="lg-line"></i>每日下载量</span>
-      <span><i class="lg-ma"></i>7 日移动平均</span>
+      <div class="seg" id="mode-seg" role="group" aria-label="统计周期">
+        <button type="button" class="active" data-mode="day" aria-pressed="true">按天</button>
+        <button type="button" data-mode="week" aria-pressed="false">按周</button>
+        <button type="button" data-mode="month" aria-pressed="false">按月</button>
+      </div>
+      <span><i class="lg-line"></i><span id="lg-main-text">每日下载量</span></span>
+      <span id="lg-ma-item"><i class="lg-ma"></i>7 日移动平均</span>
       <span><i class="lg-rel"></i>版本发布</span>
       <span class="spacer"></span>
       <span id="range-tag"></span>
@@ -217,9 +236,9 @@
   </section>
 
   <p class="note">
-    <b>说明：</b>曲线按自然日聚合，未做平滑（仅叠加一条 7 日移动平均辅助看趋势）。<b>0 下载</b>的日子多为 npm 侧统计空窗或插件刚发布尚未被安装；
-    版本号按发布日期聚合，同一天发多个版本时顶部标注当日最后一个版本，悬停可看到完整列表。
-    2026-12-01 发布的 <b>1.8.0 / 1.8.1</b> 暂无完整日数据，未计入曲线。
+    <b>说明：</b>「按天 / 按周 / 按月」分别按自然日、自然周（周一至周日）、自然月汇总下载量。数据首尾不足一个完整周期时（10 月仅 10-19 起、末周仅 12-21 至 12-22）按实际覆盖天数求和，并在坐标与悬停提示中注明。
+    仅「按天」叠加 7 日移动平均。<b>0 下载</b>的日子多为 npm 侧统计空窗；版本号悬停可查看各周期内完整发布列表。
+    2026-12-23 发布的 <b>2.0.8</b> 当日 npm 下载数据尚未统计完整（API 暂返回 0），未计入曲线。
   </p>
 </div>
 
@@ -227,7 +246,7 @@
 
 <script>
 (function(){
-  const RAW = [0,0,53,69,39,45,42,264,216,78,377,250,256,75,230,269,261,72,274,466,326,505,506,644,409,490,172,168,827,379,674,391,299,178,128,406,357,674,394,617,230,588,718];
+  const RAW = [414,81,53,69,39,45,42,264,216,78,377,250,256,75,230,269,261,72,274,466,326,505,506,644,409,490,172,168,827,379,674,391,299,178,128,406,357,674,394,617,230,588,718,503,1089,249,255,437,140,186,155,105,275,482,208,338,427,538,297,289,398,737,253,810,318];
   const START = Date.UTC(2026,9,19);
   const DAY = 86400000;
 
@@ -260,168 +279,313 @@
     '2026-11-26':['1.6.0'],
     '2026-11-27':['1.7.0','1.7.1'],
     '2026-11-29':['1.7.2','1.7.4'],
-    '2026-11-30':['1.7.5','1.7.6','1.7.7']
+    '2026-11-30':['1.7.5','1.7.6','1.7.7'],
+    '2026-12-01':['1.8.0','1.8.1'],
+    '2026-12-02':['1.8.2','1.8.3','1.8.5','1.8.6','1.8.8'],
+    '2026-12-05':['1.8.9'],
+    '2026-12-10':['1.9.0'],
+    '2026-12-11':['1.9.1'],
+    '2026-12-13':['1.9.2'],
+    '2026-12-18':['2.0.0'],
+    '2026-12-19':['2.0.1','2.0.2','2.0.3'],
+    '2026-12-21':['2.0.4','2.0.5','2.0.6']
   };
 
   const N = RAW.length;
   const TOTAL = RAW.reduce((a,b)=>a+b,0);
-  const AVG = TOTAL / RAW.length;
-  const MAX = 900;
-  const PITCH = 36;
-  const PAD_L = 8, PAD_R = 30;
+  const AVG = TOTAL / N;
+  const PAD_L = 12, PAD_R = 36;
   const TOP = 118, PLOT_H = 320, PLOT_BOTTOM = TOP + PLOT_H;
-  const H = PLOT_BOTTOM + 44;
-  const W = PAD_L + N * PITCH + PAD_R;
+  const H = PLOT_BOTTOM + 48;
+  const WEEK = ['日','一','二','三','四','五','六'];
+  const MILESTONES = ['1.0.0','1.5.0','2.0.0'];
 
   const iso = i => new Date(START + i*DAY).toISOString().slice(0,10);
-  const xAt = i => PAD_L + PITCH/2 + i*PITCH;
-  const yAt = v => PLOT_BOTTOM - (Math.min(v,MAX)/MAX) * PLOT_H;
-  const WEEK = ['日','一','二','三','四','五','六'];
+  const fmt = ts => new Date(ts).toISOString().slice(0,10);
+  const md = ts => { const d = new Date(ts); return (d.getUTCMonth()+1)+'/'+d.getUTCDate(); };
 
-  // ---- stats ----
+  const yaxis = document.getElementById('yaxis');
+  const inner = document.getElementById('inner');
+  const sc = document.getElementById('scroller');
+  const tip = document.getElementById('tip');
+  const rangeTag = document.getElementById('range-tag');
+  const scrollHint = document.getElementById('scrollhint');
+  const hintLeft = document.querySelector('.hint span');
+  const lgMain = document.getElementById('lg-main-text');
+  const lgMa = document.getElementById('lg-ma-item');
+
+  let mode = 'day';
+  let hideTip = ()=>{};
+
+  // ---- stats（始终基于日粒度全量数据）----
   let peak = 0, peakIdx = 0;
   RAW.forEach((v,i)=>{ if(v>peak){peak=v;peakIdx=i;} });
   const stats = document.getElementById('stats');
+  const relDays = Object.keys(RELEASES).length;
+  const relCount = Object.values(RELEASES).reduce((sum, vs)=>sum + vs.length, 0);
   stats.innerHTML = `
     <div class="stat hero"><div class="k">总下载量</div><div class="v">${TOTAL.toLocaleString()}</div><div class="n">${iso(0)} 起累计</div></div>
     <div class="stat"><div class="k">日均下载</div><div class="v">${Math.round(AVG)}<small>/ 天</small></div><div class="n">共 ${N} 天</div></div>
     <div class="stat"><div class="k">单日峰值</div><div class="v">${peak}</div><div class="n">${iso(peakIdx)}（周${WEEK[new Date(START+peakIdx*DAY).getUTCDay()]}）</div></div>
-    <div class="stat"><div class="k">发布版本</div><div class="v">48<small>个</small></div><div class="n">29 个发版日</div></div>
-    <div class="stat"><div class="k">曲线走势</div><div class="v" style="font-size:19px">持续走高</div><div class="n">后 7 日均值 ${Math.round(RAW.slice(-7).reduce((a,b)=>a+b,0)/7)}</div></div>
+    <div class="stat"><div class="k">发布版本</div><div class="v">${relCount}<small>个</small></div><div class="n">${relDays} 个发版日</div></div>
+    <div class="stat"><div class="k">曲线走势</div><div class="v" style="font-size:19px">波动走高</div><div class="n">后 7 日均值 ${Math.round(RAW.slice(-7).reduce((a,b)=>a+b,0)/7)}</div></div>
   `;
 
-  // ---- y axis ----
-  const yaxis = document.getElementById('yaxis');
-  const ticks = [0,150,300,450,600,750,900];
-  yaxis.style.height = H + 'px';
-  yaxis.innerHTML = ticks.map(t=>
-    `<div class="ytick" style="top:${yAt(t)}px">${t}</div>`
-  ).join('') + `<div class="ytitle" style="top:${TOP - 4}px">下载量 / 天</div>`;
-
-  // ---- 7-day moving average ----
-  const ma = RAW.map((_,i)=>{
-    const s = Math.max(0, i-6);
-    const seg = RAW.slice(s, i+1);
-    return seg.reduce((a,b)=>a+b,0)/seg.length;
-  });
-
-  // ---- svg ----
-  const pts = RAW.map((v,i)=>[xAt(i), yAt(v)]);
-  const linePath = pts.map((p,i)=> (i? 'L':'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-  const areaPath = `M${pts[0][0]} ${PLOT_BOTTOM} ` + pts.map(p=>`L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ') + ` L${pts[N-1][0]} ${PLOT_BOTTOM} Z`;
-  const maPath = ma.map((v,i)=> (i? 'L':'M') + xAt(i).toFixed(1) + ' ' + yAt(v).toFixed(1)).join(' ');
-
-  let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="每日下载量曲线">`;
-  svg += `<defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2563eb" stop-opacity=".26"/>
-      <stop offset="72%" stop-color="#2563eb" stop-opacity=".05"/>
-      <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
-    </linearGradient>
-  </defs>`;
-
-  // grid
-  ticks.forEach(t=>{
-    svg += `<line x1="0" y1="${yAt(t)}" x2="${W - PAD_R}" y2="${yAt(t)}" stroke="${t===0?'#e2e8f0':'#f1f5f9'}" stroke-width="1"/>`;
-  });
-
-  // release markers
-  Object.keys(RELEASES).forEach(d=>{
-    const i = Math.round((Date.parse(d+'T00:00:00Z') - START)/DAY);
-    if(i<0 || i>=N) return;
-    const x = xAt(i);
-    const vs = RELEASES[d];
-    const last = vs[vs.length-1];
-    const milestone = last==='1.0.0' || last==='1.5.0';
-    const label = vs.length>1 ? `${last} +${vs.length-1}` : last;
-    svg += `<line x1="${x}" y1="${TOP-4}" x2="${x}" y2="${PLOT_BOTTOM}" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3" opacity="${milestone ? 0.55 : 0.28}"/>`;
-    svg += `<circle cx="${x}" cy="${TOP-4}" r="2.4" fill="#ef4444" opacity="${milestone ? 0.9 : 0.55}"/>`;
-    svg += `<text x="${x}" y="${TOP-12}" transform="rotate(-70 ${x} ${TOP-12})" fill="${milestone?'#dc2626':'#f87171'}" font-size="10" font-weight="${milestone?650:500}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" text-anchor="start">${label}</text>`;
-  });
-
-  // area + lines
-  svg += `<path d="${areaPath}" fill="url(#g)"/>`;
-  svg += `<path d="${maPath}" fill="none" stroke="#0d9488" stroke-width="1.6" stroke-dasharray="5 4" opacity=".8" stroke-linejoin="round"/>`;
-  svg += `<path d="${linePath}" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-
-  // hover guide
-  svg += `<line id="guide" x1="0" y1="${TOP}" x2="0" y2="${PLOT_BOTTOM}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 3" opacity="0"/>`;
-
-  // points + x labels
-  RAW.forEach((v,i)=>{
-    const x = xAt(i);
-    const isPeak = i===peakIdx;
-    svg += `<rect class="hit" data-i="${i}" x="${x-PITCH/2}" y="${TOP}" width="${PITCH}" height="${PLOT_H}" fill="transparent"/>`;
-    svg += `<circle class="dot" data-i="${i}" cx="${x}" cy="${yAt(v)}" r="${isPeak?3.6:2.5}" fill="#fff" stroke="#2563eb" stroke-width="1.8"/>`;
-  });
-  RAW.forEach((v,i)=>{
-    const d = new Date(START + i*DAY);
-    const x = xAt(i);
-    const m = d.getUTCMonth()+1, day = d.getUTCDate();
-    const hasRel = RELEASES[iso(i)];
-    svg += `<text x="${x}" y="${PLOT_BOTTOM+16}" text-anchor="middle" font-size="9.5" fill="${hasRel?'#ef4444':'#94a3b8'}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${m}/${day}</text>`;
-  });
-  svg += `</svg>`;
-
-  const inner = document.getElementById('inner');
-  inner.style.width = W + 'px';
-  inner.innerHTML = svg;
-
-  document.getElementById('range-tag').textContent = `${iso(0)} → ${iso(N-1)} · 共 ${N} 天`;
-  document.getElementById('scrollhint').textContent = `图表宽度 ${W}px`;
-
-  // ---- hover ----
-  const tip = document.getElementById('tip');
-  const guide = inner.querySelector('#guide');
-  const dots = [...inner.querySelectorAll('.dot')];
-  const svgEl = inner.querySelector('svg');
-
-  function show(i, ev){
-    const v = RAW[i];
-    const d = new Date(START + i*DAY);
-    const rel = RELEASES[iso(i)];
-    tip.innerHTML =
-      `<div class="d">${iso(i)} 周${WEEK[d.getUTCDay()]}</div>` +
-      `<div class="row">下载量 <b>${v}</b></div>` +
-      `<div class="row">7 日均 <b style="color:#0d9488">${Math.round(ma[i])}</b></div>` +
-      (rel ? `<div class="rel">发布 ${rel.join(' · ')}</div>` : '');
-    const r = tip.getBoundingClientRect();
-    let left = ev.clientX;
-    let top = ev.clientY - 14;
-    left = Math.max(r.width/2 + 8, Math.min(window.innerWidth - r.width/2 - 8, left));
-    top = Math.max(r.height + 10, top);
-    tip.style.left = left + 'px';
-    tip.style.top = top + 'px';
-    tip.style.opacity = '1';
-    const x = xAt(i);
-    guide.setAttribute('x1', x);
-    guide.setAttribute('x2', x);
-    guide.setAttribute('opacity', '.9');
-    dots.forEach((el,k)=>{
-      el.setAttribute('r', k===i ? 5 : (k===peakIdx?3.6:2.5));
-      el.setAttribute('fill', k===i ? '#2563eb' : '#fff');
+  function buildBuckets(m){
+    if(m === 'day'){
+      return RAW.map((v,i)=>{
+        const d = new Date(START + i*DAY);
+        const day = iso(i);
+        return {
+          value:v, start:START+i*DAY, end:START+i*DAY, days:1, expectedDays:1, full:true,
+          periodTitle:`${day} 周${WEEK[d.getUTCDay()]}`,
+          xLabel:`${d.getUTCMonth()+1}/${d.getUTCDate()}`, subLabel:'',
+          hasRel:!!RELEASES[day], relGroups:RELEASES[day] ? [{day, vs:RELEASES[day]}] : []
+        };
+      });
+    }
+    const groups = [];
+    RAW.forEach((v,i)=>{
+      const ts = START + i*DAY;
+      const dt = new Date(ts);
+      let periodStart, periodEnd, expectedDays;
+      if(m === 'week'){
+        const offset = (dt.getUTCDay() + 6) % 7; // 周一为一周起点
+        periodStart = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() - offset);
+        periodEnd = periodStart + 6*DAY;
+        expectedDays = 7;
+      } else {
+        periodStart = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), 1);
+        periodEnd = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth()+1, 0);
+        expectedDays = new Date(periodEnd).getUTCDate();
+      }
+      let b = groups[groups.length-1];
+      if(!b || b.periodStart !== periodStart){
+        b = {periodStart, periodEnd, expectedDays, value:0, days:0, start:ts, end:ts, relGroups:[]};
+        groups.push(b);
+      }
+      b.value += v;
+      b.days++;
+      b.end = ts;
+      const day = iso(i);
+      if(RELEASES[day]) b.relGroups.push({day, vs:RELEASES[day]});
+    });
+    return groups.map(b=>{
+      b.full = b.start === b.periodStart && b.end === b.periodEnd;
+      b.hasRel = b.relGroups.length > 0;
+      b.periodTitle = m === 'week'
+        ? fmt(b.start) + ' → ' + fmt(b.end)
+        : new Date(b.periodStart).getUTCFullYear() + ' 年 ' + (new Date(b.periodStart).getUTCMonth()+1) + ' 月';
+      b.xLabel = m === 'week'
+        ? md(b.start) + '–' + md(b.end)
+        : (new Date(b.periodStart).getUTCMonth()+1) + '月';
+      b.subLabel = m === 'week'
+        ? (b.full ? '自然周' : '仅 ' + b.days + ' 天')
+        : md(b.start) + '–' + md(b.end) + (b.full ? '' : '（非整月）');
+      return b;
     });
   }
-  function hide(){
-    tip.style.opacity = '0';
-    guide.setAttribute('opacity','0');
-    dots.forEach((el,k)=>{ el.setAttribute('r', k===peakIdx?3.6:2.5); el.setAttribute('fill','#fff'); });
+
+  function niceScale(maxVal){
+    if(maxVal <= 0) return {max:60, ticks:[0,10,20,30,40,50,60]};
+    const rough = maxVal / 6;
+    const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+    const step = [1,1.5,2,2.5,5,10].map(m=>m*pow).find(s=>s >= rough) || 10*pow;
+    const max = step * 6;
+    return {max, ticks:Array.from({length:7}, (_,i)=>Math.round(step*i))};
   }
-  inner.querySelectorAll('.hit').forEach(el=>{
-    el.addEventListener('mouseenter', ev=>show(+el.dataset.i, ev));
-    el.addEventListener('mousemove', ev=>show(+el.dataset.i, ev));
+
+  function render(resetScroll){
+    const buckets = buildBuckets(mode);
+    const bn = buckets.length;
+    const minPitch = mode === 'day' ? 36 : (mode === 'week' ? 128 : 240);
+    const W = Math.max(sc.clientWidth || 0, PAD_L + bn * minPitch + PAD_R);
+    const pitch = (W - PAD_L - PAD_R) / bn;
+    const xAt = i => PAD_L + pitch/2 + i*pitch;
+    const scale = niceScale(Math.max(...buckets.map(b=>b.value)));
+    const yAt = v => PLOT_BOTTOM - (Math.min(v, scale.max) / scale.max) * PLOT_H;
+
+    let peakV = -1, peakI = 0;
+    buckets.forEach((b,i)=>{ if(b.value > peakV){ peakV = b.value; peakI = i; } });
+
+    // 仅按天展示 7 日移动平均
+    const ma = mode === 'day' ? RAW.map((_,i)=>{
+      const s = Math.max(0, i-6);
+      const seg = RAW.slice(s, i+1);
+      return seg.reduce((a,b)=>a+b,0)/seg.length;
+    }) : null;
+
+    // y 轴
+    yaxis.style.height = H + 'px';
+    yaxis.innerHTML = scale.ticks.map(t=>
+      `<div class="ytick" style="top:${yAt(t)}px">${t.toLocaleString()}</div>`
+    ).join('') + `<div class="ytitle" style="top:${TOP - 4}px">下载量 / ${mode==='day'?'天':(mode==='week'?'周':'月')}</div>`;
+
+    // 图例、范围与提示文案
+    lgMain.textContent = mode === 'day' ? '每日下载量' : (mode === 'week' ? '每周汇总（自然周）' : '每月汇总（自然月）');
+    lgMa.style.display = mode === 'day' ? '' : 'none';
+    if(mode === 'day'){
+      rangeTag.textContent = `${iso(0)} → ${iso(N-1)} · 共 ${N} 天`;
+      hintLeft.textContent = '按住拖动可左右平移；悬停任一天查看数值与当日发布版本';
+    } else if(mode === 'week'){
+      rangeTag.textContent = `2026-10-19 → 2026-12-22 · 共 ${bn} 个自然周`;
+      hintLeft.textContent = '按周一至周日汇总；悬停任一周期查看周下载量与期内发布版本';
+    } else {
+      rangeTag.textContent = `2026-10-19 → 2026-12-22 · 共 ${bn} 个自然月`;
+      hintLeft.textContent = '按自然月汇总（首月 10/19 起、末月截至 12/22）；悬停查看月度明细';
+    }
+
+    const pts = buckets.map((b,i)=>[xAt(i), yAt(b.value)]);
+    const linePath = pts.map((p,i)=> (i? 'L':'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const areaPath = `M${pts[0][0]} ${PLOT_BOTTOM} ` + pts.map(p=>`L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ') + ` L${pts[bn-1][0]} ${PLOT_BOTTOM} Z`;
+
+    let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${lgMain.textContent}曲线">`;
+    svg += `<defs>
+      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2563eb" stop-opacity=".26"/>
+        <stop offset="72%" stop-color="#2563eb" stop-opacity=".05"/>
+        <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+      </linearGradient>
+    </defs>`;
+
+    scale.ticks.forEach(t=>{
+      svg += `<line x1="0" y1="${yAt(t)}" x2="${W - PAD_R}" y2="${yAt(t)}" stroke="${t===0?'#e2e8f0':'#f1f5f9'}" stroke-width="1"/>`;
+    });
+
+    // 发版标记：按天精确到日并标注版本；按周/月聚合到周期，避免标签重叠，完整版本列表放悬停
+    if(mode === 'day'){
+      Object.keys(RELEASES).forEach(d=>{
+        const i = Math.round((Date.parse(d+'T00:00:00Z') - START)/DAY);
+        if(i<0 || i>=N) return;
+        const x = xAt(i);
+        const vs = RELEASES[d];
+        const last = vs[vs.length-1];
+        const milestone = MILESTONES.includes(last);
+        const label = vs.length>1 ? `${last} +${vs.length-1}` : last;
+        svg += `<line x1="${x}" y1="${TOP-4}" x2="${x}" y2="${PLOT_BOTTOM}" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3" opacity="${milestone ? 0.55 : 0.28}"/>`;
+        svg += `<circle cx="${x}" cy="${TOP-4}" r="2.4" fill="#ef4444" opacity="${milestone ? 0.9 : 0.55}"/>`;
+        svg += `<text x="${x}" y="${TOP-12}" transform="rotate(-70 ${x} ${TOP-12})" fill="${milestone?'#dc2626':'#f87171'}" font-size="10" font-weight="${milestone?650:500}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" text-anchor="start">${label}</text>`;
+      });
+    } else {
+      buckets.forEach((b,i)=>{
+        if(!b.hasRel) return;
+        const x = xAt(i);
+        const allVs = b.relGroups.flatMap(g=>g.vs);
+        const ms = MILESTONES.find(v=>allVs.includes(v));
+        svg += `<line x1="${x}" y1="${TOP-4}" x2="${x}" y2="${PLOT_BOTTOM}" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3" opacity="${ms?0.45:0.2}"/>`;
+        svg += `<circle cx="${x}" cy="${TOP-4}" r="2.4" fill="#ef4444" opacity="${ms?0.85:0.5}"/>`;
+        if(ms) svg += `<text x="${x}" y="${TOP-12}" text-anchor="middle" fill="#dc2626" font-size="10.5" font-weight="650" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${ms}${allVs.length>1?' 等':''}</text>`;
+      });
+    }
+
+    svg += `<path d="${areaPath}" fill="url(#g)"/>`;
+    if(ma){
+      const maPath = ma.map((v,i)=> (i? 'L':'M') + xAt(i).toFixed(1) + ' ' + yAt(v).toFixed(1)).join(' ');
+      svg += `<path d="${maPath}" fill="none" stroke="#0d9488" stroke-width="1.6" stroke-dasharray="5 4" opacity=".8" stroke-linejoin="round"/>`;
+    }
+    svg += `<path d="${linePath}" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+    svg += `<line id="guide" x1="0" y1="${TOP}" x2="0" y2="${PLOT_BOTTOM}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 3" opacity="0"/>`;
+
+    buckets.forEach((b,i)=>{
+      const x = xAt(i);
+      const y = yAt(b.value);
+      const isPeak = i === peakI;
+      const rx = i === 0 ? 0 : (xAt(i-1) + x) / 2;
+      const rw = (i === bn-1 ? W : (x + xAt(i+1)) / 2) - rx;
+      svg += `<rect class="hit" data-i="${i}" x="${rx}" y="${TOP}" width="${rw}" height="${PLOT_H}" fill="transparent"/>`;
+      svg += `<circle class="dot" data-i="${i}" cx="${x}" cy="${y}" r="${isPeak?3.8:2.6}" fill="#fff" stroke="#2563eb" stroke-width="1.8"/>`;
+      const ly = y - 10 < TOP + 10 ? y + 19 : y - 10;
+      svg += `<text x="${x}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="${mode==='day'?(isPeak?10.5:10):(isPeak?12:11)}" font-weight="${isPeak||mode!=='day'?650:500}" fill="${isPeak?'#1d4ed8':'#475569'}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">${b.value.toLocaleString()}</text>`;
+    });
+    buckets.forEach((b,i)=>{
+      const x = xAt(i);
+      const subY = mode === 'day' ? PLOT_BOTTOM+16 : PLOT_BOTTOM+15;
+      svg += `<text x="${x}" y="${subY}" text-anchor="middle" font-size="${mode==='day'?9.5:10.5}" font-weight="${mode==='month'?600:500}" fill="${b.hasRel?'#ef4444':'#64748b'}" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${b.xLabel}</text>`;
+      if(b.subLabel){
+        svg += `<text x="${x}" y="${PLOT_BOTTOM+29}" text-anchor="middle" font-size="9.5" fill="${b.full?'#94a3b8':'#d97706'}">${b.subLabel}</text>`;
+      }
+    });
+    svg += `</svg>`;
+
+    inner.style.width = W + 'px';
+    inner.innerHTML = svg;
+    if(resetScroll) sc.scrollLeft = 0;
+    scrollHint.textContent = `图表宽度 ${Math.round(W)}px`;
+
+    const guide = inner.querySelector('#guide');
+    const dots = [...inner.querySelectorAll('.dot')];
+    const labelDotsR = (i, active) => {
+      const isPeak = i === peakI;
+      return active ? 5.2 : (isPeak ? 3.8 : 2.6);
+    };
+    function show(i, ev){
+      const b = buckets[i];
+      const relHtml = b.relGroups.length
+        ? `<div class="rel">${mode==='day' ? '发布 ' + b.relGroups[0].vs.join(' · ') : `期内发布（${b.relGroups.reduce((s,g)=>s+g.vs.length,0)} 个版本）` + (mode==='day' ? '' : '<br>' + b.relGroups.map(g=>`${g.day.slice(5)}：${g.vs.join(' · ')}`).join('<br>'))}</div>`
+        : '';
+      const maHtml = ma ? `<div class="row">7 日均 <b style="color:#0d9488">${Math.round(ma[i])}</b></div>` : '';
+      const coverHtml = mode === 'day' ? '' :
+        `<div class="row">统计天数 ${b.days}${b.full ? '' : ' / ' + b.expectedDays} 天${b.full ? '（完整周期）' : '（非完整周期）'}</div>`;
+      tip.innerHTML =
+        `<div class="d">${b.periodTitle}</div>` +
+        `<div class="row">${mode==='day'?'下载量':(mode==='week'?'周汇总下载':'月汇总下载')} <b>${b.value.toLocaleString()}</b></div>` +
+        maHtml + coverHtml + relHtml;
+      const r = tip.getBoundingClientRect();
+      let left = ev.clientX;
+      let top = ev.clientY - 14;
+      left = Math.max(r.width/2 + 8, Math.min(window.innerWidth - r.width/2 - 8, left));
+      top = Math.max(r.height + 10, top);
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+      tip.style.opacity = '1';
+      const x = xAt(i);
+      guide.setAttribute('x1', x);
+      guide.setAttribute('x2', x);
+      guide.setAttribute('opacity', '.9');
+      dots.forEach((el,k)=>{
+        el.setAttribute('r', labelDotsR(k, k===i));
+        el.setAttribute('fill', k===i ? '#2563eb' : '#fff');
+      });
+    }
+    function hide(){
+      tip.style.opacity = '0';
+      if(guide) guide.setAttribute('opacity','0');
+      dots.forEach((el,k)=>{ el.setAttribute('r', labelDotsR(k, false)); el.setAttribute('fill','#fff'); });
+    }
+    hideTip = hide;
+    inner.querySelectorAll('.hit').forEach(el=>{
+      el.addEventListener('mouseenter', ev=>show(+el.dataset.i, ev));
+      el.addEventListener('mousemove', ev=>show(+el.dataset.i, ev));
+    });
+  }
+
+  inner.addEventListener('mouseleave', ()=>hideTip());
+
+  document.querySelectorAll('#mode-seg button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      if(btn.dataset.mode === mode) return;
+      mode = btn.dataset.mode;
+      document.querySelectorAll('#mode-seg button').forEach(b=>{
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      tip.style.opacity = '0';
+      render(true);
+    });
   });
-  inner.addEventListener('mouseleave', hide);
+
+  render(false);
 
   // ---- drag to scroll ----
-  const sc = document.getElementById('scroller');
   let down=false, sx=0, sl=0;
   sc.addEventListener('mousedown', e=>{ down=true; sx=e.pageX; sl=sc.scrollLeft; sc.classList.add('dragging'); });
   window.addEventListener('mouseup', ()=>{ down=false; sc.classList.remove('dragging'); });
   window.addEventListener('mousemove', e=>{
     if(!down) return;
     const dx = e.pageX - sx;
-    if(Math.abs(dx) > 4){ sc.scrollLeft = sl - dx; hide(); }
+    if(Math.abs(dx) > 4){ sc.scrollLeft = sl - dx; hideTip(); }
   });
 })();
 </script>
