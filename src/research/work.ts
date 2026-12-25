@@ -63,7 +63,7 @@ export interface Paper {
 export interface Proof {
   evidenceId?: string
   evidenceRev?: number
-  kind: 'abstract' | 'fulltext' | 'note' | 'annotation'
+  kind: 'abstract' | 'fulltext' | 'note' | 'annotation' | 'visual' | 'ocr'
   key: string
   attachment?: string
   label: string

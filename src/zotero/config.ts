@@ -197,6 +197,30 @@ export const TRANSLATE_AUTO_FOREIGN = 'zh-CN'
 /** 默认目标语言：自动判向；设置里仍可手动锁定某一门语言。 */
 export const TRANSLATE_TARGET = TRANSLATE_AUTO
 
+/** 视觉识别外发策略：ask 每次确认、never 严禁远程、session 单会话免重复弹窗。 */
+export type VisualExternalConsent = 'ask' | 'never' | 'session'
+
+export const DEFAULT_VISUAL_EXTERNAL_CONSENT: VisualExternalConsent = 'ask'
+
+export function normalizeVisualConsent(value: unknown): VisualExternalConsent {
+  if (value === 'never' || value === 'session') return value
+  return 'ask'
+}
+
+/** 校验可选的本机 OCR URL：仅允许回环地址（防 SSRF 或意外外发）。 */
+export function isLoopbackUrl(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed) return false
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false
+    const host = parsed.hostname.toLowerCase()
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]'
+  } catch {
+    return false
+  }
+}
+
 // ---- 运行时设置（可由插件页配置覆盖） ---------------------------------------
 
 /** 可在 dsh「插件」页里编辑的字段；默认值即上面的常量。 */
@@ -235,6 +259,12 @@ export interface ZoteroSettings {
    * `zoterostyle.json`）。默认开；关掉后只用本插件的缓存 / API。
    */
   styleJournalTags: boolean
+  /** 视觉截图外发策略（默认 ask：每次发送远程前预览并确认）。 */
+  visualExternalConsent?: VisualExternalConsent
+  /** 可选指定用于视觉解析的模型 ID（空串表示自动发现宿主多模态模型）。 */
+  visualModel?: string
+  /** 可选本机回环 OCR 服务地址（仅接受 127.0.0.1 / localhost / [::1]）。 */
+  localOcrUrl?: string
 }
 
 /** 默认读取器：入口未注入时回落到常量。 */
@@ -252,6 +282,9 @@ let readSettings = (): ZoteroSettings => ({
   translateTarget: TRANSLATE_TARGET,
   easyScholarKey: '',
   styleJournalTags: true,
+  visualExternalConsent: DEFAULT_VISUAL_EXTERNAL_CONSENT,
+  visualModel: '',
+  localOcrUrl: '',
 })
 
 /**

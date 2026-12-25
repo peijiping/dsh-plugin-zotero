@@ -11,7 +11,7 @@ import {
   type Cell,
   type View,
 } from '../../research/work'
-import { researchWork } from '../api'
+import { researchEvidence, researchWork } from '../api'
 import type { EvidenceTarget } from '../evidence'
 
 export const labels = { card: '精读卡片', matrix: '证据矩阵' }
@@ -123,6 +123,51 @@ export function mergeSuggestions(w: Work, p: Paper, fields: string[], suggestion
 export function locate(p: Paper, c: Cell, library: string) {
   const q = c.proof
   if (!q) return
+  if ((q.kind === 'visual' || q.kind === 'ocr') && q.evidenceId) {
+    void researchEvidence<{ history: Entry[] }>(library, { action: 'detail', id: q.evidenceId })
+      .then((detail) => {
+        const entry = detail.history[0]
+        const visual = entry?.visual
+        const regionIdx = visual?.cellFocus?.regionIndex ?? 0
+        const region = visual?.anchor.regions[regionIdx] ?? visual?.anchor.regions[0]
+        const target: EvidenceTarget = {
+          library,
+          key: entry?.paperKey ?? p.key,
+          id: q.evidenceId!,
+          savedId: q.evidenceId,
+          attachmentKey: entry?.attachmentKey ?? q.attachment ?? q.key,
+          ...(region
+            ? {
+                page: region.pageNumber,
+                pageLabel: region.pageLabel || undefined,
+                position: { pageIndex: region.pageNumber - 1, rects: [region.pdfRect] },
+                visual: visual
+                  ? {
+                      visualId: visual.visualId,
+                      imageSha256: visual.imageSha256,
+                      attachmentVersion: visual.anchor.attachmentVersion,
+                      rotation: region.rotation,
+                      pageSize: region.pageSize,
+                      cellBox: visual.cellFocus?.bbox,
+                      label: visual.caption || (q.kind === 'ocr' ? 'OCR 证据' : '视觉证据'),
+                    }
+                  : undefined,
+              }
+            : {}),
+        }
+        document.dispatchEvent(new CustomEvent('dsh-zotero:open-saved', { detail: target }))
+      })
+      .catch(() => {
+        const fallback: EvidenceTarget = {
+          library,
+          key: p.key,
+          id: 'R-' + p.key,
+          attachmentKey: q.attachment ?? q.key,
+        }
+        document.dispatchEvent(new CustomEvent('dsh-zotero:open-saved', { detail: fallback }))
+      })
+    return
+  }
   const target: EvidenceTarget = {
     library,
     key: q.kind === 'note' ? q.key : p.key,

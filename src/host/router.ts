@@ -31,6 +31,10 @@ import {
 } from '../zotero/config.js'
 import { createNote, deleteNote, updateNote } from '../zotero/notes.js'
 import { evidenceAction } from '../research/evidence.js'
+import { commitVisualDraft, type CommitVisualInput } from '../research/visual/commit.js'
+import { analyzeVisualRegion, detectVisualCapabilities, mergeTableDraft, type AnalyzeVisualInput, type MergeTableInput } from '../research/visual/engine.js'
+import { openVisualStore } from '../research/visual/store.js'
+import { validateStructuredResult } from '../research/visual/validator.js'
 import { getReviewEvidence, requireReviewEvidenceId, requireReviewRun, saveReviewEvidence } from '../zotero/review-evidence.js'
 import { listRecent, loadPosition, loadViewState, RECENT_LIMIT, savePosition, saveViewState, type ViewStatePatch } from '../zotero/view-state.js'
 import { authorize, patchItem, requestWrite, writeChannelStatus } from '../zotero/write.js'
@@ -73,6 +77,7 @@ import { researchAction } from '../research/service.js'
 export interface HandlerDeps {
   researchTools?: () => boolean
   getLlm?: () => unknown
+  getAttachments?: () => unknown
   defaultModel?: () => { provider: string; model: string } | undefined
   /**
    * 读取工具清单时顺带重建注册（卡片打开/保存后调用），返回同一份清单。
@@ -138,6 +143,12 @@ const WRITE_ACTIONS = new Set([
   // 同样不改 Zotero 数据，但会把刊名发给 easyScholar，并发起外部网络请求。
   'journal-rank',
   'journal-tags',
+  // P1-03 视觉识别 / 跨页合并 / 草稿编辑 / 入库 / OCR 缓存写端点
+  'visual-analyze',
+  'visual-merge-table',
+  'visual-draft-save',
+  'visual-commit',
+  'visual-ocr-save',
 ])
 
 /** 自定义写头 + JSON content-type：让任何跨源写都变成需要预检的非简单请求。 */
@@ -1193,6 +1204,16 @@ const ROUTE_METHODS = new Map<string, 'GET' | 'POST'>([
   ['translate', 'POST'],
   ['journal-rank', 'POST'],
   ['journal-tags', 'POST'],
+  ['visual-capabilities', 'GET'],
+  ['visual-blob', 'GET'],
+  ['visual-draft', 'GET'],
+  ['visual-ocr-pages', 'GET'],
+  ['visual-catalog', 'GET'],
+  ['visual-analyze', 'POST'],
+  ['visual-merge-table', 'POST'],
+  ['visual-draft-save', 'POST'],
+  ['visual-commit', 'POST'],
+  ['visual-ocr-save', 'POST'],
 ])
 
 /** 构造挂在 `webServer` 上的前缀路由处理器。 */
@@ -1373,6 +1394,138 @@ export function createHandler(
           case 'journal-tags':
             await handleJournalTags(req, res, deps)
             return
+          case 'visual-capabilities':
+            ok(res, await detectVisualCapabilities(deps.getLlm))
+            return
+          case 'visual-blob': {
+            const sha = url.searchParams.get('sha256') ?? ''
+            const vStore = await openVisualStore()
+            try {
+              const { buffer } = vStore.readBlob(sha)
+              res.writeHead(200, {
+                'content-type': 'image/png',
+                'cache-control': 'private, max-age=3600',
+                'content-length': buffer.length,
+              })
+              res.end(buffer)
+            } finally {
+              vStore.close()
+            }
+            return
+          }
+          case 'visual-draft': {
+            const vStore = await openVisualStore()
+            try {
+              const id = url.searchParams.get('id')
+              if (id) {
+                ok(res, vStore.getDraft(id))
+              } else {
+                const paperKey = url.searchParams.get('paperKey') ?? undefined
+                const limit = Number(url.searchParams.get('limit') ?? 20)
+                ok(res, vStore.listDrafts(paperKey, Number.isFinite(limit) ? limit : 20))
+              }
+            } finally {
+              vStore.close()
+            }
+            return
+          }
+          case 'visual-analyze': {
+            const body = await readJsonBody(req, 10 * 1024 * 1024)
+            const cancel = new AbortController()
+            const abort = () => cancel.abort()
+            res.once?.('close', abort)
+            try {
+              ok(res, await analyzeVisualRegion(body as unknown as AnalyzeVisualInput, deps.getLlm, cancel.signal, deps.getAttachments))
+            } finally {
+              res.off?.('close', abort)
+            }
+            return
+          }
+          case 'visual-merge-table': {
+            const body = await readJsonBody(req, 10 * 1024 * 1024)
+            const cancel = new AbortController()
+            const abort = () => cancel.abort()
+            res.once?.('close', abort)
+            try {
+              ok(res, await mergeTableDraft(body as unknown as MergeTableInput, deps.getLlm, cancel.signal, deps.getAttachments))
+            } finally {
+              res.off?.('close', abort)
+            }
+            return
+          }
+          case 'visual-draft-save': {
+            const body = await readJsonBody(req, 2 * 1024 * 1024)
+            const vStore = await openVisualStore()
+            try {
+              const existing = vStore.getDraft(body.id)
+              const validated = validateStructuredResult(existing.mode, body.editedResult)
+              ok(res, vStore.updateDraftEdit(existing.id, validated))
+            } finally {
+              vStore.close()
+            }
+            return
+          }
+          case 'visual-commit': {
+            const body = await readJsonBody(req, 2 * 1024 * 1024)
+            ok(res, await commitVisualDraft(body as unknown as CommitVisualInput))
+            return
+          }
+          case 'visual-ocr-pages': {
+            const attachmentKey = url.searchParams.get('attachmentKey') ?? ''
+            const versionParam = url.searchParams.get('version')
+            const vStore = await openVisualStore()
+            try {
+              ok(
+                res,
+                vStore.getOcrPages(
+                  attachmentKey,
+                  versionParam !== null && versionParam !== '' ? Number(versionParam) : undefined,
+                ),
+              )
+            } finally {
+              vStore.close()
+            }
+            return
+          }
+          case 'visual-ocr-save': {
+            const body = await readJsonBody(req, 2 * 1024 * 1024)
+            const vStore = await openVisualStore()
+            try {
+              ok(
+                res,
+                vStore.saveOcrPage({
+                  attachmentKey: String(body.attachmentKey ?? ''),
+                  attachmentVersion: Number(body.attachmentVersion ?? 0),
+                  pageNumber: Number(body.pageNumber ?? 1),
+                  pageLabel: String(body.pageLabel ?? ''),
+                  engine: String(body.engine ?? 'manual'),
+                  text: String(body.text ?? ''),
+                  blocks: Array.isArray(body.blocks) ? body.blocks : [],
+                  hasUncertain: body.hasUncertain === true,
+                }),
+              )
+            } finally {
+              vStore.close()
+            }
+            return
+          }
+          case 'visual-catalog': {
+            const attachmentKey = url.searchParams.get('attachmentKey') ?? ''
+            const versionParam = url.searchParams.get('version')
+            const vStore = await openVisualStore()
+            try {
+              ok(
+                res,
+                vStore.getCatalog(
+                  attachmentKey,
+                  versionParam !== null && versionParam !== '' ? Number(versionParam) : undefined,
+                ),
+              )
+            } finally {
+              vStore.close()
+            }
+            return
+          }
           default:
             fail(res, 404, 'bad_request', `未知 action ${action}`)
             return

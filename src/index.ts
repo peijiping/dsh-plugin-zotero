@@ -29,9 +29,11 @@ import { listMcpTools } from './zotero/client.js'
 import { scheduleReviewEvidenceCleanup } from './zotero/review-evidence.js'
 import {
   DEFAULT_LIMIT,
+  DEFAULT_VISUAL_EXTERNAL_CONSENT,
   FULLTEXT_MAX_CHARS,
   MCP_PROBE_TIMEOUT_MS,
   MCP_URL,
+  normalizeVisualConsent,
   REQUEST_TIMEOUT_MS,
   ROUTE_MATCH,
   setSettingsReader,
@@ -84,6 +86,12 @@ export const Config = Schema.object({
   easyScholarKey: Schema.string().default('').volatile(),
   /** 期刊标签优先复用 Zotero Style 算好的结果；没装或没查过时走本插件缓存 / API。 */
   styleJournalTags: Schema.boolean().default(true).volatile(),
+  /** P1-03 视觉截图外发策略：ask / never / session（默认每次预览确认）。 */
+  visualExternalConsent: Schema.string().default(DEFAULT_VISUAL_EXTERNAL_CONSENT).volatile(),
+  /** P1-03 可选指定视觉解析模型 ID（留空自动发现宿主可用多模态模型）。 */
+  visualModel: Schema.string().default('').volatile(),
+  /** P1-03 可选本机 OCR 服务地址（仅允许回环地址）。 */
+  localOcrUrl: Schema.string().default('').volatile(),
 })
 
 export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): void {
@@ -104,6 +112,9 @@ export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): v
     translateTarget: config.translateTarget.get() || TRANSLATE_TARGET,
     easyScholarKey: config.easyScholarKey.get().trim(),
     styleJournalTags: config.styleJournalTags.get(),
+    visualExternalConsent: normalizeVisualConsent(config.visualExternalConsent.get()),
+    visualModel: config.visualModel.get().trim(),
+    localOcrUrl: config.localOcrUrl.get().trim(),
   }))
 
   // 模型侧：工具入口独立于 MCP 在线状态，实际调用时复核权限。
@@ -145,6 +156,7 @@ export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): v
       }
     }
     const getLlm = () => service('llm')
+    const getAttachments = () => service('attachments')
     const handler = createHandler({
       researchTools: () => !!bridge,
       defaultModel: () => {
@@ -152,6 +164,7 @@ export function apply(ctx: Context, config: Schemastery.TypeT<typeof Config>): v
         return config?.currentSelection?.()
       },
       getLlm,
+      getAttachments,
       // 打开配置页或保存时按最新开关重建两批注册。
       syncTools: async () => {
         try {

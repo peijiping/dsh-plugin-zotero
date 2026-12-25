@@ -16,6 +16,7 @@ export function materialPapers(papers: Paper[], evidence: Entry[]) {
 }
 
 export function entryProof(e: Entry): Proof {
+  const prefix = e.kind === 'visual' ? '视觉证据' : e.kind === 'ocr' ? 'OCR 证据' : '已保存证据'
   return {
     evidenceId: e.id,
     evidenceRev: e.versionNumber,
@@ -26,7 +27,7 @@ export function entryProof(e: Entry): Proof {
     quote: e.quote,
     start: e.start,
     end: e.end,
-    label: '已保存证据 · ' + (e.page ? '第 ' + e.page + ' 页' : '版本 ' + e.versionNumber),
+    label: prefix + ' · ' + (e.page ? '第 ' + e.page + ' 页' : '版本 ' + e.versionNumber),
   }
 }
 

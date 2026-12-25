@@ -56,13 +56,22 @@ export interface TranslateResult {
  */
 export interface LlmLike {
   listProviders(): readonly { id: string }[]
-  listModels(provider: string): Promise<readonly { id: string }[]>
+  listModels(provider: string): Promise<readonly { id: string; inputModalities?: readonly string[] }[]>
   prepareCall(
     config: { provider: string; model: string; reasoningEffort?: unknown; maxTokens?: number },
     signal?: AbortSignal,
+    configure?: (controls: Record<string, unknown>, modelInfo: Record<string, unknown>) => Record<string, unknown>,
   ): Promise<{
     config: Record<string, unknown>
-    stream(options: Record<string, unknown>): AsyncIterable<{ type: string; text?: string }>
+    inputModalities?: readonly string[]
+    stream(options: Record<string, unknown>): AsyncIterable<{
+      type: string
+      text?: string
+      reason?: {
+        kind?: string
+        failure?: { message?: string; code?: string }
+      }
+    }>
   }>
 }
 

@@ -60,7 +60,7 @@ export function parsePaper(p: Paper): Paper {
 function parseProof(p: Proof): Proof {
   if (
     !p ||
-    !['fulltext', 'abstract', 'annotation', 'note'].includes(p.kind) ||
+    !['fulltext', 'abstract', 'annotation', 'note', 'visual', 'ocr'].includes(p.kind) ||
     !Number.isSafeInteger(p.start) ||
     !Number.isSafeInteger(p.end) ||
     p.start < 0 ||

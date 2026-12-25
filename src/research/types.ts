@@ -1,4 +1,6 @@
-export type Kind = 'review' | 'selection' | 'annotation' | 'note' | 'abstract'
+import type { VisualEvidencePayload } from './visual/types.js'
+
+export type Kind = 'review' | 'selection' | 'annotation' | 'note' | 'abstract' | 'visual' | 'ocr'
 export type Status = 'pending' | 'confirmed' | 'rejected'
 export interface Source {
   kind: Kind
@@ -25,6 +27,7 @@ export interface Snapshot extends Source {
   page?: number
   rects?: number[][]
   annotationComment?: string
+  visual?: VisualEvidencePayload
 }
 export interface Entry extends Snapshot {
   id: string

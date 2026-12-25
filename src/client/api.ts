@@ -7,6 +7,20 @@
 import type { ReviewEvidenceRecord } from '../zotero/review-evidence-types'
 import type { BibliographyStyle, ZoteroBibliography } from '../zotero/bibliography'
 import type {
+  ExtractedTable,
+  OcrPageRecord,
+  TableMergePreview,
+  VisualCapabilities,
+  VisualContextInput,
+  VisualDraft,
+  VisualEngineKind,
+  VisualEvidencePayload,
+  VisualMode,
+  VisualStructuredResult,
+} from '../research/visual/types'
+import type { Entry } from '../research/types'
+import type { Work } from '../research/work'
+import type {
   ApiFix,
   ZoteroAnnotationDraft,
   ZoteroAnnotationPatch,
@@ -513,4 +527,99 @@ export async function researchEvidence<T>(library: string, args: Record<string, 
 
 export function researchWork<T>(library: string, args: Record<string, unknown>, signal?: AbortSignal) {
   return post<T>('research-work', { ...args, library }, signal)
+}
+
+// ---- P1-03 图表、公式解读与扫描件识别 ---------------------------------------
+
+export function fetchVisualCapabilities(signal?: AbortSignal): Promise<VisualCapabilities> {
+  return get<VisualCapabilities>('visual-capabilities', { library: getActiveLibrary() }, signal)
+}
+
+export function visualBlobUrl(sha256: string, library = getActiveLibrary()): string {
+  return buildUrl('visual-blob', { sha256, library })
+}
+
+export function fetchVisualDrafts(paperKey?: string, library = getActiveLibrary(), signal?: AbortSignal): Promise<VisualDraft[]> {
+  return get<VisualDraft[]>('visual-draft', { paperKey, library }, signal)
+}
+
+export function analyzeVisual(
+  input: {
+    library: string
+    sessionId?: string
+    mode: VisualMode
+    engine: VisualEngineKind
+    imageBase64: string
+    anchor: unknown
+    context?: VisualContextInput
+    explicitExternalConsent?: boolean
+    model?: string
+  },
+  signal?: AbortSignal,
+): Promise<VisualDraft> {
+  return post<VisualDraft>('visual-analyze', input, signal)
+}
+
+export function mergeVisualTable(
+  input: {
+    library: string
+    draftId: string
+    action: 'preview' | 'confirm'
+    continuationImageBase64?: string
+    continuationAnchor?: unknown
+    continuationContext?: VisualContextInput
+    engine?: VisualEngineKind
+    explicitExternalConsent?: boolean
+    continuationTable?: ExtractedTable
+  },
+  signal?: AbortSignal,
+): Promise<{ preview: TableMergePreview; continuationTable: ExtractedTable; draft?: VisualDraft }> {
+  return post('visual-merge-table', input, signal)
+}
+
+export function saveVisualDraft(
+  library: string,
+  id: string,
+  editedResult: VisualStructuredResult,
+  signal?: AbortSignal,
+): Promise<VisualDraft> {
+  return post<VisualDraft>('visual-draft-save', { library, id, editedResult }, signal)
+}
+
+export async function commitVisual(
+  input: {
+    library: string
+    draftId: string
+    editedResult?: VisualStructuredResult
+    paperTitle?: string
+    tags?: string[]
+    purpose?: string
+    judgment?: string
+    status?: 'pending' | 'confirmed'
+    cellFocus?: VisualEvidencePayload['cellFocus']
+    targetWork?: {
+      id: string
+      rev: number
+      rowId: string
+      field: string
+      value?: string
+      valueOrigin?: 'reported' | 'visual_estimate'
+      markChartPending?: boolean
+      cellFocus?: VisualEvidencePayload['cellFocus']
+    }
+  },
+  signal?: AbortSignal,
+): Promise<{ draft: VisualDraft; evidence: Entry; work?: Work }> {
+  const result = await post<{ draft: VisualDraft; evidence: Entry; work?: Work }>('visual-commit', input, signal)
+  document.dispatchEvent(new CustomEvent('dsh-zotero:evidence-change', { detail: input.library }))
+  return result
+}
+
+export function fetchOcrPages(
+  attachmentKey: string,
+  library = getActiveLibrary(),
+  version?: number,
+  signal?: AbortSignal,
+): Promise<OcrPageRecord[]> {
+  return get<OcrPageRecord[]>('visual-ocr-pages', { attachmentKey, library, version }, signal)
 }

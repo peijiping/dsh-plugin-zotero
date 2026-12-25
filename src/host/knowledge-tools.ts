@@ -110,7 +110,7 @@ export const knowledgeTools = [
       mode: choice('keyword', 'hybrid'),
       termGroups: { type: 'array', items: strings, maxItems: 12 },
       options: options('research_search'),
-      evidenceKind: { ...choice('note', 'annotation', 'selection', 'review', 'abstract'), description: 'kind=evidence 时的证据类型筛选' },
+      evidenceKind: { ...choice('note', 'annotation', 'selection', 'review', 'abstract', 'visual', 'ocr'), description: 'kind=evidence 时的证据类型筛选（含 P1-03 视觉图表/公式/表格 visual 与扫描件 ocr）' },
       untagged: { ...flag, description: 'kind=evidence 时只看未打标签的证据' },
       field: { ...str, description: '兼容旧版，kind=evidence 时等价于 tag（证据标签精确匹配）' },
       paperKey: str,

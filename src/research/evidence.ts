@@ -53,6 +53,47 @@ export async function preview(input: unknown, old?: Entry, replacement?: unknown
   const { sourceKey, kind, run, citation } = source
   const item = await readResearchItem(sourceKey)
   if (old?.uri && item.uri !== old.uri) invalid('来源文库身份已变化，已停止定位')
+  if (old && (kind === 'visual' || kind === 'ocr')) {
+    if (item.type !== 'attachment') invalid('原条目类型已变化')
+    const paperKey = item.parent || item.key
+    if (old.paperKey && old.paperKey !== paperKey && old.paperKey !== item.key) invalid('来源所属文献已变化')
+    const paper = paperKey === item.key ? item : await readResearchItem(key(paperKey))
+    const visual = old.visual
+      ? {
+          ...old.visual,
+          anchor: {
+            ...old.visual.anchor,
+            attachmentVersion: item.version,
+          },
+        }
+      : undefined
+    const snapshot: Snapshot = {
+      kind,
+      sourceKey,
+      paperKey,
+      library: currentLibrary(),
+      uri: item.uri,
+      title: paper.title || old.title || item.title || paperKey,
+      version: item.version,
+      revision: old.revision,
+      attachmentKey: item.key,
+      attachmentVersion: item.version,
+      quote: old.quote,
+      hash: old.hash,
+      before: old.before,
+      after: old.after,
+      start: old.start,
+      end: old.end,
+      page: old.page,
+      rects: old.rects,
+      ...(visual ? { visual } : {}),
+    }
+    const changed = old.attachmentVersion !== undefined && old.attachmentVersion > 0 && item.version !== old.attachmentVersion
+    return {
+      reason: changed ? '附件版本已变化，请核对后重新绑定' : '',
+      matches: [snapshot],
+    }
+  }
   const annotation = item.annotation
   const isText = kind === 'review' || kind === 'selection'
   const abstract = kind === 'abstract'

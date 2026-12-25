@@ -2,10 +2,19 @@ import { AddChat, useResearchView } from './KnowledgeChat'
 import { ResearchProvider, useWorkspace } from './Workspace'
 import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Entry, Snapshot, Source, Status, Usage, TagCount, EvidenceList } from '../../research/types'
-import { researchEvidence } from '../api'
+import type {
+  ChartInterpretation,
+  ExtractedTable,
+  FormulaInterpretation,
+  OcrResult,
+  VisualEvidencePayload,
+} from '../../research/visual/types'
+import { researchEvidence, visualBlobUrl } from '../api'
+import { writeClipboard } from '../clipboard'
 import { usableEvidence } from '../../research/materials'
 import { paperTitle } from '../../research/work'
 import { type EvidenceTarget } from '../evidence'
+import { showToast } from '../paneStore'
 import { UI_COLORS as colors, ACCENT } from '../styles'
 import { createEvidenceAutosave, type Draft } from './evidenceAutosave'
 import { Button } from '../ui'
@@ -14,7 +23,15 @@ type View = { id?: string; source?: Source; cited?: number }
 type Candidate = Snapshot & { token: string }
 type Check = { reason: string; matches: Candidate[] }
 type Detail = { history: Entry[]; usages: Usage[] }
-const kinds = { selection: '阅读器选区', review: '综述引用', annotation: '标注', note: '笔记', abstract: '摘要' }
+const kinds: Record<string, string> = {
+  selection: '阅读器选区',
+  review: '综述引用',
+  annotation: '标注',
+  note: '笔记',
+  abstract: '摘要',
+  visual: '图表/公式视觉证据',
+  ocr: '扫描件 OCR',
+}
 const states = { pending: '待复核', confirmed: '已确认', rejected: '不采纳' }
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }
 const card: CSSProperties = { border: '1px solid ' + colors.border, padding: 12, borderRadius: 9, marginTop: 10 }
@@ -29,7 +46,24 @@ function navigate(s: Snapshot, id: string) {
   const target: EvidenceTarget = { key, id, library: s.library, attachmentKey: s.attachmentKey, savedId: id }
   if (s.kind === 'annotation') target.annotationKey = s.sourceKey
   else if (s.kind === 'note') target.quote = s.quote
-  else {
+  else if ((s.kind === 'visual' || s.kind === 'ocr') && s.visual) {
+    const regionIdx = s.visual.cellFocus?.regionIndex ?? 0
+    const region = s.visual.anchor.regions[regionIdx] ?? s.visual.anchor.regions[0]
+    if (region) {
+      target.page = region.pageNumber
+      target.pageLabel = region.pageLabel || undefined
+      target.position = { pageIndex: region.pageNumber - 1, rects: [region.pdfRect] }
+      target.visual = {
+        visualId: s.visual.visualId,
+        imageSha256: s.visual.imageSha256,
+        attachmentVersion: s.visual.anchor.attachmentVersion,
+        rotation: region.rotation,
+        pageSize: region.pageSize,
+        cellBox: s.visual.cellFocus?.bbox,
+        label: s.visual.caption || (s.kind === 'ocr' ? 'OCR 证据' : '视觉证据'),
+      }
+    }
+  } else {
     target.review = { id: s.citation ?? '摘录', revision: s.revision, excerpt: s.quote, start: s.start, end: s.end }
     target.pdfRange = { start: s.start, end: s.end }
     // PDF.js needs enough surrounding text to find a unique match for a short number.
@@ -104,18 +138,303 @@ function Icon({name}: {name: keyof typeof paths}) {
   </svg>
 }
 
+const visualModeLabels: Record<string, string> = {
+  table: '表格视觉证据',
+  chart: '图表视觉证据',
+  formula: '公式视觉证据',
+  ocr: '扫描件 OCR',
+  manual: '视觉核对证据',
+}
+
+function tableDataRowIndices(table: ExtractedTable): number[] {
+  const rows = [...new Set(table.cells.filter((c) => c.row >= table.headerRows).map((c) => c.row))].sort((a, b) => a - b)
+  return rows
+}
+
+function tableToMarkdown(table: ExtractedTable): string {
+  const esc = (s: string) => s.replace(/\|/gu, '\\|').replace(/\r?\n/gu, ' ').trim()
+  const headers = table.columnPaths.map((col, idx) => esc(`${col}${table.columnUnits[idx] ? ` (${table.columnUnits[idx]})` : ''}`))
+  const sep = headers.map(() => '---')
+  const rows = tableDataRowIndices(table).map((rIdx) =>
+    table.columnPaths.map((_, cIdx) => {
+      const cell = table.cells.find((c) => c.row === rIdx && c.col === cIdx)
+      return esc(cell?.raw ?? '')
+    }),
+  )
+  return [
+    ...(table.caption ? [`**${table.caption}**`, ''] : []),
+    `| ${headers.join(' | ')} |`,
+    `| ${sep.join(' | ')} |`,
+    ...rows.map((r) => `| ${r.join(' | ')} |`),
+  ].join('\n')
+}
+
+function visualExcerpt(item: Entry): string {
+  const s = item.visual?.structured
+  if (!s) return item.quote || item.annotationComment || ''
+  if (s.kind === 'table') {
+    const rowCount = tableDataRowIndices(s).length
+    const colCount = s.columnPaths.length
+    const title = s.caption || item.visual?.caption || '结构化表格'
+    return `${title}（${rowCount} 行 × ${colCount} 列）`
+  }
+  if (s.kind === 'chart') {
+    const title = s.caption || item.visual?.caption || `图表 (${s.chartType})`
+    return s.trends[0] ? `${title} · ${s.trends[0]}` : title
+  }
+  if (s.kind === 'formula') {
+    return [s.equationNumber, s.plainSummary || s.latex].filter(Boolean).join(' ')
+  }
+  return s.text || item.quote || ''
+}
+
+const evTableStyle: CSSProperties = {
+  width: '100%',
+  borderCollapse: 'collapse',
+  fontSize: 12.5,
+  lineHeight: 1.5,
+  background: colors.surface,
+}
+const evThStyle: CSSProperties = {
+  border: '1px solid ' + colors.divider,
+  padding: '5px 8px',
+  background: colors.subtle,
+  fontWeight: 600,
+  textAlign: 'left',
+  whiteSpace: 'nowrap',
+}
+const evTdStyle: CSSProperties = {
+  border: '1px solid ' + colors.divider,
+  padding: '5px 8px',
+  verticalAlign: 'top',
+}
+
+function VisualTableView({ table, cellFocus }: { table: ExtractedTable; cellFocus?: VisualEvidencePayload['cellFocus'] }) {
+  const rowIndices = tableDataRowIndices(table)
+  const cellMap = new Map<string, ExtractedTable['cells'][number]>()
+  for (const c of table.cells) cellMap.set(`${c.row}:${c.col}`, c)
+
+  const occupied = new Set<string>()
+  const footnotes = Object.entries(table.footnotes)
+
+  return <div style={{ ...card, marginTop: 8, padding: 10 }}>
+    <div style={{ ...row, justifyContent: 'space-between', marginBottom: 6 }}>
+      <strong style={{ fontSize: 12.5 }}>{table.caption || '结构化表格'}</strong>
+      <Button size="sm" onClick={() => {
+        void writeClipboard(tableToMarkdown(table))
+        showToast('已复制 Markdown 表格')
+      }}>复制表格</Button>
+    </div>
+    <div style={{ overflowX: 'auto' }}>
+      <table style={evTableStyle}>
+        <thead>
+          <tr>
+            {table.columnPaths.map((col, idx) => (
+              <th key={idx} style={evThStyle}>
+                {col}{table.columnUnits[idx] ? ` (${table.columnUnits[idx]})` : ''}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rowIndices.map((rIdx) => (
+            <tr key={rIdx}>
+              {table.columnPaths.map((_, cIdx) => {
+                if (occupied.has(`${rIdx}:${cIdx}`)) return null
+                const cell = cellMap.get(`${rIdx}:${cIdx}`)
+                const rSpan = cell?.rowSpan && cell.rowSpan > 1 ? cell.rowSpan : 1
+                const cSpan = cell?.colSpan && cell.colSpan > 1 ? cell.colSpan : 1
+                if (rSpan > 1 || cSpan > 1) {
+                  for (let dr = 0; dr < rSpan; dr++) {
+                    for (let dc = 0; dc < cSpan; dc++) {
+                      if (dr !== 0 || dc !== 0) occupied.add(`${rIdx + dr}:${cIdx + dc}`)
+                    }
+                  }
+                }
+                const focused = cellFocus?.row === rIdx && cellFocus?.col === cIdx
+                const unreadable = cell?.raw === null ? cell.suspects?.find((sp) => sp.kind === 'unreadable') : undefined
+                return (
+                  <td
+                    key={cIdx}
+                    rowSpan={rSpan > 1 ? rSpan : undefined}
+                    colSpan={cSpan > 1 ? cSpan : undefined}
+                    style={{
+                      ...evTdStyle,
+                      ...(cIdx < table.stubCols ? { fontWeight: 500 } : {}),
+                      ...(focused ? { background: colors.selected, outline: '2px solid ' + ACCENT } : {}),
+                    }}
+                  >
+                    {cell?.raw ? (
+                      cell.raw
+                    ) : cell?.raw === null ? (
+                      <span style={muted} title={unreadable?.detail || '原图该格空白或未识别'}>—</span>
+                    ) : (
+                      ''
+                    )}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    {footnotes.length > 0 && (
+      <div style={{ ...muted, marginTop: 8, lineHeight: 1.55 }}>
+        表注：{footnotes.map(([k, v]) => `${k} ${v}`).join('；')}
+      </div>
+    )}
+    {table.notes && table.notes.length > 0 && (
+      <div style={{ ...muted, marginTop: 4 }}>{table.notes.join('；')}</div>
+    )}
+  </div>
+}
+
+function VisualChartView({ chart }: { chart: ChartInterpretation }) {
+  return <div style={{ ...card, marginTop: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ ...row, justifyContent: 'space-between' }}>
+      <strong style={{ fontSize: 12.5 }}>{chart.caption || '图表解读'}</strong>
+      <span style={muted}>{chart.chartType}</span>
+    </div>
+    {chart.hasLogScale && (
+      <div style={{ fontSize: 12, color: '#b45309', background: 'rgba(245,158,11,0.12)', padding: '5px 8px', borderRadius: 6 }}>
+        对数坐标轴警示：{chart.logScaleWarning || '该图含对数坐标轴，视觉等距不代表线性等差。'}
+      </div>
+    )}
+    {chart.axes.length > 0 && (
+      <div style={muted}>
+        {chart.axes.map((a, i) => (
+          <span key={i} style={{ marginRight: 10 }}>
+            <strong>{a.name.toUpperCase()}</strong>: {a.label} ({a.scale}{a.unit ? `, ${a.unit}` : ''})
+          </span>
+        ))}
+      </div>
+    )}
+    {chart.trends.length > 0 && (
+      <ul style={{ margin: '2px 0 0 18px', padding: 0, fontSize: 12.5 }}>
+        {chart.trends.map((t, i) => <li key={i}>{t}</li>)}
+      </ul>
+    )}
+    {chart.printedValues.length > 0 && (
+      <div style={{ fontSize: 12.5 }}>
+        <span style={muted}>图面印刷精确值：</span>
+        {chart.printedValues.map((p) => `${p.label}=${p.raw}${p.unit ? ` ${p.unit}` : ''}`).join('；')}
+      </div>
+    )}
+    {chart.estimatedValues.length > 0 && (
+      <div style={{ fontSize: 12, color: '#b45309' }}>
+        <span>图形估读（仅供参考）：</span>
+        {chart.estimatedValues.map((e) => `${e.label}≈${e.approxValue}${e.unit ? ` ${e.unit}` : ''}`).join('；')}
+      </div>
+    )}
+  </div>
+}
+
+function VisualFormulaView({ formula }: { formula: FormulaInterpretation }) {
+  return <div style={{ ...card, marginTop: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ ...row, justifyContent: 'space-between' }}>
+      <strong style={{ fontSize: 12.5 }}>公式 {formula.equationNumber || ''}</strong>
+      {formula.latex && (
+        <Button size="sm" onClick={() => {
+          void writeClipboard(formula.latex)
+          showToast('已复制 LaTeX')
+        }}>复制 LaTeX</Button>
+      )}
+    </div>
+    {formula.latex && (
+      <pre style={{ margin: 0, padding: '6px 8px', borderRadius: 6, background: colors.subtle, border: '1px solid ' + colors.divider, overflowX: 'auto', fontSize: 12 }}>
+        {formula.latex}
+      </pre>
+    )}
+    {formula.plainSummary && <div style={{ fontSize: 12.5 }}>{formula.plainSummary}</div>}
+    {formula.variables.length > 0 && (
+      <div style={{ overflowX: 'auto' }}>
+        <table style={evTableStyle}>
+          <thead>
+            <tr>
+              <th style={evThStyle}>符号</th>
+              <th style={evThStyle}>含义</th>
+              <th style={evThStyle}>出处</th>
+            </tr>
+          </thead>
+          <tbody>
+            {formula.variables.map((v, i) => (
+              <tr key={i}>
+                <td style={evTdStyle}><strong>{v.symbol}</strong>{v.unit ? ` (${v.unit})` : ''}</td>
+                <td style={evTdStyle}>{v.meaning}</td>
+                <td style={evTdStyle}>
+                  <span style={muted}>{v.definitionSource.status === 'found' ? (v.definitionSource.quote || '正文已定义') : '上下文未定义'}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+    {formula.derivationSteps.length > 0 && (
+      <details>
+        <summary style={muted}>AI 辅助分步推导（{formula.derivationSteps.length} 步）</summary>
+        <ol style={{ margin: '6px 0 0 18px', padding: 0, fontSize: 12 }}>
+          {formula.derivationSteps.map((s, i) => <li key={i}>{s}</li>)}
+        </ol>
+      </details>
+    )}
+  </div>
+}
+
+function VisualOcrView({ ocr }: { ocr: OcrResult }) {
+  return <div style={{ ...card, marginTop: 8, padding: 10 }}>
+    <div style={{ ...row, justifyContent: 'space-between', marginBottom: 6 }}>
+      <strong style={{ fontSize: 12.5 }}>扫描件识别文本</strong>
+      <Button size="sm" disabled={!ocr.text.trim()} onClick={() => {
+        void writeClipboard(ocr.text).then((ok) => {
+          showToast(ok ? '已复制识别文本' : '复制失败，请手动选中复制')
+        })
+      }}>复制</Button>
+    </div>
+    {ocr.hasUncertainTokens && (
+      <div style={{ fontSize: 12, color: '#b45309', marginBottom: 6 }}>含低置信度/待确认字符，请对照上方原图核对。</div>
+    )}
+    <div style={{ whiteSpace: 'pre-wrap', fontSize: 12.5, lineHeight: 1.6 }}>{ocr.text}</div>
+  </div>
+}
+
+function VisualStructuredView({ visual }: { visual: VisualEvidencePayload }) {
+  const s = visual.structured
+  if (s.kind === 'table') return <VisualTableView table={s} cellFocus={visual.cellFocus} />
+  if (s.kind === 'chart') return <VisualChartView chart={s} />
+  if (s.kind === 'formula') return <VisualFormulaView formula={s} />
+  return <VisualOcrView ocr={s} />
+}
+
 function SnapshotCard({ value: s }: { value: Snapshot }) {
+  const isVisual = (s.kind === 'visual' || s.kind === 'ocr') && Boolean(s.visual)
+  const kindLabel = isVisual ? (visualModeLabels[s.visual!.mode] ?? kinds[s.kind]) : kinds[s.kind]
+  const pageText = isVisual && s.visual!.structured.kind === 'table' && s.visual!.structured.mergedPages && s.visual!.structured.mergedPages.length > 1
+    ? ' · 第 ' + s.visual!.structured.mergedPages.join('、') + ' 页'
+    : s.page ? ' · 第 ' + s.page + ' 页' : ''
+
   return <div className="zp-ev-source">
     <strong className="zp-ev-title">{paperTitle(s.title)}</strong>
-    <div style={muted}>{kinds[s.kind]} · {s.sourceKey} {s.citation} {s.page ? ' · 第 ' + s.page + ' 页' : ''}
-      {s.quote && ' · 文本位置 ' + s.start + '–' + s.end}</div>
-    {s.quote && <div className="zp-ev-quote">{s.quote}</div>}
+    <div style={muted}>{kindLabel} · {s.sourceKey} {s.citation}{pageText}
+      {!isVisual && s.quote && ' · 文本位置 ' + s.start + '–' + s.end}</div>
+    {s.visual?.imageSha256 && <div style={{marginTop:8, padding:6, background:'#fff', border:'1px solid ' + colors.border, borderRadius:6, textAlign:'center'}}>
+      <img src={visualBlobUrl(s.visual.imageSha256, s.library)} alt={s.visual.caption || '视觉证据原图'} style={{maxWidth:'100%', maxHeight:220, display:'inline-block', borderRadius:4}} />
+    </div>}
+    {s.visual?.structured ? <VisualStructuredView visual={s.visual} /> : (s.quote && <div className="zp-ev-quote">{s.quote}</div>)}
     {s.annotationComment && <div>标注评论 · {s.annotationComment}</div>}
     {(s.before || s.after) && <details>
       <summary>查看上下文</summary>
-      <div style={{whiteSpace:'pre-wrap', maxHeight:'32vh', overflow:'auto', marginTop:6}}>
-        <span style={muted}>{s.before}</span><mark style={{background: colors.selected, color: colors.text}}>{s.quote}</mark><span style={muted}>{s.after}</span>
-      </div>
+      {isVisual ? (
+        <div style={{whiteSpace:'pre-wrap', maxHeight:'32vh', overflow:'auto', marginTop:6, fontSize:12, color:colors.muted}}>
+          {s.before && <div><strong>图注：</strong>{s.before}</div>}
+          {s.after && <div style={{marginTop:s.before ? 6 : 0}}><strong>邻近正文：</strong>{s.after}</div>}
+        </div>
+      ) : (
+        <div style={{whiteSpace:'pre-wrap', maxHeight:'32vh', overflow:'auto', marginTop:6}}>
+          <span style={muted}>{s.before}</span><mark style={{background: colors.selected, color: colors.text}}>{s.quote}</mark><span style={muted}>{s.after}</span>
+        </div>
+      )}
     </details>}
   </div>
 }
@@ -159,11 +478,12 @@ export function RecordEvidence({library, id, cited}: {library: string; id: strin
 }
 
 function ResultCard({item, open}: {item: Entry; open(): void}) {
-  const text = item.quote || item.annotationComment || ''
+  const text = visualExcerpt(item)
+  const kindLabel = item.visual ? (visualModeLabels[item.visual.mode] ?? kinds[item.kind]) : kinds[item.kind]
   return <button type="button" className="zp-ev-result" onClick={open}>
     <span className="zp-ev-result-top" style={{...row,...muted}}>
       <span className="zp-ev-status" data-status={item.status}>{states[item.status]}</span>
-      {kinds[item.kind]}
+      {kindLabel}
       <span style={{marginLeft:'auto'}}>{new Date(item.updated).toLocaleDateString()}</span>
     </span>
     <strong className="zp-ev-title">{paperTitle(item.title)}</strong>
@@ -407,7 +727,7 @@ export function EvidencePanel({ library, initial, adopt, close, refresh = 0, sou
   async function run(work: () => Promise<void>) {
     lock(true)
     notify('')
-    try { if (await flush()) await work() } catch (e) { notify(message(e)) } finally { lock(false) }
+    try { if (await flush()) await work() } catch (e) { notify(message(e)); panel.current?.scrollTo({ top: 0, behavior: 'smooth' }) } finally { lock(false) }
   }
   function change(next: View, text = '') { set(next); notify(text) }
   function save() {

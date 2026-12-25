@@ -19,12 +19,17 @@ export function string(value: unknown, max = 200) {
 export function hash(value: string) { return createHash('sha256').update(value).digest('hex') }
 export type Args = Record<string, unknown>
 
-export async function openStore() {
+export async function researchRootDir() {
   const { dataDir } = await readZoteroPaths()
   // Allow an isolated research database for end-to-end tests in an authenticated DSH profile.
   const root = join(process.env.DSH_ZOTERO_RESEARCH_HOME || (process.env.DSH_HOME ?? join(homedir(), '.dsh')), 'storages', 'dsh-plugin-zotero',
     'research', hash(JSON.stringify([getSettings().zoteroBaseUrl, dataDir || join(homedir(), 'Zotero')])).slice(0, 24))
   await mkdir(root, { recursive: true, mode: 0o700 })
+  return root
+}
+
+export async function openStore() {
+  const root = await researchRootDir()
   const { DatabaseSync } = await import('node:sqlite')
   const file = join(root, 'research.sqlite')
   const db = new DatabaseSync(file)

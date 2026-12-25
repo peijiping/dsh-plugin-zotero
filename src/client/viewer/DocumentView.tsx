@@ -283,6 +283,7 @@ export function DocumentView({
             onSelect={shot.select}
             onCancel={shot.cancel}
             onConfirm={shot.confirm}
+            onVisualAction={shot.visualAction}
           />
         )}
       </div>

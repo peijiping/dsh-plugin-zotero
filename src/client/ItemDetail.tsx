@@ -34,7 +34,10 @@ import { bootstrapViewState, setInfoTab } from './viewStateStore'
 import { DocumentView } from './viewer/DocumentView'
 import { useShotController } from './viewer/shot/controller'
 import { buildShotMeta } from './viewer/shot/metadata'
-import type { CaptureAdapter, ShotMeta } from './viewer/shot/types'
+import type { CaptureAdapter, CaptureFrame, ClientRect, ShotMeta } from './viewer/shot/types'
+import { buildVisualAnchor, buildVisualContext, cropCleanSelectionPng } from './viewer/visual/context'
+import { VisualWorkbench, type PendingVisualRequest } from './viewer/visual/VisualWorkbench'
+import type { VisualMode } from '../research/visual/types'
 import { pickRenderer } from './viewer/registry'
 import {
   extensionOf,
@@ -297,6 +300,72 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
   /** 目录按钮按渲染器能力出现：PDF / 快照 / 笔记 / 全文共用左上角那一个浮层。 */
   const outlineAvailable = renderer.capabilities.outline
 
+  const [pendingVisual, setPendingVisual] = useState<PendingVisualRequest | null>(null)
+  const lastShotMetaRef = useRef<ShotMeta | null>(null)
+
+  const closeVisualWorkbench = useCallback((): void => {
+    setPendingVisual((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl)
+      return null
+    })
+  }, [])
+
+  useEffect(() => () => {
+    setPendingVisual((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl)
+      return null
+    })
+  }, [])
+
+  const handleVisualSelect = useCallback((
+    mode: Exclude<VisualMode, 'manual'>,
+    frame: CaptureFrame,
+    rect: ClientRect,
+  ): void => {
+    const library = libraryOfItem(detail.key)
+    const meta = buildShotMeta({
+      detail,
+      source,
+      outline: outlineItems,
+      frame,
+      rect,
+      typeLabel: itemTypeLabel(t, detail.itemType),
+    })
+    lastShotMetaRef.current = meta
+    void (async () => {
+      try {
+        const cropped = await cropCleanSelectionPng(frame, rect)
+        const anchor = buildVisualAnchor(
+          frame,
+          rect,
+          detail,
+          source,
+          library,
+          contentRef.current,
+          cropped.width,
+          cropped.height,
+        )
+        const context = buildVisualContext(frame, rect)
+        const previewUrl = URL.createObjectURL(cropped.blob)
+        setPendingVisual((prev) => {
+          if (prev) URL.revokeObjectURL(prev.previewUrl)
+          return {
+            mode,
+            pngBlob: cropped.blob,
+            imageBase64: cropped.base64,
+            previewUrl,
+            anchor,
+            context,
+            paperTitle: detail.title,
+            library,
+          }
+        })
+      } catch {
+        showToast(t('shot.captureFailed'))
+      }
+    })()
+  }, [detail, source, outlineItems, t])
+
   /** 截图状态机：能力来自渲染器，位图统一交给 shot/ 的 adapter 合成。 */
   const shot = useShotController({
     t,
@@ -313,6 +382,7 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
     }),
     watermark: (meta) => shotWatermark(t, meta),
     insert: (png, meta) => onInsertShot?.(png, meta) ?? 'no-conversation',
+    onVisualSelect: handleVisualSelect,
   })
   /** 启动前显式清场：两个浮层盖在同一块位置，定格图里不该出现它们。 */
   const startScreenshot = useCallback((): void => {
@@ -591,6 +661,20 @@ export function ItemDetail({ t, detail, evidence: externalEvidence, onInsertItem
         relatedClaim={relatedClaim}
         onClearRelatedClaim={() => setRelatedClaim(undefined)}
       />
+      {pendingVisual && (
+        <VisualWorkbench
+          t={t}
+          request={pendingVisual}
+          onClose={closeVisualWorkbench}
+          onAskInChat={(pngBlob) => {
+            if (lastShotMetaRef.current && onInsertShot) {
+              const outcome = onInsertShot(pngBlob, lastShotMetaRef.current)
+              if (outcome === 'inserted') showToast(t('toast.inserted'))
+              else if (outcome === 'model-no-image') showToast(t('shot.modelNoImage'))
+            }
+          }}
+        />
+      )}
     </div></NoteAnnotationProvider>
     </EvidenceReader>
     </RelatedReaderProvider>

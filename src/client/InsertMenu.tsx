@@ -365,6 +365,7 @@ export function InsertMenu({
           <MenuItem
             icon={<ShotIcon />}
             label={t('action.screenshot')}
+            hint={screenshotAvailable ? t('insert.menu.shotHint') : undefined}
             tip={screenshotAvailable ? t('insert.tip.shot') : screenshotReason}
             disabled={!screenshotAvailable}
             onTip={showTip}

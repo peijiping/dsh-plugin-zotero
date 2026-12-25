@@ -202,7 +202,7 @@ export async function searchKnowledge(s: Store, a: Args, session: string, signal
       ...result,
       library: s.library,
       total: tag ? (result.counts.find((v) => v.name === tag)?.count ?? 0) : result.total,
-      items: result.items.map(({ id, title, versionNumber: rev, kind, status, quote, paperKey, tags, field }) => ({
+      items: result.items.map(({ id, title, versionNumber: rev, kind, status, quote, paperKey, tags, field, visual }) => ({
         id,
         rev,
         versionNumber: rev,
@@ -213,6 +213,7 @@ export async function searchKnowledge(s: Store, a: Args, session: string, signal
         paperKey,
         tags,
         field,
+        ...(visual ? { visualMode: visual.mode, imageSha256: visual.imageSha256 } : {}),
         url: link(s.library, id, { kind: 'evidence' }),
       })),
     }
@@ -297,6 +298,21 @@ export function readKnowledge(s: Store, a: Args, cache: ReadCache = {}) {
         ? { personalJudgment: e.judgment, comment: e.annotationComment, purpose: e.purpose }
         : {}),
       ...(a.history ? { usages: s.usages(id), versions: s.history(id).map((x) => x.versionNumber) } : {}),
+      ...(e.visual
+        ? {
+            visual: {
+              visualId: e.visual.visualId,
+              mode: e.visual.mode,
+              imageSha256: e.visual.imageSha256,
+              caption: e.visual.caption,
+              anchor: e.visual.anchor,
+              structured: e.visual.structured,
+              ...(e.visual.structured.kind === 'chart' && e.visual.structured.estimatedValues.length > 0
+                ? { estimateWarning: '包含由图形目测估读的数值（estimatedValues），禁止作为已报告精确数值引用或写入数值列' }
+                : {}),
+            },
+          }
+        : {}),
       url: link(s.library, id, { kind: 'evidence' }),
     }
   }

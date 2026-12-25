@@ -1,0 +1,2127 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Zotero · P1-03 图表、公式解读与扫描件识别 · 交互原型</title>
+  <style>
+    :root {
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --subtle: #f7f8fa;
+      --hover: #f0f3f8;
+      --selected: #eef3fc;
+      --selected-border: #b9cbed;
+      --border: #dce2ea;
+      --divider: #e7ebf0;
+      --text: #1f2937;
+      --muted: #647084;
+      --accent: #4268bc;
+      --accent-hover: #3556a3;
+      --green: #237a4b;
+      --green-bg: rgba(47, 158, 99, 0.12);
+      --amber: #b45309;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(217, 119, 6, 0.45);
+      --red: #b91c1c;
+      --red-bg: rgba(220, 38, 38, 0.12);
+      --purple: #6f45bd;
+      --purple-bg: rgba(138, 99, 232, 0.12);
+      --paper-bg: #ffffff;
+      --paper-shadow: 0 6px 24px rgba(31, 41, 55, 0.10);
+      --shadow: 0 10px 28px rgba(38, 52, 75, 0.14);
+    }
+
+    [data-theme="dark"] {
+      --bg: #141a24;
+      --surface: #1c2432;
+      --subtle: #242f40;
+      --hover: #2a374c;
+      --selected: #283954;
+      --selected-border: #5573a8;
+      --border: #3a475e;
+      --divider: #2f3b50;
+      --text: #e6ecf5;
+      --muted: #9aa8be;
+      --accent: #7da2ee;
+      --accent-hover: #9bb8f3;
+      --green: #79d3a1;
+      --green-bg: rgba(47, 158, 99, 0.22);
+      --amber: #f4b760;
+      --amber-bg: rgba(245, 158, 11, 0.20);
+      --amber-border: rgba(245, 158, 11, 0.55);
+      --red: #fca5a5;
+      --red-bg: rgba(239, 68, 68, 0.22);
+      --purple: #c9a9ff;
+      --purple-bg: rgba(138, 99, 232, 0.24);
+      --paper-bg: #fcfcfd;
+      --paper-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.5;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .brand-dot {
+      width: 4px;
+      height: 16px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      background: var(--selected);
+      color: var(--accent);
+      border: 1px solid var(--selected-border);
+    }
+    .badge.amber { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
+    .badge.green { background: var(--green-bg); color: var(--green); border-color: transparent; }
+    .badge.red { background: var(--red-bg); color: var(--red); border-color: transparent; }
+    .badge.purple { background: var(--purple-bg); color: var(--purple); border-color: transparent; }
+
+    .scenario-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .tab-btn:hover { background: var(--hover); }
+    .tab-btn.active {
+      background: var(--selected);
+      border-color: var(--selected-border);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s, opacity 0.14s;
+    }
+    .btn:hover:not(:disabled) { background: var(--hover); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn.primary {
+      background: #4268bc;
+      border-color: #4268bc;
+      color: #ffffff;
+    }
+    .btn.primary:hover:not(:disabled) { background: #3556a3; }
+    .btn.active-soft {
+      background: var(--selected);
+      border-color: var(--selected-border);
+      color: var(--accent);
+    }
+    .btn.danger {
+      background: var(--red-bg);
+      border-color: rgba(220, 38, 38, 0.35);
+      color: var(--red);
+    }
+    .btn.sm { padding: 3px 8px; font-size: 11.5px; }
+
+    select.select {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      font-size: 12px;
+      font-family: var(--font);
+      cursor: pointer;
+    }
+
+    /* Main split workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(420px, 1.08fr) minmax(420px, 1fr);
+      flex: 1;
+      min-height: 0;
+    }
+
+    /* Left Pane: PDF Viewer */
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+    .pane-left {
+      border-right: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .pane-right {
+      background: var(--surface);
+    }
+
+    .viewer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--divider);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .viewer-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 290px;
+    }
+    .viewer-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill-info {
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--subtle);
+      border: 1px solid var(--divider);
+    }
+
+    .scan-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 12px;
+      background: var(--amber-bg);
+      border-bottom: 1px solid var(--amber-border);
+      color: var(--amber);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .pdf-stage-wrap {
+      position: relative;
+      flex: 1;
+      overflow: auto;
+      padding: 18px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .pdf-page-shell {
+      position: relative;
+      transform-origin: top center;
+      transition: transform 0.22s ease;
+    }
+
+    .pdf-page {
+      position: relative;
+      width: 590px;
+      min-height: 740px;
+      background: var(--paper-bg);
+      color: #18202c;
+      border: 1px solid #d5dce6;
+      box-shadow: var(--paper-shadow);
+      padding: 28px 30px;
+      font-family: Georgia, "Times New Roman", "Songti SC", serif;
+      font-size: 11.5px;
+      line-height: 1.52;
+      user-select: text;
+    }
+    .pdf-page.scanned {
+      background: #f6f1e3;
+      color: #2f2a22;
+      user-select: none;
+      filter: contrast(0.95);
+    }
+    .pdf-page.scanned::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(70, 56, 36, 0.08) 1px, transparent 0);
+      background-size: 7px 7px;
+      opacity: 0.6;
+    }
+    .pdf-header-line {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font);
+      font-size: 10px;
+      color: #6b7280;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 5px;
+      margin-bottom: 14px;
+    }
+    .pdf-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    .pdf-h2 {
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 700;
+      color: #111827;
+      margin: 0 0 6px 0;
+    }
+    .pdf-p {
+      margin: 0 0 9px 0;
+      text-align: justify;
+    }
+
+    /* Realistic Academic Table inside PDF */
+    .paper-table-box {
+      position: relative;
+      margin: 12px 0;
+      padding: 8px 10px;
+      border-radius: 4px;
+      border: 1px dashed transparent;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .paper-caption {
+      font-family: var(--font);
+      font-size: 10.5px;
+      color: #1f2937;
+      margin-bottom: 6px;
+    }
+    .paper-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font);
+      font-size: 10.5px;
+    }
+    .paper-table th, .paper-table td {
+      padding: 4px 6px;
+      text-align: right;
+      border-bottom: 1px solid #e5e7eb;
+      position: relative;
+    }
+    .paper-table th:first-child, .paper-table td:first-child { text-align: left; }
+    .paper-table thead tr:first-child th {
+      border-top: 1.5px solid #111827;
+      font-weight: 600;
+      text-align: center;
+      background: #f9fafb;
+    }
+    .paper-table thead tr:last-child th {
+      border-bottom: 1.2px solid #111827;
+      font-weight: 600;
+    }
+    .paper-table tbody tr:last-child td {
+      border-bottom: 1.5px solid #111827;
+    }
+    .paper-footnote {
+      font-family: var(--font);
+      font-size: 9.5px;
+      color: #4b5563;
+      margin-top: 5px;
+    }
+
+    /* Target Highlight Overlay on PDF (persisted anchor / jump-back) */
+    .pdf-anchor-box {
+      position: absolute;
+      border: 2px solid #4268bc;
+      background: rgba(66, 104, 188, 0.10);
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 8;
+      display: none;
+    }
+    .pdf-anchor-box.visible { display: block; }
+    .pdf-anchor-box.pulse {
+      animation: anchorPulse 0.9s ease 2;
+    }
+    @keyframes anchorPulse {
+      0% { box-shadow: 0 0 0 0 rgba(66, 104, 188, 0.65); }
+      70% { box-shadow: 0 0 0 12px rgba(66, 104, 188, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(66, 104, 188, 0); }
+    }
+    .pdf-anchor-tag {
+      position: absolute;
+      top: -20px;
+      left: -2px;
+      background: #4268bc;
+      color: #fff;
+      font-family: var(--font);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px 4px 0 0;
+      white-space: nowrap;
+    }
+    .pdf-cell-focus {
+      position: absolute;
+      border: 2px solid #d97706;
+      background: rgba(245, 158, 11, 0.25);
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 9;
+      display: none;
+    }
+    .pdf-cell-focus.visible { display: block; }
+
+    /* Screenshot Freeze Overlay (mimics ScreenshotOverlay.tsx) */
+    .shot-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      cursor: crosshair;
+      display: none;
+    }
+    .shot-overlay.active { display: block; }
+    .shot-dim {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.44);
+    }
+    .shot-hint {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow);
+      z-index: 45;
+      white-space: nowrap;
+    }
+    .shot-cut {
+      position: absolute;
+      border: 2px solid #4268bc;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.46);
+      background: transparent;
+      pointer-events: none;
+      z-index: 42;
+    }
+    .shot-bar {
+      position: absolute;
+      z-index: 46;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      flex-wrap: wrap;
+      max-width: 560px;
+    }
+    .shot-bar-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--divider);
+      margin: 0 2px;
+    }
+    .shot-rec-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4268bc;
+      display: inline-block;
+    }
+
+    /* Right Pane: Visual Workbench */
+    .wb-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .wb-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .wb-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--divider);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .card {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 12px;
+    }
+    .card.white { background: var(--surface); }
+    .card.amber { background: var(--amber-bg); border-color: var(--amber-border); }
+    .card.red { background: var(--red-bg); border-color: rgba(220, 38, 38, 0.35); }
+    .card.green { background: var(--green-bg); border-color: rgba(47, 158, 99, 0.35); }
+    .card-title {
+      font-weight: 600;
+      font-size: 12.5px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .mono { font-family: var(--mono); font-size: 11px; }
+
+    /* Crop Preview with Interactive BBox */
+    .crop-preview {
+      position: relative;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      overflow: hidden;
+      color: #18202c;
+    }
+    .crop-mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+    }
+    .crop-mini-table th, .crop-mini-table td {
+      padding: 4px 6px;
+      border: 1px solid #e5e7eb;
+      text-align: right;
+      cursor: pointer;
+      transition: background 0.12s, outline 0.12s;
+    }
+    .crop-mini-table th:first-child, .crop-mini-table td:first-child { text-align: left; }
+    .crop-mini-table th { background: #f3f4f6; text-align: center; font-weight: 600; }
+    .crop-mini-table td.hl-active {
+      background: rgba(66, 104, 188, 0.20) !important;
+      outline: 2px solid #4268bc;
+      outline-offset: -2px;
+      font-weight: 700;
+    }
+    .crop-mini-table td.hl-suspect {
+      background: rgba(245, 158, 11, 0.16);
+      outline: 1.5px dashed #d97706;
+      outline-offset: -2px;
+    }
+
+    /* Editable Structured Table */
+    .edit-table-wrap { overflow-x: auto; }
+    .edit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .edit-table th, .edit-table td {
+      border: 1px solid var(--divider);
+      padding: 5px 7px;
+      vertical-align: middle;
+    }
+    .edit-table th {
+      background: var(--subtle);
+      font-weight: 600;
+      text-align: center;
+      font-size: 11.5px;
+    }
+    .edit-table td.cell-interactive { cursor: pointer; position: relative; }
+    .edit-table td.cell-active {
+      background: var(--selected);
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .edit-table td.cell-suspect {
+      background: var(--amber-bg);
+    }
+    .cell-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 12px;
+      padding: 1px 2px;
+      outline: none;
+    }
+    .suspect-tip {
+      display: block;
+      font-size: 10.5px;
+      color: var(--amber);
+      margin-top: 2px;
+    }
+
+    /* Formula & Chart Styling */
+    .formula-box {
+      background: #f8fafc;
+      color: #111827;
+      border: 1px solid #dbe2ec;
+      border-radius: 6px;
+      padding: 14px 16px;
+      text-align: center;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 18px;
+      letter-spacing: 0.3px;
+    }
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      vertical-align: middle;
+      text-align: center;
+      margin: 0 4px;
+      font-size: 15px;
+    }
+    .frac .num { border-bottom: 1.5px solid #111827; padding: 0 5px 2px; }
+    .frac .den { padding: 2px 5px 0; }
+
+    .value-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      background: var(--surface);
+      border: 1px solid var(--divider);
+      border-radius: 6px;
+      margin-top: 6px;
+    }
+
+    .ocr-uncertain {
+      display: inline-block;
+      padding: 0 4px;
+      border-radius: 3px;
+      background: var(--amber-bg);
+      border: 1px dashed var(--amber-border);
+      color: var(--amber);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ocr-uncertain.resolved {
+      background: var(--green-bg);
+      border-color: transparent;
+      color: var(--green);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    /* Drawer / Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(820px, 96vw);
+      max-height: 86vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-foot {
+      padding: 10px 16px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .matrix-link {
+      color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      background: #1f2937;
+      color: #ffffff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* DSH Chat Draft Bar */
+    .chat-draft-bar {
+      display: none;
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: 410px;
+      background: var(--surface);
+      border: 1px solid var(--selected-border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      z-index: 70;
+      overflow: hidden;
+    }
+    .chat-draft-bar.open { display: block; }
+    .chat-draft-head {
+      padding: 8px 12px;
+      background: var(--selected);
+      border-bottom: 1px solid var(--selected-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .chat-draft-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--selected);
+      border: 1px solid var(--selected-border);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; overflow-y: auto; }
+      html, body { overflow: auto; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>AI Zotero · P1-03 交互原型</span>
+      <span class="badge">图表 · 公式 · 扫描件</span>
+    </div>
+
+    <div class="scenario-tabs" id="scenarioTabs">
+      <button class="tab-btn active" data-scene="table">S1 实验结果表（提表与跨页）</button>
+      <button class="tab-btn" data-scene="chart">S2 对数曲线图（估读隔离）</button>
+      <button class="tab-btn" data-scene="formula">S3 数学公式（符号与举例）</button>
+      <button class="tab-btn" data-scene="scan">S4 1995 扫描件（OCR 独立层）</button>
+    </div>
+
+    <div class="topbar-controls">
+      <label style="font-size:11.5px;color:var(--muted);">外发策略:</label>
+      <select class="select" id="consentSelect" title="模拟设置项 visualExternalConsent">
+        <option value="ask">每次确认外发 (ask)</option>
+        <option value="never">禁止远程外发 (never)</option>
+        <option value="local">仅本机 OCR 引擎 (127.0.0.1)</option>
+      </select>
+      <button class="btn active-soft" id="openMatrixBtn">
+        证据矩阵 (<span id="matrixCount">2</span>)
+      </button>
+      <button class="btn" id="themeBtn" title="切换浅色/深色主题">深色</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Pane: Zotero PDF Viewer -->
+    <section class="pane pane-left">
+      <div class="viewer-toolbar">
+        <div class="viewer-title" id="viewerTitle">Zhang et al. (2025) · Multimodal LLM for Chest CT</div>
+        <div class="viewer-actions">
+          <span class="pill-info" id="pageIndicator">P8 / 14</span>
+          <button class="btn sm" id="zoomOutBtn" title="缩小">−</button>
+          <span class="pill-info" id="zoomLabel">100%</span>
+          <button class="btn sm" id="zoomInBtn" title="放大">+</button>
+          <button class="btn sm" id="rotateBtn" title="旋转 90° 验证坐标锚点重绘">旋转 0°</button>
+          <button class="btn sm primary" id="startShotBtn">定格框选</button>
+        </div>
+      </div>
+
+      <div class="scan-banner" id="scanBanner" style="display:none;">
+        <span>检测到当前页为<strong>扫描图像（无可用文本层）</strong>。可框选局部识别文字/翻译/提表，结果存为独立 OCR 来源，不覆盖 Zotero 索引。</span>
+        <button class="btn sm" id="bannerShotBtn">框选识别</button>
+      </div>
+
+      <div class="pdf-stage-wrap" id="pdfStageWrap">
+        <div class="pdf-page-shell" id="pdfPageShell">
+          <div class="pdf-page" id="pdfPage">
+            <!-- Rendered dynamically per scenario -->
+          </div>
+          <!-- Persisted Visual Anchor Highlight (rotates & zooms with page!) -->
+          <div class="pdf-anchor-box" id="pdfAnchorBox">
+            <span class="pdf-anchor-tag" id="pdfAnchorTag">视觉证据 · P8 Table 3</span>
+          </div>
+          <div class="pdf-cell-focus" id="pdfCellFocus"></div>
+        </div>
+
+        <!-- Freeze Screenshot Overlay -->
+        <div class="shot-overlay" id="shotOverlay">
+          <div class="shot-dim" id="shotDim"></div>
+          <div class="shot-hint" id="shotHint">
+            <span>在页面上拖拽框选图表、公式或扫描段落（Esc 取消）</span>
+            <button class="btn sm primary" id="quickSelectBtn">一键框选示例区域</button>
+            <button class="btn sm" id="cancelShotTopBtn">取消</button>
+          </div>
+          <div class="shot-cut" id="shotCut" style="display:none;"></div>
+          <div class="shot-bar" id="shotBar" style="display:none;">
+            <button class="btn sm" data-action="chart">解读图表</button>
+            <button class="btn sm" data-action="table">提取表格</button>
+            <button class="btn sm" data-action="formula">解释公式</button>
+            <button class="btn sm" data-action="ocr">识别文字</button>
+            <span class="shot-bar-sep"></span>
+            <button class="btn sm" data-action="chat">加入对话</button>
+            <button class="btn sm" data-action="cancel">取消</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Pane: P1-03 Visual Workbench -->
+    <section class="pane pane-right">
+      <div class="wb-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong style="font-size:13.5px;">P1-03 视觉核对工作台</strong>
+          <span class="badge" id="wbModeBadge">就绪</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="mono" style="color:var(--muted);" id="wbAnchorMeta">attachmentKey: 8X4K9P2M</span>
+        </div>
+      </div>
+
+      <div class="wb-body" id="wbBody">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <div class="wb-footer" id="wbFooter">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Evidence Matrix Modal (Jump-Back Demo) -->
+<div class="modal-backdrop" id="matrixModal">
+  <div class="modal">
+    <div class="modal-head">
+      <span>我的知识库 · 证据矩阵（多模态大模型肺结节诊断性能对比）</span>
+      <button class="btn sm" id="closeMatrixBtn">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="card" style="font-size:12px;">
+        点击带 <strong>📊 视觉证据</strong> 标识的数值或来源，可直接关闭弹窗并<strong>回跳到 PDF 原页、按当前缩放/旋转重绘原表选区并高亮对应单元格</strong>。
+      </div>
+      <div class="edit-table-wrap">
+        <table class="edit-table" id="matrixTable">
+          <thead>
+            <tr>
+              <th>论文</th>
+              <th>模型</th>
+              <th>外部准确率 (%)</th>
+              <th>外部敏感度 (%)</th>
+              <th>AUC</th>
+              <th>来源与原图回跳</th>
+            </tr>
+          </thead>
+          <tbody id="matrixTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="closeMatrixBtn2">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cross-page Table Merge Modal -->
+<div class="modal-backdrop" id="mergeModal">
+  <div class="modal">
+    <div class="modal-head">
+      <span>跨页续表合并 · 表头一致性校验（P8 → P9）</span>
+      <button class="btn sm" id="closeMergeBtn">关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="card green">
+        <div class="card-title">表头结构比对通过（5/5 列匹配） <span class="badge green">可安全合并</span></div>
+        <div style="font-size:12px;">
+          检测到第 9 页续表标题为 <code>Table 3 (continued). External Cohort B (Hospital C, n=420)</code>，列数与扁平列路径与第 8 页完全一致。合并后将保留每行真实页码（P9），点数字回跳时直接定位至第 9 页。
+        </div>
+      </div>
+      <table class="edit-table">
+        <thead>
+          <tr>
+            <th>列序</th>
+            <th>主页表头（P8）</th>
+            <th>续页表头（P9）</th>
+            <th>一致性</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td>Model</td><td>Model</td><td><span class="badge green">一致</span></td></tr>
+          <tr><td>2</td><td>External / Accuracy (%)</td><td>External / Accuracy (%)</td><td><span class="badge green">一致</span></td></tr>
+          <tr><td>3</td><td>External / Sensitivity (%)</td><td>External / Sensitivity (%)</td><td><span class="badge green">一致</span></td></tr>
+          <tr><td>4</td><td>External / Specificity (%)</td><td>External / Specificity (%)</td><td><span class="badge green">一致</span></td></tr>
+          <tr><td>5</td><td>External / AUC</td><td>External / AUC</td><td><span class="badge green">一致</span></td></tr>
+        </tbody>
+      </table>
+      <div class="card">
+        <div class="card-title">将追加的续页行预览（来源 P9）</div>
+        <table class="edit-table">
+          <tbody>
+            <tr><td><strong>Proposed (Hospital C)</strong></td><td>91.8%</td><td>93.1%</td><td>89.6%</td><td>0.94</td></tr>
+            <tr><td><strong>ViT-Base (Hospital C)</strong></td><td>86.4%</td><td>83.9%</td><td>88.8%</td><td>0.90</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="cancelMergeBtn">取消</button>
+      <button class="btn primary" id="confirmMergeBtn">确认表头一致并合并</button>
+    </div>
+  </div>
+</div>
+
+<!-- DSH Chat Draft Preview -->
+<div class="chat-draft-bar" id="chatDraftBar">
+  <div class="chat-draft-head">
+    <span>DSH 对话草稿（已插入图文上下文）</span>
+    <button class="btn sm" id="closeChatDraftBtn">关闭</button>
+  </div>
+  <div class="chat-draft-body">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span class="chip" id="chatDraftChip">🖼 Zhang2025 · P8 Table 3</span>
+      <span class="badge">PNG 48KB · 内联附件</span>
+    </div>
+    <textarea id="chatDraftInput" rows="3" style="width:100%;border:1px solid var(--border);border-radius:6px;padding:6px 8px;background:var(--subtle);color:var(--text);font-family:var(--font);font-size:12px;"></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:6px;">
+      <button class="btn sm" id="closeChatDraftBtn2">收起</button>
+      <button class="btn sm primary" id="sendChatDraftBtn">模拟发送给助教</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+(() => {
+  // ---------------- State ----------------
+  const state = {
+    scene: 'table', // 'table' | 'chart' | 'formula' | 'scan'
+    theme: 'light',
+    consentPolicy: 'ask', // 'ask' | 'never' | 'local'
+    zoom: 1,
+    rotation: 0,
+    shotActive: false,
+    shotRect: null,
+    wbStage: 'result', // 'idle' | 'consent' | 'result'
+    pendingAction: 'table',
+    includeCaption: true,
+    includeContext: true,
+    activeCell: 'r2c1', // table cell linkage
+    onlySuspects: false,
+    mergedPage9: false,
+    formulaExampleOpen: false,
+    formulaDerivOpen: false,
+    scanView: 'compare', // 'compare' | 'ocr' | 'translate'
+    scanDigitResolved: false,
+    estimateBlockedMsg: false,
+    tableRows: [
+      { id: 'r0', page: 8, model: 'ResNet-50', acc: '85.2', sens: '82.3', spec: '88.1', auc: '0.89', suspects: {} },
+      { id: 'r1', page: 8, model: 'ViT-Base', acc: '87.6', sens: '85.1', spec: '90.2', auc: '0.91', suspects: { spec: '小数点对比度较低，请核对原图' } },
+      { id: 'r2', page: 8, model: 'Proposed (MM-LLM)†', acc: '92.3', sens: '94.5±1.2', spec: '90.1', auc: '0.95', suspects: { sens: '含区间 ±1.2，已保留原值；未见 p 值' } },
+      { id: 'r3', page: 8, model: 'Ablation w/o EHR', acc: '', sens: '89.4', spec: '89.8', auc: '0.92', suspects: { acc: '原图墨迹模糊无法辨认，保留空缺（不填 0）' } }
+    ],
+    matrixRows: [
+      { paper: 'Li et al. (2024)', model: 'ResNet-50', acc: '85.2%', sens: '82.3%', auc: '0.89', source: 'P6 Table 2', visual: false },
+      { paper: 'Chen et al. (2024)', model: 'ViT-Base', acc: '87.6%', sens: '85.1%', auc: '0.91', source: 'P9 Table 4', visual: false }
+    ]
+  };
+
+  const SCENE_META = {
+    table: {
+      title: 'Zhang et al. (2025) · Multimodal LLM for Chest CT',
+      pageText: 'P8 / 14',
+      attachmentKey: '8X4K9P2M',
+      recommended: 'table',
+      anchorTag: '视觉证据 · P8 Table 3',
+      caption: 'Table 3. Diagnostic performance on external validation cohort (Hospital B, n=1,200). † indicates proposed multimodal fusion.',
+      context: 'As shown in Table 3, our proposed multimodal model improves sensitivity by 9.4 percentage points over ViT-Base on the external hospital cohort, while specificity remains comparable (90.1% vs. 90.2%). Statistical significance testing was not reported for subgroup comparisons.',
+      defaultRect: { left: 26, top: 175, width: 538, height: 245 },
+      anchorPos: { left: 26, top: 175, width: 538, height: 245 }
+    },
+    chart: {
+      title: 'Wang et al. (2025) · Scaling Laws in Medical Vision-Language Models',
+      pageText: 'P11 / 16',
+      attachmentKey: '5M9Q2T7N',
+      recommended: 'chart',
+      anchorTag: '视觉证据 · P11 Fig. 4 (Log-scale)',
+      caption: 'Fig. 4. External AUC versus training sample size (log10 scale) across three architectures.',
+      context: 'Figure 4 illustrates that model performance grows nearly linearly on a logarithmic sample scale. At 10^4 cases, the proposed model reaches a reported peak AUC of 0.95, whereas traditional CNN plateaus earlier.',
+      defaultRect: { left: 32, top: 148, width: 526, height: 270 },
+      anchorPos: { left: 32, top: 148, width: 526, height: 270 }
+    },
+    formula: {
+      title: 'Liu et al. (2025) · Imbalanced Clinical Classification Metrics',
+      pageText: 'P4 / 12',
+      attachmentKey: '3P7R8W4K',
+      recommended: 'formula',
+      anchorTag: '视觉证据 · P4 Eq. (3)',
+      caption: 'Equation (3): Harmonic F1-score for imbalanced positive nodule screening.',
+      context: 'In Section 2.3 (Methods), Precision denotes the proportion of true positive patients among all predicted positives, and Recall denotes the fraction of actual diseased patients detected by the classifier. Because screening cohorts are imbalanced, we adopt Eq. (3) as the primary metric.',
+      defaultRect: { left: 46, top: 214, width: 498, height: 112 },
+      anchorPos: { left: 46, top: 214, width: 498, height: 112 }
+    },
+    scan: {
+      title: 'Keller et al. (1995) · Computer-Aided Nodule Detection [Scanned PDF]',
+      pageText: 'P3 / 9 (扫描页)',
+      attachmentKey: '9H2V6C1D',
+      recommended: 'ocr',
+      anchorTag: 'OCR 区域证据 · P3 扫描段落',
+      caption: '（无文本层，自动检测为 1995 年扫描件）',
+      context: '（无可用 PDF 文本层，已跳过纯文本提取）',
+      defaultRect: { left: 38, top: 162, width: 514, height: 215 },
+      anchorPos: { left: 38, top: 162, width: 514, height: 215 }
+    }
+  };
+
+  // ---------------- DOM Refs ----------------
+  const $ = (id) => document.getElementById(id);
+  const pdfPage = $('pdfPage');
+  const pdfPageShell = $('pdfPageShell');
+  const pdfAnchorBox = $('pdfAnchorBox');
+  const pdfAnchorTag = $('pdfAnchorTag');
+  const pdfCellFocus = $('pdfCellFocus');
+  const shotOverlay = $('shotOverlay');
+  const shotDim = $('shotDim');
+  const shotHint = $('shotHint');
+  const shotCut = $('shotCut');
+  const shotBar = $('shotBar');
+  const wbBody = $('wbBody');
+  const wbFooter = $('wbFooter');
+  const wbModeBadge = $('wbModeBadge');
+  const wbAnchorMeta = $('wbAnchorMeta');
+
+  // ---------------- Toast ----------------
+  function toast(msg, actionLabel, onAction) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = `<span>${msg}</span>`;
+    if (actionLabel && onAction) {
+      const btn = document.createElement('button');
+      btn.className = 'btn sm primary';
+      btn.textContent = actionLabel;
+      btn.onclick = () => { onAction(); el.remove(); };
+      el.appendChild(btn);
+    }
+    $('toastWrap').appendChild(el);
+    setTimeout(() => el.remove(), 3600);
+  }
+
+  // ---------------- Render PDF Page ----------------
+  function renderPdfPage() {
+    const meta = SCENE_META[state.scene];
+    $('viewerTitle').textContent = meta.title;
+    $('pageIndicator').textContent = meta.pageText;
+    $('scanBanner').style.display = state.scene === 'scan' ? 'flex' : 'none';
+    pdfPage.className = state.scene === 'scan' ? 'pdf-page scanned' : 'pdf-page';
+
+    if (state.scene === 'table') {
+      pdfPage.innerHTML = `
+        <div class="pdf-header-line"><span>Medical Image Analysis · Vol. 98 (2025)</span><span>Page 8</span></div>
+        <div class="pdf-two-col">
+          <div>
+            <div class="pdf-h2">3.2 External Cohort Evaluation</div>
+            <p class="pdf-p">To verify cross-hospital generalization, we evaluated all baselines on an independent cohort from Hospital B (n = 1,200 chest CT scans acquired on different scanners).</p>
+            <p class="pdf-p">As shown in <strong>Table 3</strong>, our proposed multimodal model improves sensitivity by 9.4 percentage points over ViT-Base, while specificity remains comparable (90.1% vs. 90.2%).</p>
+          </div>
+          <div>
+            <div class="pdf-h2">3.3 Ablation Analysis</div>
+            <p class="pdf-p">Removing electronic health record (EHR) context leads to a noticeable drop in sensitivity on atypical nodules. Subgroup statistical significance testing (p-values) was not conducted in this table.</p>
+            <p class="pdf-p">Additional validation on Hospital C (n = 420) is reported in Table 3 (continued) on Page 9.</p>
+          </div>
+        </div>
+
+        <div class="paper-table-box" id="paperTable3">
+          <div class="paper-caption"><strong>Table 3.</strong> Diagnostic performance on external validation cohort (Hospital B, n = 1,200).</div>
+          <table class="paper-table">
+            <thead>
+              <tr>
+                <th rowspan="2" style="text-align:left;">Model</th>
+                <th colspan="4">External Validation Cohort (Hospital B)</th>
+              </tr>
+              <tr>
+                <th>Accuracy (%)</th>
+                <th>Sensitivity (%)</th>
+                <th>Specificity (%)</th>
+                <th>AUC</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>ResNet-50</td><td>85.2</td><td>82.3</td><td>88.1</td><td>0.89</td></tr>
+              <tr><td>ViT-Base</td><td>87.6</td><td>85.1</td><td style="color:#6b7280;">90.2</td><td>0.91</td></tr>
+              <tr><td><strong>Proposed (MM-LLM)†</strong></td><td><strong>92.3</strong></td><td><strong>94.5±1.2</strong></td><td>90.1</td><td><strong>0.95</strong></td></tr>
+              <tr><td>Ablation w/o EHR</td><td style="filter:blur(1.4px);color:#6b7280;">89.?</td><td>89.4</td><td>89.8</td><td>0.92</td></tr>
+            </tbody>
+          </table>
+          <div class="paper-footnote">† Proposed multimodal fusion with clinical history. Note: p-values not reported. Bold indicates highest point estimate.</div>
+        </div>
+
+        <div class="pdf-two-col" style="margin-top:12px;">
+          <div>
+            <p class="pdf-p">The gain in sensitivity primarily arises from reduced false negatives among sub-solid ground-glass nodules where prior clinical history disambiguates inflammatory lesions.</p>
+          </div>
+          <div>
+            <p class="pdf-p">Failure cases mostly occurred when structured EHR summaries contained incomplete smoking history or conflicting symptom onset dates.</p>
+          </div>
+        </div>
+      `;
+    } else if (state.scene === 'chart') {
+      pdfPage.innerHTML = `
+        <div class="pdf-header-line"><span>Nature Digital Medicine · 2025</span><span>Page 11</span></div>
+        <div class="pdf-h2">4.1 Data Scaling Behavior on External Hospitals</div>
+        <p class="pdf-p">Figure 4 illustrates that model performance grows nearly linearly on a <strong>logarithmic sample scale (log10)</strong>. At 10⁴ training cases, the proposed model reaches a reported peak AUC of <strong>0.95</strong>, whereas traditional CNN plateaus earlier.</p>
+
+        <div class="paper-table-box" style="background:#ffffff;border:1px solid #e5e7eb;padding:12px;">
+          <svg viewBox="0 0 500 205" style="width:100%;height:auto;display:block;">
+            <!-- Grid -->
+            <line x1="58" y1="20" x2="58" y2="165" stroke="#1f2937" stroke-width="1.3"/>
+            <line x1="58" y1="165" x2="465" y2="165" stroke="#1f2937" stroke-width="1.3"/>
+            <g stroke="#e5e7eb" stroke-dasharray="3,3">
+              <line x1="58" y1="130" x2="465" y2="130"/>
+              <line x1="58" y1="95" x2="465" y2="95"/>
+              <line x1="58" y1="60" x2="465" y2="60"/>
+              <line x1="58" y1="25" x2="465" y2="25"/>
+              <line x1="185" y1="20" x2="185" y2="165"/>
+              <line x1="315" y1="20" x2="315" y2="165"/>
+              <line x1="445" y1="20" x2="445" y2="165"/>
+            </g>
+            <!-- Y labels -->
+            <g font-family="sans-serif" font-size="10" fill="#4b5563" text-anchor="end">
+              <text x="50" y="168">0.70</text>
+              <text x="50" y="133">0.80</text>
+              <text x="50" y="98">0.85</text>
+              <text x="50" y="63">0.90</text>
+              <text x="50" y="28">0.95</text>
+            </g>
+            <text x="16" y="98" font-family="sans-serif" font-size="10.5" fill="#111827" transform="rotate(-90 16 98)" text-anchor="middle">External AUC</text>
+            <!-- X labels (Log scale!) -->
+            <g font-family="sans-serif" font-size="10" fill="#4b5563" text-anchor="middle">
+              <text x="58" y="180">10¹</text>
+              <text x="185" y="180">10²</text>
+              <text x="315" y="180">10³</text>
+              <text x="445" y="180">10⁴</text>
+            </g>
+            <text x="260" y="198" font-family="sans-serif" font-size="10.5" fill="#111827" text-anchor="middle">Training Samples (Log10 Scale)</text>
+            <!-- Curves -->
+            <polyline fill="none" stroke="#9ca3af" stroke-width="2" stroke-dasharray="5,3" points="58,152 185,126 315,102 445,86"/>
+            <polyline fill="none" stroke="#2563eb" stroke-width="2" points="58,144 185,110 315,78 445,56"/>
+            <polyline fill="none" stroke="#dc2626" stroke-width="2.5" points="58,132 185,78 315,48 445,25"/>
+            <!-- Points -->
+            <circle cx="185" cy="78" r="3.5" fill="#dc2626"/>
+            <circle cx="445" cy="25" r="4" fill="#dc2626"/>
+            <text x="438" y="18" font-family="sans-serif" font-size="10" font-weight="700" fill="#dc2626" text-anchor="end">AUC = 0.95</text>
+            <!-- Legend -->
+            <g font-family="sans-serif" font-size="9.5" fill="#1f2937">
+              <rect x="68" y="24" width="132" height="50" rx="4" fill="#ffffff" stroke="#d1d5db"/>
+              <line x1="76" y1="36" x2="94" y2="36" stroke="#dc2626" stroke-width="2.5"/><text x="99" y="39">Proposed (MM-LLM)</text>
+              <line x1="76" y1="50" x2="94" y2="50" stroke="#2563eb" stroke-width="2"/><text x="99" y="53">ViT-Base</text>
+              <line x1="76" y1="64" x2="94" y2="64" stroke="#9ca3af" stroke-width="2" stroke-dasharray="4,2"/><text x="99" y="67">ResNet-50</text>
+            </g>
+          </svg>
+          <div class="paper-caption" style="margin-top:6px;margin-bottom:0;"><strong>Fig. 4.</strong> External AUC versus training sample size (log10 scale) across three architectures.</div>
+        </div>
+
+        <p class="pdf-p" style="margin-top:10px;">Note that intermediate sample points (e.g., 10² cases) are plotted for visual trend comparison; exact tabular values are not listed in the main text.</p>
+      `;
+    } else if (state.scene === 'formula') {
+      pdfPage.innerHTML = `
+        <div class="pdf-header-line"><span>IEEE TMI · Vol. 44 (2025)</span><span>Page 4</span></div>
+        <div class="pdf-h2">2.3 Evaluation Metrics for Imbalanced Screening</div>
+        <p class="pdf-p">In routine lung cancer screening, positive malignant cases account for a minority of scans. Accuracy alone can be misleadingly high when a classifier predicts negative for most inputs. Precision denotes the proportion of truly positive patients among all cases flagged positive by the model, whereas Recall denotes the fraction of all truly diseased patients successfully detected.</p>
+        <p class="pdf-p">To balance false alarms against missed diagnoses, we adopt the harmonic mean defined in Eq. (3):</p>
+
+        <div class="paper-table-box" style="padding:14px 16px;background:#fafbfd;border:1px solid #e5e7eb;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="flex:1;text-align:center;font-size:17px;font-family:Georgia,serif;">
+              <i>F</i><sub>1</sub> = 2 ×
+              <span class="frac">
+                <span class="num">Precision × Recall</span>
+                <span class="den">Precision + Recall</span>
+              </span>
+              =
+              <span class="frac">
+                <span class="num">2 · TP</span>
+                <span class="den">2 · TP + FP + FN</span>
+              </span>
+            </div>
+            <span style="font-family:var(--font);font-size:12px;color:#4b5563;">(3)</span>
+          </div>
+        </div>
+
+        <p class="pdf-p" style="margin-top:12px;">Here, TP, FP, and FN correspond to patient-level counts evaluated strictly on the held-out test split. For multi-center reporting, we additionally compute macro-averaged F1 across participating sites.</p>
+      `;
+    } else if (state.scene === 'scan') {
+      pdfPage.innerHTML = `
+        <div style="transform:rotate(-0.45deg);">
+          <div class="pdf-header-line" style="border-color:#c8beaa;color:#6e6555;"><span>Radiology · May 1995 · Scanned Archival Copy</span><span>Page 3</span></div>
+          <div class="pdf-h2" style="font-family:Georgia,serif;letter-spacing:0.4px;color:#2b251c;">RESULTS OF EARLY CAD SCREENING</div>
+          <p class="pdf-p" style="color:#3a3328;">Ninety-six chest radiographs containing biopsy-confirmed pulmonary nodules were digitized at 200-micron pixel spacing. No selectable electronic text layer exists in this archival PDF scan.</p>
+
+          <div class="paper-table-box" style="border:1px solid #d1c7b2;background:rgba(255,252,244,0.65);padding:12px 14px;">
+            <p class="pdf-p" style="margin-bottom:8px;letter-spacing:0.2px;">
+              <strong>Archival Excerpt (1995):</strong> Automated rule-based filtering reduced false-positive detections from 4.2 per image to
+              <span style="filter:blur(1.2px);font-weight:700;">1.8</span>
+              per image while retaining an overall sensitivity of <strong>78.5%</strong> across 96 patients. Observer performance improved significantly when CAD markers were overlaid on the film viewer.
+            </p>
+            <div style="font-size:10px;color:#6b6252;font-family:var(--mono);">[Image-only scan · 300 DPI · No PDF TextLayer]</div>
+          </div>
+
+          <p class="pdf-p" style="margin-top:12px;color:#4a4236;">Notice that dragging the cursor on this page cannot select any text because the archival PDF contains only rasterized page images.</p>
+        </div>
+      `;
+    }
+
+    applyPdfTransform();
+    updatePdfAnchorHighlight(false);
+  }
+
+  function applyPdfTransform() {
+    $('zoomLabel').textContent = `${Math.round(state.zoom * 100)}%`;
+    $('rotateBtn').textContent = `旋转 ${state.rotation}°`;
+    pdfPageShell.style.transform = `scale(${state.zoom}) rotate(${state.rotation}deg)`;
+  }
+
+  function updatePdfAnchorHighlight(pulse = false, cellIndex = null) {
+    const meta = SCENE_META[state.scene];
+    const pos = meta.anchorPos;
+    pdfAnchorBox.style.left = `${pos.left}px`;
+    pdfAnchorBox.style.top = `${pos.top}px`;
+    pdfAnchorBox.style.width = `${pos.width}px`;
+    pdfAnchorBox.style.height = `${pos.height}px`;
+    pdfAnchorTag.textContent = meta.anchorTag;
+
+    if (state.wbStage === 'result' || pulse) {
+      pdfAnchorBox.classList.add('visible');
+      if (pulse) {
+        pdfAnchorBox.classList.remove('pulse');
+        void pdfAnchorBox.offsetWidth;
+        pdfAnchorBox.classList.add('pulse');
+      }
+    } else {
+      pdfAnchorBox.classList.remove('visible');
+    }
+
+    if (cellIndex !== null && state.scene === 'table') {
+      const rowOffsets = [248, 274, 300, 326];
+      const colOffsets = [155, 250, 345, 445];
+      pdfCellFocus.style.left = `${colOffsets[cellIndex.col] || 250}px`;
+      pdfCellFocus.style.top = `${rowOffsets[cellIndex.row] || 300}px`;
+      pdfCellFocus.style.width = '88px';
+      pdfCellFocus.style.height = '24px';
+      pdfCellFocus.classList.add('visible');
+    } else {
+      pdfCellFocus.classList.remove('visible');
+    }
+  }
+
+  // ---------------- Screenshot Overlay Interaction ----------------
+  function openShotOverlay() {
+    state.shotActive = true;
+    state.shotRect = null;
+    shotOverlay.classList.add('active');
+    shotDim.style.display = 'block';
+    shotHint.style.display = 'flex';
+    shotCut.style.display = 'none';
+    shotBar.style.display = 'none';
+  }
+
+  function closeShotOverlay() {
+    state.shotActive = false;
+    state.shotRect = null;
+    shotOverlay.classList.remove('active');
+  }
+
+  function setShotSelection(rect) {
+    state.shotRect = rect;
+    shotDim.style.display = 'none';
+    shotHint.style.display = 'none';
+    shotCut.style.display = 'block';
+    shotCut.style.left = `${rect.left}px`;
+    shotCut.style.top = `${rect.top}px`;
+    shotCut.style.width = `${rect.width}px`;
+    shotCut.style.height = `${rect.height}px`;
+
+    // Position floating bar below selection
+    shotBar.style.display = 'flex';
+    const stageH = $('pdfStageWrap').clientHeight;
+    const barTop = (rect.top + rect.height + 54 > stageH) ? Math.max(8, rect.top - 44) : rect.top + rect.height + 8;
+    shotBar.style.top = `${barTop}px`;
+    shotBar.style.left = `${Math.max(12, Math.min(rect.left, $('pdfStageWrap').clientWidth - 460))}px`;
+
+    // Highlight recommended action
+    const rec = SCENE_META[state.scene].recommended;
+    shotBar.querySelectorAll('button[data-action]').forEach((b) => {
+      const act = b.dataset.action;
+      b.classList.toggle('active-soft', act === rec);
+    });
+  }
+
+  // Drag-to-select on overlay
+  let dragStart = null;
+  shotOverlay.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.shot-bar') || e.target.closest('.shot-hint')) return;
+    const box = shotOverlay.getBoundingClientRect();
+    dragStart = { x: e.clientX - box.left, y: e.clientY - box.top };
+    shotDim.style.display = 'none';
+    shotBar.style.display = 'none';
+    shotCut.style.display = 'block';
+    shotCut.style.left = `${dragStart.x}px`;
+    shotCut.style.top = `${dragStart.y}px`;
+    shotCut.style.width = '0px';
+    shotCut.style.height = '0px';
+  });
+  shotOverlay.addEventListener('pointermove', (e) => {
+    if (!dragStart) return;
+    const box = shotOverlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(e.clientX - box.left, box.width));
+    const y = Math.max(0, Math.min(e.clientY - box.top, box.height));
+    shotCut.style.left = `${Math.min(dragStart.x, x)}px`;
+    shotCut.style.top = `${Math.min(dragStart.y, y)}px`;
+    shotCut.style.width = `${Math.abs(x - dragStart.x)}px`;
+    shotCut.style.height = `${Math.abs(y - dragStart.y)}px`;
+  });
+  shotOverlay.addEventListener('pointerup', (e) => {
+    if (!dragStart) return;
+    const box = shotOverlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(e.clientX - box.left, box.width));
+    const y = Math.max(0, Math.min(e.clientY - box.top, box.height));
+    const rect = {
+      left: Math.min(dragStart.x, x),
+      top: Math.min(dragStart.y, y),
+      width: Math.abs(x - dragStart.x),
+      height: Math.abs(y - dragStart.y)
+    };
+    dragStart = null;
+    if (rect.width < 24 || rect.height < 24) {
+      openShotOverlay();
+      return;
+    }
+    setShotSelection(rect);
+  });
+
+  // ---------------- Workbench Rendering ----------------
+  function renderWorkbench() {
+    const meta = SCENE_META[state.scene];
+    wbAnchorMeta.textContent = `attachmentKey: ${meta.attachmentKey} · rot: ${state.rotation}°`;
+
+    if (state.wbStage === 'consent') {
+      renderConsentStage();
+      return;
+    }
+
+    if (state.scene === 'table') renderTableWorkbench();
+    else if (state.scene === 'chart') renderChartWorkbench();
+    else if (state.scene === 'formula') renderFormulaWorkbench();
+    else if (state.scene === 'scan') renderScanWorkbench();
+  }
+
+  function renderConsentStage() {
+    const meta = SCENE_META[state.scene];
+    const isBlocked = state.consentPolicy === 'never';
+    const isLocal = state.consentPolicy === 'local';
+    wbModeBadge.textContent = '外发范围确认';
+    wbModeBadge.className = isBlocked ? 'badge red' : 'badge amber';
+
+    wbBody.innerHTML = `
+      <div class="card ${isBlocked ? 'red' : 'amber'}">
+        <div class="card-title">
+          <span>${isBlocked ? '已禁止远程外发（零远程请求保护已生效）' : isLocal ? '将调用本机回环 OCR（127.0.0.1，零远程外发）' : '发送前预览：请确认将发送至视觉模型的图片与上下文'}</span>
+          <span class="badge ${isBlocked ? 'red' : isLocal ? 'green' : 'amber'}">${state.consentPolicy}</span>
+        </div>
+        <div style="font-size:12px;">
+          ${isBlocked
+            ? '当前设置 <code>visualExternalConsent = never</code>，插件已拦截一切远程视觉模型请求。你仍可直接手工建表/摘录，或使用现有「截图加入对话」。'
+            : '文献截图与所选正文仅作为不可信资料发送（<code>tools=[]</code>），不会写入 Zotero，也不会自动覆盖知识库。'}
+        </div>
+      </div>
+
+      <div class="card white">
+        <div class="card-title">1. 将发送的区域截图与不可变 PDF 坐标锚点</div>
+        <div class="meta-row">
+          <span>页码: <strong>${meta.pageText}</strong></span>
+          <span>旋转角: <strong>${state.rotation}°</strong></span>
+          <span>分辨率: <strong>1076×490 PNG (2.0x)</strong></span>
+          <span class="mono">sha256: 7f9a...c41e</span>
+        </div>
+        <div class="meta-row" style="margin-top:4px;">
+          <span class="mono">pdfRect: [42.100, 318.420, 552.880, 540.150]</span>
+        </div>
+      </div>
+
+      <div class="card white">
+        <div class="card-title">2. 自动探测的可选上下文（可勾选控制发送范围）</div>
+        <label class="check-row">
+          <input type="checkbox" id="chkCaption" ${state.includeCaption ? 'checked' : ''} />
+          <span><strong>图注（Caption）</strong>：${meta.caption}</span>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="chkContext" ${state.includeContext ? 'checked' : ''} />
+          <span><strong>邻近正文（双栏排序后，约 260 字符）</strong>：${meta.context}</span>
+        </label>
+      </div>
+    `;
+
+    wbFooter.innerHTML = `
+      <div style="display:flex;gap:6px;">
+        <button class="btn" id="fallbackManualBtn">降级：手工摘录/核对</button>
+        <button class="btn" id="fallbackChatBtn">降级：截图加入对话</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn primary" id="confirmSendBtn" ${isBlocked ? 'disabled' : ''}>
+          ${isLocal ? '使用本机 OCR 识别' : '确认发送并识别'}
+        </button>
+      </div>
+    `;
+
+    $('chkCaption').onchange = (e) => { state.includeCaption = e.target.checked; };
+    $('chkContext').onchange = (e) => { state.includeContext = e.target.checked; };
+    $('fallbackManualBtn').onclick = () => {
+      state.wbStage = 'result';
+      renderWorkbench();
+      updatePdfAnchorHighlight(true);
+      toast('已进入本地手工核对模式（零远程请求）');
+    };
+    $('fallbackChatBtn').onclick = () => openChatDraft('请帮我解读这张截图中的内容。');
+    $('confirmSendBtn').onclick = () => {
+      state.wbStage = 'result';
+      renderWorkbench();
+      updatePdfAnchorHighlight(true);
+      toast(isLocal ? '本机 OCR 识别完成（未产生远程请求）' : '视觉识别与结构化校验完成，请核对疑点格');
+    };
+  }
+
+  function renderTableWorkbench() {
+    wbModeBadge.textContent = '提取表格 · 可编辑核对';
+    wbModeBadge.className = 'badge';
+
+    const suspectCount = state.tableRows.reduce((acc, r) => acc + Object.keys(r.suspects).length, 0);
+    const cols = ['acc', 'sens', 'spec', 'auc'];
+    const rowsToShow = state.onlySuspects
+      ? state.tableRows.filter((r) => Object.keys(r.suspects).length > 0)
+      : state.tableRows;
+
+    wbBody.innerHTML = `
+      <div class="card white">
+        <div class="card-title">
+          <span>原图裁切核对（点击单元格与下方编辑表双向联动）</span>
+          <span class="badge amber">疑点格 ${suspectCount} 处</span>
+        </div>
+        <div class="crop-preview">
+          <div style="font-size:10.5px;margin-bottom:5px;color:#374151;"><strong>Table 3.</strong> External Validation Cohort (Hospital B, n=1,200)</div>
+          <table class="crop-mini-table" id="cropMiniTable">
+            <thead>
+              <tr>
+                <th rowspan="2" style="text-align:left;">Model</th>
+                <th colspan="4">External Validation Cohort</th>
+              </tr>
+              <tr><th>Acc (%)</th><th>Sens (%)</th><th>Spec (%)</th><th>AUC</th></tr>
+            </thead>
+            <tbody>
+              ${state.tableRows.map((r, ri) => `
+                <tr>
+                  <td>${r.model} ${r.page === 9 ? '<span class="badge purple">P9</span>' : ''}</td>
+                  ${cols.map((c, ci) => {
+                    const key = `${r.id}c${ci}`;
+                    const isAct = state.activeCell === key;
+                    const isSusp = Boolean(r.suspects[c]);
+                    return `<td data-cell="${key}" data-ri="${ri}" data-ci="${ci}" class="${isAct ? 'hl-active' : ''} ${isSusp ? 'hl-suspect' : ''}">${r[c] === '' ? '<em>[模糊空缺]</em>' : r[c]}</td>`;
+                  }).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="meta-row" style="margin-top:6px;">
+          <span>脚注 †：Proposed multimodal fusion with clinical history.</span>
+          <span style="color:var(--amber);">提示：表格未提供显著性检验 p 值</span>
+        </div>
+      </div>
+
+      <div class="card white">
+        <div class="card-title">
+          <span>结构化表格编辑（多级表头 · 双击或直接修改数值）</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn sm ${state.onlySuspects ? 'active-soft' : ''}" id="toggleSuspectBtn">仅看疑点 (${suspectCount})</button>
+            <button class="btn sm" id="openMergeBtn" ${state.mergedPage9 ? 'disabled' : ''}>${state.mergedPage9 ? '已合并 P9 续表' : '+ 追加 P9 续表'}</button>
+          </div>
+        </div>
+        <div class="edit-table-wrap">
+          <table class="edit-table" id="editableTable">
+            <thead>
+              <tr>
+                <th rowspan="2">Model</th>
+                <th colspan="4">External Cohort</th>
+                <th rowspan="2">页码</th>
+              </tr>
+              <tr><th>Accuracy (%)</th><th>Sensitivity (%)</th><th>Specificity (%)</th><th>AUC</th></tr>
+            </thead>
+            <tbody>
+              ${rowsToShow.map((r) => {
+                const ri = state.tableRows.findIndex((x) => x.id === r.id);
+                return `
+                  <tr>
+                    <td><strong>${r.model}</strong></td>
+                    ${cols.map((c, ci) => {
+                      const key = `${r.id}c${ci}`;
+                      const isAct = state.activeCell === key;
+                      const susp = r.suspects[c];
+                      return `
+                        <td class="cell-interactive ${isAct ? 'cell-active' : ''} ${susp ? 'cell-suspect' : ''}" data-cell="${key}" data-ri="${ri}" data-ci="${ci}">
+                          <input class="cell-input" data-row="${r.id}" data-col="${c}" value="${r[c]}" placeholder="空缺(待核)" />
+                          ${susp ? `<span class="suspect-tip">⚠ ${susp}</span>` : ''}
+                        </td>
+                      `;
+                    }).join('')}
+                    <td style="text-align:center;"><span class="badge ${r.page === 9 ? 'purple' : ''}">P${r.page}</span></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    wbFooter.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn" id="askTableBtn">带上下文追问助教</button>
+        <button class="btn" id="saveCardBtn">保存到精读卡片</button>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn primary" id="commitMatrixBtn">核对完成 · 加入证据矩阵</button>
+      </div>
+    `;
+
+    // Cell linkage listeners
+    const bindSelect = (el) => {
+      const key = el.dataset.cell;
+      const ri = Number(el.dataset.ri);
+      const ci = Number(el.dataset.ci);
+      state.activeCell = key;
+      renderTableWorkbench();
+      updatePdfAnchorHighlight(false, { row: ri, col: ci });
+    };
+    wbBody.querySelectorAll('#cropMiniTable td[data-cell]').forEach((td) => {
+      td.onclick = () => bindSelect(td);
+    });
+    wbBody.querySelectorAll('#editableTable td[data-cell]').forEach((td) => {
+      td.onclick = (e) => {
+        if (e.target.tagName === 'INPUT') {
+          state.activeCell = td.dataset.cell;
+          const ri = Number(td.dataset.ri);
+          const ci = Number(td.dataset.ci);
+          wbBody.querySelectorAll('#cropMiniTable td[data-cell]').forEach((m) => m.classList.toggle('hl-active', m.dataset.cell === state.activeCell));
+          wbBody.querySelectorAll('#editableTable td[data-cell]').forEach((m) => m.classList.toggle('cell-active', m.dataset.cell === state.activeCell));
+          updatePdfAnchorHighlight(false, { row: ri, col: ci });
+          return;
+        }
+        bindSelect(td);
+      };
+    });
+    wbBody.querySelectorAll('.cell-input').forEach((inp) => {
+      inp.oninput = (e) => {
+        const row = state.tableRows.find((x) => x.id === e.target.dataset.row);
+        if (row) {
+          row[e.target.dataset.col] = e.target.value;
+          if (e.target.value.trim() !== '' && row.suspects[e.target.dataset.col]) {
+            delete row.suspects[e.target.dataset.col];
+          }
+        }
+      };
+    });
+
+    $('toggleSuspectBtn').onclick = () => { state.onlySuspects = !state.onlySuspects; renderTableWorkbench(); };
+    $('openMergeBtn').onclick = () => $('mergeModal').classList.add('open');
+    $('askTableBtn').onclick = () => openChatDraft('在 Table 3 中，Proposed 模型的敏感度比 ViT 提高了 9.4 个百分点，为什么特异度却略微下降了（90.1% vs. 90.2%）？');
+    $('saveCardBtn').onclick = () => toast('已保存为不可变视觉证据 (v1) 并绑定至精读卡片，原图已锁定 pin_count=1');
+    $('commitMatrixBtn').onclick = () => {
+      const proposed = state.tableRows.find((r) => r.id === 'r2');
+      const exists = state.matrixRows.some((m) => m.paper.includes('Zhang et al.'));
+      if (!exists) {
+        state.matrixRows.push({
+          paper: 'Zhang et al. (2025)',
+          model: 'Proposed (MM-LLM)',
+          acc: `${proposed.acc || '空缺'}%`,
+          sens: `${proposed.sens}%`,
+          auc: proposed.auc,
+          source: 'P8 Table 3',
+          visual: true,
+          scene: 'table',
+          cell: { row: 2, col: 0 }
+        });
+      }
+      if (state.mergedPage9 && !state.matrixRows.some((m) => m.source === 'P9 Table 3 (续)')) {
+        state.matrixRows.push({
+          paper: 'Zhang et al. (2025) · Hosp C',
+          model: 'Proposed (Hospital C)',
+          acc: '91.8%',
+          sens: '93.1%',
+          auc: '0.94',
+          source: 'P9 Table 3 (续)',
+          visual: true,
+          scene: 'table',
+          cell: { row: 2, col: 0 }
+        });
+      }
+      $('matrixCount').textContent = String(state.matrixRows.length);
+      toast('已确认并写入证据矩阵（绑定原图坐标与 SHA-256）', '打开证据矩阵核对回跳', openMatrixModal);
+    };
+  }
+
+  function renderChartWorkbench() {
+    wbModeBadge.textContent = '解读图表 · 对数轴与估读隔离';
+    wbModeBadge.className = 'badge amber';
+
+    wbBody.innerHTML = `
+      <div class="card amber">
+        <div class="card-title">⚠ 对数坐标轴警示（Log-scale X 轴）</div>
+        <div style="font-size:12px;">
+          X 轴为 <strong>Training Samples (log₁₀ 刻度：10¹, 10², 10³, 10⁴)</strong>。曲线在视觉上呈近似直线上升，但样本量每格放大 10 倍，实际边际收益递减，不可误读为线性增长。
+        </div>
+      </div>
+
+      <div class="card white">
+        <div class="card-title">坐标轴、图例与趋势解读</div>
+        <div class="meta-row" style="margin-bottom:6px;">
+          <span><strong>X 轴</strong>：Training Samples (log₁₀)</span>
+          <span><strong>Y 轴</strong>：External AUC (linear, 0.70–0.95)</span>
+        </div>
+        <ul style="margin:4px 0 0 16px;padding:0;font-size:12px;">
+          <li><strong>三条曲线</strong>：红实线 Proposed (MM-LLM)、蓝实线 ViT-Base、灰虚线 ResNet-50。</li>
+          <li><strong>整体趋势</strong>：在所有样本量级下 Proposed 均领先；ResNet-50 在 10³ 之后明显趋于平缓。</li>
+          <li><strong>作者正文解释</strong>（P11 §4.1）：“model performance grows nearly linearly on a logarithmic sample scale... traditional CNN plateaus earlier.”</li>
+        </ul>
+      </div>
+
+      <div class="card green">
+        <div class="card-title">
+          <span>图中直接印刷的精确数值（可核对入库）</span>
+          <span class="badge green">printedValues</span>
+        </div>
+        <div class="value-item">
+          <div><strong>Proposed @ 10⁴ samples</strong>：<code>AUC = 0.95</code> <span class="badge green">图面印刷 + 正文印证</span></div>
+          <button class="btn sm primary" id="writePrintedBtn">写入矩阵数值列</button>
+        </div>
+      </div>
+
+      <div class="card white" style="border-color:var(--amber-border);">
+        <div class="card-title">
+          <span>图形目测估读值（强制隔离 · 禁止直写精确数值列）</span>
+          <span class="badge amber">visual_estimate</span>
+        </div>
+        <div class="value-item">
+          <div>
+            <strong>Proposed @ 10² samples</strong>：<code>≈ 0.88</code>
+            <div style="font-size:11px;color:var(--muted);">由曲线落点与 Y 轴刻度估读，原图与正文均未报告精确小数。</div>
+          </div>
+          <button class="btn sm danger" id="tryWriteEstBtn">尝试写入数值列</button>
+        </div>
+        ${state.estimateBlockedMsg ? `
+          <div class="card red" style="margin-top:8px;font-size:12px;">
+            <strong>Host 校验已拦截（ERR_ESTIMATE_FORBIDDEN）</strong>：<code>valueOrigin = "visual_estimate"</code> 禁止直接写入证据矩阵精确数值列（<code>numeric_value</code>）。请改存为文字备注，或将该格标为 <strong>「图表待核」</strong>。
+            <div style="margin-top:6px;display:flex;gap:6px;">
+              <button class="btn sm" id="markPendingChartBtn">标为「图表待核」并附备注</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    wbFooter.innerHTML = `
+      <button class="btn" id="askChartBtn">继续追问曲线差异</button>
+      <button class="btn primary" id="saveChartEvBtn">保存图形解读证据</button>
+    `;
+
+    $('writePrintedBtn').onclick = () => toast('已写入精确印刷值 AUC = 0.95，并绑定 P11 Fig. 4 原图证据');
+    $('tryWriteEstBtn').onclick = () => { state.estimateBlockedMsg = true; renderChartWorkbench(); };
+    if ($('markPendingChartBtn')) {
+      $('markPendingChartBtn').onclick = () => {
+        toast('已将矩阵对应格标记为 missing_reason="图表待核"，估读值仅存备注');
+      };
+    }
+    $('askChartBtn').onclick = () => openChatDraft('在 Fig. 4 的对数坐标曲线里，为什么 ResNet-50 在 10³ 样本之后比多模态模型更早遇到瓶颈？');
+    $('saveChartEvBtn').onclick = () => toast('图形解读已存为视觉证据（保留对数轴提示与估读隔离标记）');
+  }
+
+  function renderFormulaWorkbench() {
+    wbModeBadge.textContent = '解释公式 · 符号与出处';
+    wbModeBadge.className = 'badge purple';
+
+    wbBody.innerHTML = `
+      <div class="card white">
+        <div class="card-title">
+          <span>原式还原 · Eq. (3)</span>
+          <button class="btn sm" id="copyLatexBtn">复制 LaTeX</button>
+        </div>
+        <div class="formula-box">
+          <i>F</i><sub>1</sub> = 2 ×
+          <span class="frac"><span class="num">Precision × Recall</span><span class="den">Precision + Recall</span></span>
+          =
+          <span class="frac"><span class="num">2 · TP</span><span class="den">2 · TP + FP + FN</span></span>
+        </div>
+        <div class="mono" style="margin-top:6px;padding:6px 8px;background:var(--subtle);border-radius:4px;overflow-x:auto;">
+          F_1 = 2 \times \frac{\text{Precision} \times \text{Recall}}{\text{Precision} + \text{Recall}} = \frac{2 \cdot \text{TP}}{2 \cdot \text{TP} + \text{FP} + \text{FN}}
+        </div>
+      </div>
+
+      <div class="card white">
+        <div class="card-title">符号与变量表（关联正文定义出处）</div>
+        <table class="edit-table">
+          <thead>
+            <tr><th>符号</th><th>含义</th><th>单位</th><th>正文出处</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Precision</strong></td><td>模型判定为阳性的患者中，真正患病的比例</td><td>比例 / %</td><td><span class="badge green">P4 §2.3 原文已定义</span></td></tr>
+            <tr><td><strong>Recall</strong></td><td>所有实际患病患者中，被模型成功检出的比例</td><td>比例 / %</td><td><span class="badge green">P4 §2.3 原文已定义</span></td></tr>
+            <tr><td><strong>TP / FP / FN</strong></td><td>患者级真阳性 / 假阳性 / 假阴性人数</td><td>人数 (patients)</td><td><span class="badge green">P4 Eq.(3) 下文</span></td></tr>
+            <tr><td><strong>F₁</strong></td><td>Precision 与 Recall 的调和平均值，惩罚两者任一偏低</td><td>无量纲 [0,1]</td><td><span class="badge amber">通用定义（正文略写）</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>AI 辅助分步推导（另列 · 非原文内容）</span>
+          <button class="btn sm" id="toggleDerivBtn">${state.formulaDerivOpen ? '收起' : '展开推导'}</button>
+        </div>
+        ${state.formulaDerivOpen ? `
+          <ol style="margin:6px 0 0 18px;padding:0;font-size:12px;">
+            <li>将 Precision = TP / (TP + FP) 与 Recall = TP / (TP + FN) 代入调和平均公式 2 / (1/P + 1/R)。</li>
+            <li>通分得 1/P + 1/R = (TP + FP + TP + FN) / TP = (2·TP + FP + FN) / TP。</li>
+            <li>取倒数乘 2，即得到等价形式 2·TP / (2·TP + FP + FN)。</li>
+          </ol>
+        ` : '<div style="font-size:11.5px;color:var(--muted);">推导过程与原文陈述严格分离，点击展开查看。</div>'}
+      </div>
+
+      ${state.formulaExampleOpen ? `
+        <div class="card green">
+          <div class="card-title">数值举例（100 名筛查患者演示）</div>
+          <ul style="margin:4px 0 0 16px;padding:0;font-size:12px;">
+            <li>100 名患者中，实际患病 <strong>40 人</strong>；模型预测患病 <strong>50 人</strong>，其中预测正确（TP）<strong>30 人</strong>。</li>
+            <li>Precision = 30 ÷ 50 = <strong>60.0%</strong>；Recall = 30 ÷ 40 = <strong>75.0%</strong>。</li>
+            <li>代入 Eq. (3)：F₁ = 2 × (0.60 × 0.75) ÷ (0.60 + 0.75) ≈ <strong>66.7%</strong>。</li>
+          </ul>
+        </div>
+      ` : ''}
+    `;
+
+    wbFooter.innerHTML = `
+      <div style="display:flex;gap:6px;">
+        <button class="btn active-soft" id="toggleExampleBtn">${state.formulaExampleOpen ? '隐藏 100 名患者举例' : '用 100 名患者举例'}</button>
+        <button class="btn" id="askFormulaBtn">带符号表进对话追问</button>
+      </div>
+      <button class="btn primary" id="saveFormulaBtn">存为公式精读证据</button>
+    `;
+
+    $('copyLatexBtn').onclick = () => toast('LaTeX 公式已复制到剪贴板');
+    $('toggleDerivBtn').onclick = () => { state.formulaDerivOpen = !state.formulaDerivOpen; renderFormulaWorkbench(); };
+    $('toggleExampleBtn').onclick = () => { state.formulaExampleOpen = !state.formulaExampleOpen; renderFormulaWorkbench(); };
+    $('askFormulaBtn').onclick = () => openChatDraft('结合 Eq. (3)，在肺结节初筛漏诊代价远高于误报的场景下，应该如何改用 F2-score？');
+    $('saveFormulaBtn').onclick = () => toast('已保存公式与符号出处表至视觉证据库（P4 Eq. 3）');
+  }
+
+  function renderScanWorkbench() {
+    wbModeBadge.textContent = '扫描件 OCR · 独立来源';
+    wbModeBadge.className = 'badge amber';
+
+    wbBody.innerHTML = `
+      <div class="card white">
+        <div class="card-title">
+          <span>识别视图切换（不覆盖 Zotero 原索引）</span>
+          <div style="display:flex;gap:4px;">
+            <button class="btn sm ${state.scanView === 'compare' ? 'active-soft' : ''}" data-sview="compare">原图对照</button>
+            <button class="btn sm ${state.scanView === 'ocr' ? 'active-soft' : ''}" data-sview="ocr">OCR 独立文本</button>
+            <button class="btn sm ${state.scanView === 'translate' ? 'active-soft' : ''}" data-sview="translate">翻译对照</button>
+          </div>
+        </div>
+        <div class="meta-row">
+          <span>来源类型: <strong>ocr（独立表 ocr_page）</strong></span>
+          <span>状态: <strong style="color:${state.scanDigitResolved ? 'var(--green)' : 'var(--amber)'};">${state.scanDigitResolved ? '全部疑点已人工确认' : '1 处数字模糊待确认'}</strong></span>
+        </div>
+      </div>
+
+      ${state.scanView === 'compare' ? `
+        <div class="card white">
+          <div class="card-title">原始扫描切片（1995 Archival PDF · P3）</div>
+          <div style="background:#f6f1e3;color:#2f2a22;padding:10px 12px;border:1px solid #d1c7b2;border-radius:6px;font-family:Georgia,serif;font-size:12px;">
+            Automated rule-based filtering reduced false-positive detections from 4.2 per image to
+            <span style="filter:blur(1px);font-weight:700;background:rgba(245,158,11,0.28);padding:0 3px;">1.8</span>
+            per image while retaining an overall sensitivity of <strong>78.5%</strong> across 96 patients.
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="card white">
+        <div class="card-title">
+          <span>${state.scanView === 'translate' ? '中文译文（复用宿主翻译代理通道）' : 'OCR 识别结果（点击高亮处核对模糊数字）'}</span>
+          <span class="badge ${state.scanDigitResolved ? 'green' : 'amber'}">${state.scanDigitResolved ? '已复核' : '含待确认数字'}</span>
+        </div>
+        ${state.scanView === 'translate' ? `
+          <div style="font-size:12.5px;line-height:1.7;">
+            基于规则的自动过滤将每张影像的假阳性检出数从 4.2 降至
+            <span class="ocr-uncertain ${state.scanDigitResolved ? 'resolved' : ''}" id="ocrTokenBtn">${state.scanDigitResolved ? '1.8（已核对）' : '[?待确认: 1.8 / 1.6]'}</span>，
+            同时在 96 名患者中保持了 <strong>78.5%</strong> 的总体敏感度。当在阅片器上叠加 CAD 标记时，阅片者的诊断表现显著提升。
+          </div>
+        ` : `
+          <div style="font-size:12.5px;line-height:1.7;">
+            Automated rule-based filtering reduced false-positive detections from 4.2 per image to
+            <span class="ocr-uncertain ${state.scanDigitResolved ? 'resolved' : ''}" id="ocrTokenBtn">${state.scanDigitResolved ? '1.8 (已人工确认)' : '[?待确认 · 低置信度 0.54]'}</span>
+            per image while retaining an overall sensitivity of <strong>78.5%</strong> across 96 patients. Observer performance improved significantly when CAD markers were overlaid on the film viewer.
+          </div>
+        `}
+        <div style="margin-top:8px;font-size:11.5px;color:var(--muted);">
+          ${state.scanDigitResolved
+            ? '人工核对完成：已记录复核值 1.8，并保留原图切片以供日后复查。'
+            : '点击上方琥珀色标记核对原图并确认数值（未确认前禁止写入矩阵精确列）。'}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">二期能力预览：分页后台 OCR</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
+          <span>按页建立独立 OCR 层（例如 P1–P5），供 P1-05 文库检索按独立来源选用。</span>
+          <button class="btn sm" id="pageOcrDemoBtn">模拟发起 P1–P5 OCR</button>
+        </div>
+      </div>
+    `;
+
+    wbFooter.innerHTML = `
+      <div style="display:flex;gap:6px;">
+        <button class="btn" id="scanAskBtn">解释该段落</button>
+        <button class="btn" id="scanCopyBtn">复制 OCR 文本</button>
+      </div>
+      <button class="btn primary" id="saveOcrEvBtn">保存为 OCR 视觉证据</button>
+    `;
+
+    wbBody.querySelectorAll('button[data-sview]').forEach((b) => {
+      b.onclick = () => { state.scanView = b.dataset.sview; renderScanWorkbench(); };
+    });
+    if ($('ocrTokenBtn')) {
+      $('ocrTokenBtn').onclick = () => {
+        state.scanDigitResolved = !state.scanDigitResolved;
+        renderScanWorkbench();
+        toast(state.scanDigitResolved ? '已确认模糊数字为 1.8' : '已重置为待确认状态');
+      };
+    }
+    $('pageOcrDemoBtn').onclick = () => toast('已创建分页 OCR 任务 (P1–P5)，结果写入独立 visual.sqlite，不覆盖 Zotero 原索引');
+    $('scanAskBtn').onclick = () => openChatDraft('请用通俗语言解释 1995 年这篇老论文中 rule-based CAD filtering 的思路和局限。');
+    $('scanCopyBtn').onclick = () => toast('已复制 OCR 识别文本');
+    $('saveOcrEvBtn').onclick = () => {
+      if (!state.scanDigitResolved) {
+        toast('已保存 OCR 证据（未确认数字仍保留 [?待确认] 标记，防止脏数据入矩阵）');
+      } else {
+        toast('已保存核对后的 OCR 证据与原图切片（P3）');
+      }
+    };
+  }
+
+  // ---------------- Matrix Modal & Jump-Back ----------------
+  function openMatrixModal() {
+    $('matrixTbody').innerHTML = state.matrixRows.map((row, idx) => `
+      <tr>
+        <td>${row.paper}</td>
+        <td>${row.model}</td>
+        <td>${row.visual ? `<span class="matrix-link" data-jump="${idx}">${row.acc}</span>` : row.acc}</td>
+        <td>${row.sens}</td>
+        <td>${row.visual ? `<span class="matrix-link" data-jump="${idx}">${row.auc}</span>` : row.auc}</td>
+        <td>
+          ${row.visual
+            ? `<span class="matrix-link" data-jump="${idx}">📊 ${row.source} · 跳回原图</span>`
+            : `<span style="color:var(--muted);">${row.source}</span>`}
+        </td>
+      </tr>
+    `).join('');
+
+    $('matrixTbody').querySelectorAll('[data-jump]').forEach((el) => {
+      el.onclick = () => {
+        const row = state.matrixRows[Number(el.dataset.jump)];
+        $('matrixModal').classList.remove('open');
+        switchScene(row.scene || 'table', false);
+        state.wbStage = 'result';
+        renderWorkbench();
+        updatePdfAnchorHighlight(true, row.cell || { row: 2, col: 0 });
+        toast(`已定位至 ${row.source}，按当前缩放 (${Math.round(state.zoom*100)}%) 与旋转 (${state.rotation}°) 重绘原表选区`);
+      };
+    });
+
+    $('matrixModal').classList.add('open');
+  }
+
+  // ---------------- Chat Draft ----------------
+  function openChatDraft(promptText) {
+    const meta = SCENE_META[state.scene];
+    $('chatDraftChip').textContent = `🖼 ${meta.anchorTag}`;
+    $('chatDraftInput').value = promptText;
+    $('chatDraftBar').classList.add('open');
+  }
+
+  // ---------------- Scene Switch ----------------
+  function switchScene(scene, resetResult = true) {
+    state.scene = scene;
+    closeShotOverlay();
+    state.wbStage = resetResult ? 'result' : state.wbStage;
+    state.estimateBlockedMsg = false;
+    $('scenarioTabs').querySelectorAll('.tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.scene === scene);
+    });
+    renderPdfPage();
+    renderWorkbench();
+  }
+
+  // ---------------- Bind Global Events ----------------
+  $('scenarioTabs').querySelectorAll('.tab-btn').forEach((b) => {
+    b.onclick = () => switchScene(b.dataset.scene, true);
+  });
+
+  $('consentSelect').onchange = (e) => {
+    state.consentPolicy = e.target.value;
+    state.wbStage = 'consent';
+    renderWorkbench();
+    toast(`已切换策略为：${e.target.options[e.target.selectedIndex].text}`);
+  };
+
+  $('themeBtn').onclick = () => {
+    state.theme = state.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    $('themeBtn').textContent = state.theme === 'light' ? '深色' : '浅色';
+  };
+
+  $('zoomInBtn').onclick = () => {
+    state.zoom = Math.min(1.25, +(state.zoom + 0.15).toFixed(2));
+    applyPdfTransform();
+  };
+  $('zoomOutBtn').onclick = () => {
+    state.zoom = Math.max(0.7, +(state.zoom - 0.15).toFixed(2));
+    applyPdfTransform();
+  };
+  $('rotateBtn').onclick = () => {
+    state.rotation = (state.rotation + 90) % 360;
+    applyPdfTransform();
+    renderWorkbench();
+    toast(`页面已旋转至 ${state.rotation}°，PDF 用户空间坐标选区自动同步重绘`);
+  };
+
+  $('startShotBtn').onclick = openShotOverlay;
+  $('bannerShotBtn').onclick = openShotOverlay;
+  $('cancelShotTopBtn').onclick = closeShotOverlay;
+  $('quickSelectBtn').onclick = () => {
+    const rect = SCENE_META[state.scene].defaultRect;
+    const shellRect = pdfPageShell.getBoundingClientRect();
+    const wrapRect = $('pdfStageWrap').getBoundingClientRect();
+    const offsetLeft = shellRect.left - wrapRect.left;
+    const offsetTop = shellRect.top - wrapRect.top;
+    setShotSelection({
+      left: Math.max(12, offsetLeft + rect.left * state.zoom),
+      top: Math.max(12, offsetTop + rect.top * state.zoom),
+      width: rect.width * state.zoom,
+      height: rect.height * state.zoom
+    });
+  };
+
+  shotBar.querySelectorAll('button[data-action]').forEach((b) => {
+    b.onclick = () => {
+      const act = b.dataset.action;
+      closeShotOverlay();
+      if (act === 'cancel') return;
+      if (act === 'chat') {
+        openChatDraft('请结合当前截图与文献出处帮我解答：');
+        toast('已通过现有截图通道插入 DSH 对话草稿');
+        return;
+      }
+      state.pendingAction = act;
+      state.wbStage = 'consent';
+      renderWorkbench();
+      updatePdfAnchorHighlight(true);
+    };
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.shotActive) closeShotOverlay();
+  });
+
+  $('openMatrixBtn').onclick = openMatrixModal;
+  $('closeMatrixBtn').onclick = () => $('matrixModal').classList.remove('open');
+  $('closeMatrixBtn2').onclick = () => $('matrixModal').classList.remove('open');
+
+  $('closeMergeBtn').onclick = () => $('mergeModal').classList.remove('open');
+  $('cancelMergeBtn').onclick = () => $('mergeModal').classList.remove('open');
+  $('confirmMergeBtn').onclick = () => {
+    if (!state.mergedPage9) {
+      state.mergedPage9 = true;
+      state.tableRows.push(
+        { id: 'r4', page: 9, model: 'Proposed (Hospital C)', acc: '91.8', sens: '93.1', spec: '89.6', auc: '0.94', suspects: {} },
+        { id: 'r5', page: 9, model: 'ViT-Base (Hospital C)', acc: '86.4', sens: '83.9', spec: '88.8', auc: '0.90', suspects: {} }
+      );
+    }
+    $('mergeModal').classList.remove('open');
+    renderTableWorkbench();
+    toast('已合并第 9 页续表（保留 P9 来源标记，可按页回跳）');
+  };
+
+  $('closeChatDraftBtn').onclick = () => $('chatDraftBar').classList.remove('open');
+  $('closeChatDraftBtn2').onclick = () => $('chatDraftBar').classList.remove('open');
+  $('sendChatDraftBtn').onclick = () => {
+    $('chatDraftBar').classList.remove('open');
+    toast('已发送至 DSH 会话（附带裁剪 PNG + 出处 chip）');
+  };
+
+  // Init
+  renderPdfPage();
+  renderWorkbench();
+  updatePdfAnchorHighlight(false, { row: 2, col: 1 });
+})();
+</script>
+</body>
+</html>

@@ -9,9 +9,10 @@
 
 import { useEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react'
 
+import type { VisualMode } from '../../../research/visual/types'
 import type { Translate } from '../../locales'
 import { ChatIcon } from '../../actionIcons'
-import { SOFT_BUTTON_CLASS, SOFT_BUTTON_STYLE } from '../../styles'
+import { SOFT_BUTTON_ACTIVE_STYLE, SOFT_BUTTON_CLASS, SOFT_BUTTON_STYLE } from '../../styles'
 import type { ClientRect } from './types'
 import { MIN_SELECTION_SIZE } from './types'
 
@@ -25,6 +26,8 @@ interface Props {
   onSelect(rect: ClientRect): void
   onCancel(): void
   onConfirm(): void
+  /** P1-03 科研视觉动作入口（提取表格 / 识别文字）。 */
+  onVisualAction?(mode: Exclude<VisualMode, 'manual'>): void
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -32,7 +35,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export function ScreenshotOverlay({
-  t, url, width, height, selection, busy, onSelect, onCancel, onConfirm,
+  t, url, width, height, selection, busy, onSelect, onCancel, onConfirm, onVisualAction,
 }: Props): ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<{ x: number; y: number } | null>(null)
@@ -115,7 +118,7 @@ export function ScreenshotOverlay({
     ? (shown.top + shown.height + 34 > height ? Math.max(4, shown.top - 34) : shown.top + shown.height + 6)
     : 0
   const buttonLeft = shown !== null
-    ? clamp(shown.left, 4, Math.max(4, width - 150))
+    ? clamp(shown.left, 4, Math.max(4, width - (onVisualAction ? 300 : 150)))
     : 0
 
   return (
@@ -141,19 +144,33 @@ export function ScreenshotOverlay({
       )}
       {shown !== null && shown.width > 0 && shown.height > 0 && (
         <div
-          style={{ ...actionsStyle, left: buttonLeft, top: buttonTop }}
+          style={{ ...actionsStyle, left: buttonLeft, top: buttonTop, flexWrap: 'wrap' }}
           onPointerDown={(event) => event.stopPropagation()}
         >
-          <button
-            type="button"
-            className={SOFT_BUTTON_CLASS}
-            style={{ ...buttonStyle, ...SOFT_BUTTON_STYLE }}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={onCancel}
-            disabled={busy}
-          >
-            {t('note.cancel')}
-          </button>
+          {onVisualAction && (
+            <>
+              <button
+                type="button"
+                className={SOFT_BUTTON_CLASS}
+                style={{ ...buttonStyle, ...SOFT_BUTTON_ACTIVE_STYLE }}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onVisualAction('table')}
+                disabled={busy}
+              >
+                {t('shot.actionTable')}
+              </button>
+              <button
+                type="button"
+                className={SOFT_BUTTON_CLASS}
+                style={{ ...buttonStyle, ...SOFT_BUTTON_ACTIVE_STYLE }}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onVisualAction('ocr')}
+                disabled={busy}
+              >
+                {t('shot.actionOcr')}
+              </button>
+            </>
+          )}
           <button
             type="button"
             className={SOFT_BUTTON_CLASS}
@@ -164,6 +181,16 @@ export function ScreenshotOverlay({
           >
             <ChatIcon size={12} />
             {t('action.insertItemShort')}
+          </button>
+          <button
+            type="button"
+            className={SOFT_BUTTON_CLASS}
+            style={{ ...buttonStyle, ...SOFT_BUTTON_STYLE }}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onCancel}
+            disabled={busy}
+          >
+            {t('note.cancel')}
           </button>
         </div>
       )}

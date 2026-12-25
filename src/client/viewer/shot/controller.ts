@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import type { VisualMode } from '../../../research/visual/types'
 import type { InsertOutcome } from '../../inline'
 import type { Translate } from '../../locales'
 import { showToast } from '../../paneStore'
@@ -34,6 +35,8 @@ export interface ShotControllerDeps {
   buildMeta(frame: CaptureFrame, rect: ClientRect): ShotMeta
   watermark(meta: ShotMeta): string
   insert(png: Blob, meta: ShotMeta): InsertOutcome
+  /** P1-03：把采集帧与选区交给视觉核对工作台（不盖水印、不直接插对话）。 */
+  onVisualSelect?(mode: Exclude<VisualMode, 'manual'>, frame: CaptureFrame, rect: ClientRect): void
 }
 
 export interface ShotController {
@@ -49,6 +52,7 @@ export interface ShotController {
   start(): void
   select(rect: ClientRect): void
   confirm(): void
+  visualAction?: (mode: Exclude<VisualMode, 'manual'>) => void
   cancel(): void
 }
 
@@ -189,6 +193,16 @@ export function useShotController(deps: ShotControllerDeps): ShotController {
     })()
   }, [frame, selection, cancel])
 
+  const visualAction = useCallback((mode: Exclude<VisualMode, 'manual'>): void => {
+    if (frame === null || selection === null || busyRef.current) return
+    const handler = depsRef.current.onVisualSelect
+    if (!handler) return
+    const capturedFrame = frame
+    const capturedSelection = selection
+    cancel()
+    handler(mode, capturedFrame, capturedSelection)
+  }, [frame, selection, cancel])
+
   /** 按钮可用性：内置适配器恒可用；快照要等桥接脚本就绪且版本够新。 */
   const resolved = resolveAdapter(deps)
   const unavailable = resolved?.unavailable?.() ?? null
@@ -208,6 +222,7 @@ export function useShotController(deps: ShotControllerDeps): ShotController {
     start,
     select,
     confirm,
+    visualAction: deps.onVisualSelect ? visualAction : undefined,
     cancel,
   }
 }

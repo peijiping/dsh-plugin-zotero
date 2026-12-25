@@ -541,7 +541,19 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
       reportZoom()
       bumpGeometry()
     }, { signal: abort.signal })
-    eventBus.on('pagerendered', () => {
+    eventBus.on('pagerendered', (event: { pageNumber?: number }) => {
+      if (typeof event?.pageNumber === 'number') {
+        const pageView = viewer.getPageView(event.pageNumber - 1)
+        const pageDiv = pageView?.div as HTMLElement | undefined
+        const view = pageView?.pdfPage?.view as readonly number[] | undefined
+        if (pageDiv && view && view.length >= 4) {
+          pageDiv.dataset.zpPdfOffsetX = String(Math.min(view[0], view[2]))
+          pageDiv.dataset.zpPdfOffsetY = String(Math.min(view[1], view[3]))
+          pageDiv.dataset.zpPdfWidth = String(Math.abs(view[2] - view[0]))
+          pageDiv.dataset.zpPdfHeight = String(Math.abs(view[3] - view[1]))
+          pageDiv.dataset.zpRotation = String(pageView.viewport?.rotation ?? 0)
+        }
+      }
       bumpGeometry()
     }, { signal: abort.signal })
     eventBus.on('textlayerrendered', (event: { pageNumber: number }) => {
@@ -997,6 +1009,55 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
         const mark = viewportBox(pageView.viewport, rect)
         element.scrollTo({top: element.scrollTop + pageView.div.getBoundingClientRect().top
           - element.getBoundingClientRect().top + mark.top + mark.height / 2 - element.clientHeight / 2})
+        // P1-03 视觉证据回跳：检查页尺寸一致性，并在原页 DOM 上绘制脉冲高亮框（支持单元格子框）。
+        if (target.visual) {
+          const view = pageView.pdfPage?.view as readonly number[] | undefined
+          if (target.visual.pageSize && view && view.length >= 4) {
+            const curW = Math.abs(view[2] - view[0])
+            const curH = Math.abs(view[3] - view[1])
+            if (Math.abs(curW - target.visual.pageSize[0]) > 4 || Math.abs(curH - target.visual.pageSize[1]) > 4) {
+              showToast('附件页面尺寸与捕获视觉证据时不一致，请以历史原图快照核对')
+            }
+          }
+          const pageDiv = pageView.div as HTMLElement
+          pageDiv.querySelectorAll('[data-zp-visual-highlight]').forEach((node) => node.remove())
+          const box = document.createElement('div')
+          box.dataset.zpVisualHighlight = '1'
+          Object.assign(box.style, {
+            position: 'absolute',
+            left: `${mark.left}px`,
+            top: `${mark.top}px`,
+            width: `${Math.max(8, mark.width)}px`,
+            height: `${Math.max(8, mark.height)}px`,
+            border: '2px solid #4268bc',
+            background: 'rgba(66, 104, 188, 0.14)',
+            borderRadius: '4px',
+            boxShadow: '0 0 0 4px rgba(66, 104, 188, 0.25)',
+            pointerEvents: 'none',
+            zIndex: '25',
+          })
+          if (target.visual.cellBox) {
+            const [cx, cy, cw, ch] = target.visual.cellBox
+            const cellEl = document.createElement('div')
+            Object.assign(cellEl.style, {
+              position: 'absolute',
+              left: `${cx * 100}%`,
+              top: `${cy * 100}%`,
+              width: `${cw * 100}%`,
+              height: `${ch * 100}%`,
+              border: '2px solid #d97706',
+              background: 'rgba(245, 158, 11, 0.28)',
+              borderRadius: '2px',
+              pointerEvents: 'none',
+            })
+            box.appendChild(cellEl)
+          }
+          pageDiv.appendChild(box)
+          window.setTimeout(() => {
+            box.style.boxShadow = 'none'
+            box.style.background = 'rgba(66, 104, 188, 0.06)'
+          }, 2200)
+        }
       }
       resumedUrlRef.current = url
       positionedEvidence.current = target

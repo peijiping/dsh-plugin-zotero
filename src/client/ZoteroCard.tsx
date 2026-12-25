@@ -72,6 +72,9 @@ const TRANSLATE_PROVIDERS = ['bing', 'deepseek'] as const
  */
 const TRANSLATE_TARGETS = ['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'fr', 'de', 'ru'] as const
 
+const VISUAL_CONSENT_FIELD = 'visualExternalConsent'
+const VISUAL_CONSENTS = ['ask', 'session', 'never'] as const
+
 /** 可配置字段名，与 Host `Config` schema 一一对应。 */
 type FieldName =
   | 'zoteroBaseUrl'
@@ -81,6 +84,8 @@ type FieldName =
   | 'fulltextMaxBytes'
   | 'defaultLimit'
   | 'easyScholarKey'
+  | 'visualModel'
+  | 'localOcrUrl'
 
 interface FieldMeta {
   name: FieldName
@@ -112,7 +117,13 @@ const JOURNAL_FIELDS: readonly FieldMeta[] = [
   { name: 'easyScholarKey', numeric: false },
 ]
 
-const ALL_FIELDS: readonly FieldMeta[] = [...API_FIELDS, ...MCP_FIELDS, ...JOURNAL_FIELDS]
+/** 「图表、公式与扫描件识别（P1-03）」组的字段。 */
+const VISUAL_FIELDS: readonly FieldMeta[] = [
+  { name: 'visualModel', numeric: false },
+  { name: 'localOcrUrl', numeric: false },
+]
+
+const ALL_FIELDS: readonly FieldMeta[] = [...API_FIELDS, ...MCP_FIELDS, ...JOURNAL_FIELDS, ...VISUAL_FIELDS]
 
 /**
  * 自动保存的静默窗口（毫秒）：最后一次改动后停手这么久才落盘。
@@ -152,6 +163,9 @@ interface CardState extends SettingsFormState {
   translateTarget: SettingsFieldState
   easyScholarKey: SettingsFieldState
   styleJournalTags: SettingsFieldState
+  visualExternalConsent: SettingsFieldState
+  visualModel: SettingsFieldState
+  localOcrUrl: SettingsFieldState
 }
 
 /** 席位注册时经 `inject()` 下发给组件的面。 */
@@ -263,6 +277,7 @@ export class ZoteroCardController {
       booleanField(STYLE_TAGS_FIELD),
       enumField(TRANSLATE_PROVIDER_FIELD, TRANSLATE_PROVIDERS, 'bing'),
       enumField(TRANSLATE_TARGET_FIELD, TRANSLATE_TARGETS, 'auto'),
+      enumField(VISUAL_CONSENT_FIELD, VISUAL_CONSENTS, 'ask'),
     ])
     this.store = this.form.bind(() => this.projection())
   }
@@ -283,6 +298,9 @@ export class ZoteroCardController {
       translateTarget: this.form.field(TRANSLATE_TARGET_FIELD),
       easyScholarKey: this.form.field('easyScholarKey'),
       styleJournalTags: this.form.field(STYLE_TAGS_FIELD),
+      visualExternalConsent: this.form.field(VISUAL_CONSENT_FIELD),
+      visualModel: this.form.field('visualModel'),
+      localOcrUrl: this.form.field('localOcrUrl'),
     }
   }
 
@@ -969,6 +987,27 @@ export function ZoteroSettingsSection(props: CardProps): ReactElement {
       <section style={SETTINGS_CARD_STYLE}>
         <SectionTitle style={CARD_TITLE_STYLE}>{t('group.translate')}</SectionTitle>
         {renderTranslate()}
+      </section>
+      <section style={SETTINGS_CARD_STYLE}>
+        <SectionTitle style={CARD_TITLE_STYLE}>{t('group.visual')}</SectionTitle>
+        <div style={TOOL_ROW_STYLE}>
+          <div style={TOOL_INFO_STYLE}>
+            <span style={TRANSLATE_LABEL_STYLE}>{t('field.visualConsent')}</span>
+            <span style={TOOL_DESC_STYLE}>{t('field.visualConsentHint')}</span>
+          </div>
+          <select
+            value={state.visualExternalConsent.text || 'ask'}
+            disabled={locked}
+            onChange={(event) => props.edit(VISUAL_CONSENT_FIELD, event.target.value)}
+            style={PROVIDER_SELECT_STYLE}
+            aria-label={t('field.visualConsent')}
+          >
+            {VISUAL_CONSENTS.map((value) => (
+              <option key={value} value={value}>{t(`visual.consent.${value}`)}</option>
+            ))}
+          </select>
+        </div>
+        {VISUAL_FIELDS.map(renderField)}
       </section>
       <section style={SETTINGS_CARD_STYLE}>
         <SectionTitle style={CARD_TITLE_STYLE}>{t('group.journal')}</SectionTitle>

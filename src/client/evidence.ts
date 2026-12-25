@@ -16,6 +16,16 @@ export interface EvidenceLocation {
   /** Native note references remain navigable after the original annotation is deleted. */
   position?: { pageIndex: number; rects: [number, number, number, number][] }
   snapshot?: { selector: string; start: number; end: number }
+  /** P1-03 视觉证据回跳锚点（原图摘要、旋转角、页尺寸及表内单元格相对框）。 */
+  visual?: {
+    visualId: string
+    imageSha256: string
+    attachmentVersion?: number
+    rotation?: 0 | 90 | 180 | 270
+    pageSize?: [number, number]
+    cellBox?: [number, number, number, number]
+    label?: string
+  }
 }
 
 export interface EvidenceTarget extends EvidenceLocation {
