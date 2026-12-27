@@ -55,7 +55,8 @@ src/                      # 插件源码（主包，ESM / NodeNext / strict）
 │   ├── store.ts / schema.ts / service.ts  # 存储、表结构升级与 HTTP 服务分发
 │   ├── evidence.ts / knowledge.ts / work.ts / matrix.ts / comparison.ts
 │   ├── tasks.ts / artifacts.ts / cardTemplates.ts / preferences.ts
-│   └── retrieval/        # 检索范围、关键词/混合检索、逐篇统计任务与缓存
+│   ├── retrieval/        # 检索范围、关键词/混合检索、关联阅读与逐篇统计任务
+│   └── visual/           # 图表/公式/表格视觉识别、OCR、校验与原图锚点落盘
 ├── zotero/               # Zotero 协议与领域层
 │   ├── client.ts         # 本地 API 读取 + 笔记提取清洗 + 集成 MCP JSON-RPC
 │   ├── write.ts / key-store.ts  # 本地 API 写通道、版本前置条件、凭据落盘（0600）
@@ -75,7 +76,7 @@ src/                      # 插件源码（主包，ESM / NodeNext / strict）
     ├── InsertMenu.tsx / ReviewDialog.tsx / AnnotationDigestDialog.tsx / ListFulltextDialog.tsx
     ├── answerEvidenceLinks.ts / noteEvidenceNavigation.ts  # 回复证据链接与 zotero:// 直开
     ├── research/         # 我的知识库工作区（证据 / 精读卡片 / 证据矩阵 / 比较历史 / 模板）
-    ├── viewer/           # pdf.js / 快照 / 文本渲染器、标注叠加、截图适配器（shot/）
+    ├── viewer/           # pdf.js / 快照 / 文本渲染器、标注叠加、截图（shot/）与视觉工作台（visual/）
     ├── reference.ts / cite.ts / evidence.ts / reviewEvidence.ts / paneStore.ts
     └── api.ts / compose.ts / styles.ts / locales.ts
 
@@ -133,7 +134,7 @@ dsh --profile zotero                 # 启动，默认访问 http://127.0.0.1:30
 
 - 入口注册在设置对话框的 `settings.section` 席位（id `zotero`，`order: 30`），命名空间 `dsh-plugin-zotero` 与 [cordis.patch.yml](cordis.patch.yml) 的 insert id 同步。
 - **无保存按钮**：改动后防抖 600ms 写入 `~/.dsh/profiles/<profile>/cordis.patch.yml`；离开页面时合法草稿立即冲盘，写盘失败不自动重试。
-- `Config` 所有字段均为 Schemastery `.volatile()`，保存后即时生效无需重启。表单露出 10 个字段（`zoteroBaseUrl`、`requestTimeoutMs`、`fulltextMaxBytes`、`defaultLimit`、`mcpUrl`、`mcpProbeTimeoutMs`、`translateProvider`、`translateTarget`、`easyScholarKey`、`styleJournalTags`），另有 `writeEnabled`、`researchAccess`、`disabledMcpTools` 三个权限控制字段（`fulltextMaxBytes` 为历史键名，单位实为字符）。
+- `Config` 所有字段均为 Schemastery `.volatile()`，保存后即时生效无需重启。表单露出 13 个字段（`zoteroBaseUrl`、`requestTimeoutMs`、`fulltextMaxBytes`、`defaultLimit`、`mcpUrl`、`mcpProbeTimeoutMs`、`translateProvider`、`translateTarget`、`visualExternalConsent`、`visualModel`、`localOcrUrl`、`easyScholarKey`、`styleJournalTags`），另有 `writeEnabled`、`researchAccess`、`disabledMcpTools` 三个权限控制字段（`fulltextMaxBytes` 为历史键名，单位实为字符）。
 
 ### 模型侧 MCP 与权限边界
 
