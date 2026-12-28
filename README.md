@@ -90,7 +90,7 @@ cordis.patch.yml          # bundle patch 层：把本插件插入 profile 层栈
 
 - Node + **pnpm**（统一使用 `pnpm`，勿与 `npm` / `yarn` 混用）。
 - **TypeScript `^5.9.0`**：固定保持 5.9.x，不随依赖例行升级到 TS 7。
-- **DSH `>=0.2.1-rc.3 <0.5.0-0`**：`peerDependencies` 为 `@deepseek-ai/cordis ^4.0.5` 与 `@deepseek-ai/schemastery ^3.18.5`。
+- **DSH `>=0.2.1-rc.3 <=0.6.0`**：`peerDependencies` 为 `@deepseek-ai/cordis ^4.0.5` 与 `@deepseek-ai/schemastery ^3.18.5`。
 - **Zotero 桌面版**：开启本地 API（默认 `127.0.0.1:23119`）。
 - **Zotero MCP Plugin**（`zotero-integrated-mcp`，默认 `127.0.0.1:23120/mcp`）：使用 MCP 补充检索、分类管理、导入与导出能力时需要；写操作需同时在 MCP 插件设置中开启「允许写操作」。
 
