@@ -42,9 +42,11 @@ import { writeClipboard } from './clipboard'
 import { useDismiss } from './dismiss'
 import { makeEvidence } from './evidence'
 import type { AttachmentCitation } from './cite'
+import type { TextBlock } from './fulltextBlocks'
 import { FulltextScope, type FulltextMode } from './fulltextScope'
 import { InsertMenu } from './InsertMenu'
 import type { DocumentOutlineItem } from './viewer/types'
+import { readAttachmentBlocks } from './viewer/pdfLayout'
 import { useFloatingBox } from './floatingBox'
 import { itemFieldRows } from './itemFields'
 import { itemTypeLabel } from './itemType'
@@ -391,6 +393,29 @@ export function InfoPanel({
    * 只能从正文算，所以放在详情侧算一次并按正文串身份缓存：20 万字符跑一遍
    * `estimateTokens` 是几毫秒级，没必要每次重绘都跑。
    */
+  /**
+   * 无书签时的正文段落块：目录确认没有书签后，按 PDF 版面几何异步切一次。
+   * 插入菜单的块数、全文浮层的列表都用这一份（切分与缓存见 `viewer/pdfLayout.ts`）。
+   */
+  const [blocks, setBlocks] = useState<TextBlock[]>([])
+  const noOutline = outline !== null && outline.length === 0
+  useEffect(() => {
+    setBlocks([])
+    if (!noOutline || detail.itemType === 'note' || detail.fulltext?.revision === undefined) return
+    const fulltext = detail.fulltext
+    const attachment = detail.attachments.find((item) => item.key === fulltext.attachmentKey)
+    const controller = new AbortController()
+    readAttachmentBlocks(attachment, fulltext.content, fulltext.revision, controller.signal)
+      .then((next) => {
+        if (!controller.signal.aborted) setBlocks(next)
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [noOutline, detail.key, detail.itemType, detail.fulltext, detail.attachments])
+
+  /** 给插入菜单的块数：只在目录确认无书签时给（有书签不出现段落块入口）。 */
+  const blockCount = noOutline ? blocks.length : null
+
   const fulltextTokens = useMemo(
     () => estimateTokens(detail.fulltext?.content ?? ''),
     [detail.fulltext?.content],
@@ -653,9 +678,11 @@ export function InfoPanel({
           fulltextTruncated={detail.fulltext?.truncated === true}
           fulltextTokens={fulltextTokens}
           chapterCount={outline === null ? null : outline.length}
+          blockCount={blockCount}
           onCite={onCite}
           onInsertWhole={() => openFulltext('all')}
           onPickChapters={() => openFulltext('chapter')}
+          onPickBlocks={() => openFulltext('blocks')}
           onPickRanges={() => openFulltext('chars')}
           onScreenshot={onScreenshot}
           screenshotAvailable={screenshotAvailable}
@@ -927,6 +954,7 @@ export function InfoPanel({
         attachmentTitle={attachmentTitle}
         detail={detail}
         outline={outline}
+        blocks={blocks}
         anchorRef={rootRef}
         triggerRef={insertTriggerRef}
         initialMode={fulltextMode}

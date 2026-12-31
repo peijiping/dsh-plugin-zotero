@@ -7,9 +7,11 @@ import { ApiFailure, fetchFulltext, fetchItem } from './api'
 import { ChatIcon } from './actionIcons'
 import { reviewEvidenceSource, reviewSourceText, reviewText, type ReviewSource } from './cite'
 import { createReviewRun, displayReviewEvidence } from './reviewEvidence'
+import { findAbstractRange, planBlocks, type TextBlock } from './fulltextBlocks'
 import { planChapters, type ChapterPlan } from './fulltextPlan'
 import { sliceFulltext } from './fulltextRange'
 import { readAttachmentOutline } from './viewer/attachmentOutline'
+import { readAttachmentBlocks } from './viewer/pdfLayout'
 import type { DocumentOutlineItem } from './viewer/types'
 import { tpl, type Translate } from './locales'
 import { wrapCitation } from './reference'
@@ -19,18 +21,26 @@ import { useWorkspace } from './research/Workspace'
 
 const INITIAL_CHARS = 6000
 
+/** 发送范围：书目 / 整篇 / 章节 / 段落块 / 摘要 / 字符区间。 */
+type ReviewMode = 'metadata' | 'range' | 'all' | 'chapter' | 'blocks' | 'abstract'
+
 interface ReviewRow {
   item: ZoteroItemSummary
   detail?: ZoteroItemDetail
   attachmentKey: string
   fulltext?: ZoteroFulltext | null
   error?: 'load' | 'host'
-  mode: 'metadata' | 'range' | 'all' | 'chapter'
+  mode: ReviewMode
   outline?: DocumentOutlineItem[]
   outlineError?: boolean
   chapters: ReadonlySet<number>
   start: string
   end: string
+  /** 正文段落块：无书签时的兜底范围，随全文一起算好。 */
+  blocks: TextBlock[]
+  blockPicks: ReadonlySet<number>
+  /** 用户手动改过发送范围：默认范围的自动调整（无书签→摘要）不再覆盖。 */
+  modeTouched: boolean
 }
 
 interface Props {
@@ -41,7 +51,17 @@ interface Props {
 }
 
 function createRow(item: ZoteroItemSummary): ReviewRow {
-  return { item, attachmentKey: '', mode: 'all', chapters: new Set(), start: '0', end: String(INITIAL_CHARS) }
+  return {
+    item,
+    attachmentKey: '',
+    mode: 'all',
+    chapters: new Set(),
+    start: '0',
+    end: String(INITIAL_CHARS),
+    blocks: [],
+    blockPicks: new Set(),
+    modeTouched: false,
+  }
 }
 
 interface ReviewSelection {
@@ -58,6 +78,21 @@ function getSelection(row: ReviewRow, t: Translate, plan: ChapterPlan | null): R
     const slice = sliceFulltext(index.content, plan.range)
     if (slice.text === '') return null
     return { range: plan.range, scope: plan.scope, text: slice.text }
+  }
+  if (row.mode === 'blocks') {
+    const blocksPlan = planBlocks(index.content, row.blocks, row.blockPicks, t)
+    if (blocksPlan === null) return null
+    const slice = sliceFulltext(index.content, blocksPlan.range)
+    if (slice.text === '') return null
+    return { range: blocksPlan.range, scope: blocksPlan.scope, text: slice.text }
+  }
+  if (row.mode === 'abstract') {
+    const span = findAbstractRange(index.content)
+    if (span === null) return null
+    const range = `o:${span.start}:${span.end}`
+    const slice = sliceFulltext(index.content, range)
+    if (slice.text === '') return null
+    return { range, scope: t('fulltext.scope.abstract'), text: slice.text }
   }
   if (row.mode === 'all') return { range: 'all', scope: t('fulltext.scope.all'), text: index.content }
   if (row.start.trim() === '' || row.end.trim() === '') return null
@@ -97,6 +132,7 @@ export function ReviewDialog({ t, items, onClose, onConfirm }: Props): ReactElem
               error: undefined,
               attachmentKey,
               fulltext,
+              blocks: [],
               end: String(Math.min(INITIAL_CHARS, fulltext?.content.length ?? INITIAL_CHARS)),
             } : row))
           } catch {
@@ -139,7 +175,9 @@ export function ReviewDialog({ t, items, onClose, onConfirm }: Props): ReactElem
           else if (plan?.fallbackAll) status = t('review.chaptersUnlocated')
           else if (selected === null) status = t('review.chaptersChoose')
         } else if (selected === null) {
-          status = tpl(t('review.invalidRange'), { count: row.fulltext.content.length })
+          status = row.mode === 'blocks' ? t('review.blocksChoose')
+            : row.mode === 'abstract' ? t('review.abstractMissing')
+            : tpl(t('review.invalidRange'), { count: row.fulltext.content.length })
         }
       }
     }
@@ -266,7 +304,11 @@ function ReviewControls({ t, row, update }: {
         update({ fulltext: undefined, error: 'host' })
         return
       }
-      update({ fulltext, end: String(Math.min(INITIAL_CHARS, fulltext?.content.length ?? INITIAL_CHARS)) })
+      update({
+        fulltext,
+        blocks: [],
+        end: String(Math.min(INITIAL_CHARS, fulltext?.content.length ?? INITIAL_CHARS)),
+      })
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
       const outdated = error instanceof ApiFailure && error.code === 'bad_request' && error.message.includes('未知 action')
@@ -277,18 +319,49 @@ function ReviewControls({ t, row, update }: {
   }, [attachmentKey, detail, row.fulltext, row.error])
 
   useEffect(() => {
-    if (row.mode !== 'chapter' || row.outline !== undefined || row.outlineError || row.fulltext?.revision === undefined) return
+    // 目录要主动读：不只是「按章节」需要它，判断「有没有书签 → 要不要默认摘要」也靠它。
+    if (row.mode === 'metadata' || row.outline !== undefined || row.outlineError || row.fulltext?.revision === undefined) return
     const controller = new AbortController()
     const attachment = detail?.attachments.find((item) => item.key === attachmentKey)
-    readAttachmentOutline(attachment, row.fulltext.content, controller.signal).then((outline) => {
-      if (!controller.signal.aborted) {
-        update({ outline })
+    const content = row.fulltext.content
+    async function load(): Promise<void> {
+      let outline: DocumentOutlineItem[]
+      try {
+        outline = await readAttachmentOutline(attachment, content, controller.signal)
+      } catch {
+        if (!controller.signal.aborted) update({ outlineError: true })
+        return
       }
-    }).catch(() => {
-      if (!controller.signal.aborted) update({ outlineError: true })
-    })
+      if (controller.signal.aborted) return
+      const changes: Partial<ReviewRow> = { outline }
+      // 无书签 PDF：默认取摘要（识别得到时）；用户手动改过范围就不动。
+      if (outline.length === 0 && !row.modeTouched && (row.mode === 'all' || row.mode === 'chapter')) {
+        changes.mode = findAbstractRange(content) === null ? 'all' : 'abstract'
+      }
+      update(changes)
+    }
+    void load()
     return () => controller.abort()
-  }, [row.item.key, row.mode, row.outline, row.outlineError, row.fulltext, detail, attachmentKey])
+  }, [row.item.key, row.mode, row.modeTouched, row.outline, row.outlineError, row.fulltext, detail, attachmentKey])
+
+  useEffect(() => {
+    // 无书签：段落块按 PDF 版面几何异步切（和 InfoPanel 共用缓存）。
+    if (row.outline === undefined || row.outline.length > 0 || row.fulltext?.revision === undefined) return
+    const controller = new AbortController()
+    const attachment = detail?.attachments.find((item) => item.key === attachmentKey)
+    readAttachmentBlocks(attachment, row.fulltext.content, row.fulltext.revision, controller.signal)
+      .then((blocks) => {
+        if (!controller.signal.aborted) update({ blocks })
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+    // 只在「确认无书签 / 换附件 / 全文重取」时重新切块；切块结果本身不再触发。
+  }, [row.item.key, row.outline, row.fulltext, detail, attachmentKey])
+
+  const outlineReady = row.outline !== undefined
+  const hasOutline = (row.outline?.length ?? 0) > 0
+  const hasBlocks = row.blocks.length > 0
+  const hasAbstract = row.fulltext?.revision !== undefined && findAbstractRange(row.fulltext.content) !== null
 
   return (
     <>
@@ -300,7 +373,9 @@ function ReviewControls({ t, row, update }: {
               value={attachmentKey}
               style={{ maxWidth: '100%' }}
               onChange={(event) => update({
-                attachmentKey: event.target.value, fulltext: undefined, error: undefined, outline: undefined, outlineError: false, chapters: new Set(), start: '0', end: String(INITIAL_CHARS),
+                attachmentKey: event.target.value, fulltext: undefined, error: undefined, outline: undefined, outlineError: false,
+                chapters: new Set(), blocks: [], blockPicks: new Set(), mode: 'all', modeTouched: false,
+                start: '0', end: String(INITIAL_CHARS),
               })}
             >
               {detail?.attachments.map((item) => <option key={item.key} value={item.key}>{item.title || item.filename || item.key}</option>)}
@@ -311,11 +386,18 @@ function ReviewControls({ t, row, update }: {
           {t('review.scope')}{' '}
           <select value={row.mode} onChange={(event) => {
             const mode = event.target.value
-            if (mode === 'metadata' || mode === 'range' || mode === 'all' || mode === 'chapter') update({ mode })
+            if (mode === 'metadata' || mode === 'range' || mode === 'all' || mode === 'chapter' || mode === 'blocks' || mode === 'abstract') {
+              update({ mode, modeTouched: true })
+            }
           }}>
             <option value="metadata">{t('review.coverage.metadata')}</option>
             <option value="all">{t('fulltext.scope.all')}</option>
-            <option value="chapter">{t('fulltext.mode.chapter')}</option>
+            {/* 目录未就绪或确实有书签：保留「按章节」；确认无书签后让位给段落块/摘要。 */}
+            {(!outlineReady || hasOutline || row.mode === 'chapter') && <option value="chapter">{t('fulltext.mode.chapter')}</option>}
+            {((outlineReady && !hasOutline && hasBlocks) || row.mode === 'blocks') && (
+              <option value="blocks">{tpl(t('fulltext.option.blocks'), { n: row.blocks.length })}</option>
+            )}
+            {(hasAbstract || row.mode === 'abstract') && <option value="abstract">{t('fulltext.scope.abstract')}</option>}
             <option value="range">{t('fulltext.option.chars')}</option>
           </select>
         </label>
@@ -330,6 +412,31 @@ function ReviewControls({ t, row, update }: {
       </div>
       {row.mode === 'chapter' && row.outlineError && (
         <Button type="button" size="sm" onClick={() => update({ outlineError: false })}>{t('action.retry')}</Button>
+      )}
+      {row.mode === 'blocks' && row.blocks.length > 0 && (
+        <fieldset style={{ margin: '8px 0', padding: '6px 10px', border: '1px solid rgba(127,127,127,0.24)', borderRadius: 6 }}>
+          <legend>{t('review.blocks')}</legend>
+          <div style={{ display: 'flex', gap: 6, marginBottom: 4 }}>
+            <Button type="button" size="sm" onClick={() => update({ blockPicks: new Set(row.blocks.map((_, index) => index)) })}>
+              {t('fulltext.selectAll')}
+            </Button>
+            <Button type="button" size="sm" onClick={() => update({ blockPicks: new Set() })}>{t('fulltext.clear')}</Button>
+          </div>
+          <div style={{ maxHeight: 200, overflow: 'auto' }}>
+            {row.blocks.map((block, index) => (
+              <label key={index} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '3px 0' }}>
+                <input type="checkbox" checked={row.blockPicks.has(index)} onChange={() => {
+                  const blockPicks = new Set(row.blockPicks)
+                  if (blockPicks.has(index)) blockPicks.delete(index)
+                  else blockPicks.add(index)
+                  update({ blockPicks })
+                }} />
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{block.title}</span>
+                <small style={{ marginLeft: 'auto', whiteSpace: 'nowrap' }}>{tpl(t('fulltext.blockChars'), { n: block.chars.toLocaleString() })}</small>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       )}
       {row.mode === 'chapter' && row.outline !== undefined && row.outline.length > 0 && (
         <fieldset style={{ margin: '8px 0', padding: '6px 10px', border: '1px solid rgba(127,127,127,0.24)', borderRadius: 6 }}>

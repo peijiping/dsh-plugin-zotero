@@ -8,6 +8,7 @@ import type { DocumentOutlineItem, OutlineTarget } from './viewer/types'
 import { parseMarkdownHeadings } from './viewer/outline'
 import { useDismiss } from './dismiss'
 import { useFloatingBox } from './floatingBox'
+import { planBlocks, type TextBlock } from './fulltextBlocks'
 import { planChapters, type ChapterPlan } from './fulltextPlan'
 import { sliceFulltext } from './fulltextRange'
 import type { Translate } from './locales'
@@ -21,6 +22,8 @@ interface Props {
   detail: ZoteroItemDetail
   /** 目录浮层那份章节列表（按当前文档归属；null = 还没解析出来）。 */
   outline: DocumentOutlineItem[] | null
+  /** 无书签时的正文段落块（由 InfoPanel 异步切好传入；有章节时忽略）。 */
+  blocks: readonly TextBlock[]
   attachmentTitle: string
   /** 几何测量基准：覆盖阅读区的透明容器（InfoPanel 的 rootRef）。 */
   anchorRef: { readonly current: HTMLElement | null }
@@ -33,8 +36,8 @@ interface Props {
   initialMode?: FulltextMode
 }
 
-/** 四种范围方式，与下拉选项及插入菜单一致。 */
-export type FulltextMode = 'all' | 'chapter' | 'chars' | 'headings'
+/** 五种范围方式，与下拉选项及插入菜单一致；`blocks` 只用于没有书签目录的文档。 */
+export type FulltextMode = 'all' | 'chapter' | 'blocks' | 'chars' | 'headings'
 
 const PANEL_WIDTH = 380
 const PANEL_MIN_WIDTH = 300
@@ -50,10 +53,12 @@ const PANEL_MAX_HEIGHT_RATIO = 0.5
 const SCOPE_BOX_KEY = '__fulltext_scope__'
 
 export function FulltextScope({
-  t, open, detail, outline, attachmentTitle, anchorRef, triggerRef, onClose, onConfirm, initialMode,
+  t, open, detail, outline, blocks: documentBlocks, attachmentTitle, anchorRef, triggerRef, onClose, onConfirm, initialMode,
 }: Props): ReactElement | null {
   const [mode, setMode] = useState<FulltextMode>(initialMode ?? 'chapter')
   const [selected, setSelected] = useState<Set<number>>(() => new Set())
+  const [selectedBlocks, setSelectedBlocks] = useState<Set<number>>(() => new Set())
+  const [expandedBlock, setExpandedBlock] = useState<number | null>(null)
   const [start, setStart] = useState('0')
   const [end, setEnd] = useState('')
   const [fromTitle, setFromTitle] = useState('')
@@ -69,16 +74,27 @@ export function FulltextScope({
    */
   const hasChapters = items.length > 0
   /**
+   * 没有书签目录时按正文段落切块（块名取自段首文字）。有书签的文档不出现段落块 ——
+   * 书签目录比段落块精确得多，别用两套列表让用户挑。
+   */
+  const blocks = hasChapters ? [] : documentBlocks
+  const hasBlocks = blocks.length > 0
+  /**
    * 「标题区间」只认 Markdown `#` 标题（PDF / 网页快照的标题在另一套字符空间里，
    * 拿 `#` 去它们正文里找必然为空），所以这里独立算一次，**不按当前方式门控**：
    * 下拉里要在没切过去的时候就把它置灰。
    */
   const markdownTitles = useMemo(() => parseMarkdownHeadings(content).map((item) => item.title), [content])
   const hasHeadings = markdownTitles.length > 0
-  /** 选中的方式不可用时退到字符区间（那里永远有得选），别把用户锁在禁用项上。 */
-  const activeMode: FulltextMode = (mode === 'chapter' && !hasChapters) || (mode === 'headings' && !hasHeadings)
-    ? 'chars'
-    : mode
+  /**
+   * 选中的方式不可用时退回：无章节优先退到段落块（同为「按内容挑几段」），
+   * 再退回字符区间（那里永远有得选），别把用户锁在禁用项上。
+   */
+  const activeMode: FulltextMode = mode === 'chapter' && !hasChapters
+    ? (hasBlocks ? 'blocks' : 'chars')
+    : mode === 'blocks' && !hasBlocks
+      ? (hasChapters ? 'chapter' : 'chars')
+      : mode === 'headings' && !hasHeadings ? 'chars' : mode
 
   const box = useFloatingBox({
     open,
@@ -98,6 +114,8 @@ export function FulltextScope({
     if (!open) return
     setMode(initialMode ?? 'chapter')
     setSelected(new Set())
+    setSelectedBlocks(new Set())
+    setExpandedBlock(null)
     setStart('0')
     setEnd(String(content.length))
     setFromTitle('')
@@ -111,6 +129,8 @@ export function FulltextScope({
         return { range: 'all', scope: t('fulltext.scope.all'), chars: content.length, estimated: false, fallbackAll: false }
       case 'chapter':
         return planChapters(content, items, selected, t)
+      case 'blocks':
+        return planBlocks(content, blocks, selectedBlocks, t)
       case 'chars': {
         const a = Math.min(content.length, Math.max(0, Math.trunc(Number(start) || 0)))
         const b = Math.min(content.length, Math.max(0, Math.trunc(Number(end) || 0)))
@@ -136,7 +156,7 @@ export function FulltextScope({
         }
       }
     }
-  }, [activeMode, content, items, selected, t, start, end, fromTitle, toTitle])
+  }, [activeMode, blocks, content, items, selected, selectedBlocks, t, start, end, fromTitle, toTitle])
 
   /**
    * 真正会被插入的那段正文。
@@ -166,6 +186,15 @@ export function FulltextScope({
 
   function toggleChapter(index: number): void {
     setSelected((current) => {
+      const next = new Set(current)
+      if (next.has(index)) next.delete(index)
+      else next.add(index)
+      return next
+    })
+  }
+
+  function toggleBlock(index: number): void {
+    setSelectedBlocks((current) => {
       const next = new Set(current)
       if (next.has(index)) next.delete(index)
       else next.add(index)
@@ -236,6 +265,10 @@ export function FulltextScope({
               ? tpl(t('fulltext.option.chapter'), { n: items.length })
               : t('fulltext.mode.chapterNoSections')}
           </option>
+          {/* 没有书签的文档才出现段落块：书签目录与段落块不并排，免得两套列表打架。 */}
+          {hasBlocks && (
+            <option value="blocks">{tpl(t('fulltext.option.blocks'), { n: blocks.length })}</option>
+          )}
           <option value="chars">{t('fulltext.option.chars')}</option>
           {/* 同理：正文里没有 `#` 标题就没什么可挑的区间，置灰标成「无标题」。 */}
           <option value="headings" disabled={!hasHeadings}>
@@ -275,6 +308,61 @@ export function FulltextScope({
             </div>
           ) : (
             <p style={hintStyle}>{t('fulltext.noChapters')}</p>
+          )
+        )}
+
+        {activeMode === 'blocks' && (
+          hasBlocks ? (
+            <div style={chapterListStyle}>
+              <div style={chapterActionsStyle}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBlocks(new Set(blocks.map((_, i) => i)))}
+                  style={linkStyle}
+                >
+                  {t('fulltext.selectAll')}
+                </button>
+                <button type="button" onClick={() => setSelectedBlocks(new Set())} style={linkStyle}>
+                  {t('fulltext.clear')}
+                </button>
+              </div>
+              {blocks.map((block, index) => {
+                const expanded = expandedBlock === index
+                return (
+                  <div key={`${block.start}-${block.end}`} style={blockItemStyle}>
+                    <div style={{
+                      ...chapterRowStyle,
+                      alignItems: 'flex-start',
+                      backgroundColor: selectedBlocks.has(index) ? 'rgba(74,134,232,0.10)' : 'transparent',
+                    }}>
+                      <label style={blockLabelStyle}>
+                        <input
+                          type="checkbox"
+                          checked={selectedBlocks.has(index)}
+                          onChange={() => toggleBlock(index)}
+                          style={checkStyle}
+                        />
+                        <span style={{ wordBreak: 'break-word' }}>{block.title}</span>
+                      </label>
+                      <span style={chapterMetaStyle}>
+                        {tpl(t('fulltext.blockChars'), { n: block.chars.toLocaleString() })}
+                      </span>
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        onClick={() => setExpandedBlock(expanded ? null : index)}
+                        style={blockExpandStyle}
+                      >
+                        {expanded ? t('fulltext.blockCollapse') : t('fulltext.blockExpand')}
+                      </button>
+                    </div>
+                    {expanded && <p style={blockBodyStyle}>{content.slice(block.start, block.end)}</p>}
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p style={hintStyle}>{t('fulltext.blocksEmpty')}</p>
           )
         )}
 
@@ -391,6 +479,21 @@ const chapterRowStyle = {
 } as const
 const chapterMetaStyle = { flexShrink: 0, fontSize: 11, opacity: 0.6 } as const
 const checkStyle = { flexShrink: 0, cursor: 'pointer' } as const
+
+/** 段落块行：与章节行同款，但块名可换行、行尾带字数与展开按钮。 */
+const blockItemStyle = { display: 'flex', flexDirection: 'column' } as const
+const blockLabelStyle = {
+  flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 6, cursor: 'pointer',
+} as const
+const blockExpandStyle = {
+  flexShrink: 0, padding: 0, border: 'none', background: 'transparent',
+  color: ACCENT, fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap',
+} as const
+const blockBodyStyle = {
+  margin: '2px 2px 6px', padding: '6px 8px', borderRadius: 4,
+  background: 'rgba(127,127,127,0.10)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere',
+  maxHeight: 120, overflow: 'auto', fontSize: 11.5, lineHeight: 1.5,
+} as const
 
 const hintStyle = { margin: '12px 2px', fontSize: 12, opacity: 0.75 } as const
 

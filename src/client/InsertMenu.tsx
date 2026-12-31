@@ -92,11 +92,19 @@ interface Props {
    * `null` 表示目录还没解析出来（刚切文献的一瞬）→ 先别判死，保持可点。
    */
   chapterCount: number | null
+  /**
+   * 无书签时正文能切成多少段落块（`null` = 不适用：有书签或目录还没解析出来）。
+   *
+   * 只有「确实没有章节」且「确实切得出块」时才把「按段落块选择」摆出来 ——
+   * 有书签的文档仍走章节目录，不出现第二套列表。
+   */
+  blockCount: number | null
   /** 主按钮：插文献信息 / 笔记正文。 */
   onCite(): void
   /** 整篇全文直插，不弹浮层。 */
   onInsertWhole(): void
   onPickChapters(): void
+  onPickBlocks(): void
   onPickRanges(): void
   onScreenshot(): void
   screenshotAvailable: boolean
@@ -125,9 +133,11 @@ export function InsertMenu({
   fulltextTruncated,
   fulltextTokens,
   chapterCount,
+  blockCount,
   onCite,
   onInsertWhole,
   onPickChapters,
+  onPickBlocks,
   onPickRanges,
   onScreenshot,
   screenshotAvailable,
@@ -258,6 +268,8 @@ export function InsertMenu({
   /** 没有章节的文档：入口直接置灰，别让人点开浮层才看到「没有可解析的章节」。 */
   const chaptersUnavailable = chapterCount === 0
   const chaptersDisabled = fulltextDisabled || chaptersUnavailable
+  /** 无书签但切得出段落块：菜单里多一条「按段落块选择」顶上。 */
+  const blocksAvailable = !selfNote && !fulltextDisabled && chapterCount === 0 && (blockCount ?? 0) > 0
 
   /**
    * 「整篇全文」右侧的两行小字：字数（截断时写「前 N 字 · 已截断」）在上，
@@ -344,12 +356,22 @@ export function InsertMenu({
                 tip={fulltextDisabled
                   ? fulltextUnavailable
                   : chaptersUnavailable
-                    ? t('insert.menu.noChapters')
+                    ? (blocksAvailable ? t('insert.menu.noChaptersWithBlocks') : t('insert.menu.noChapters'))
                     : t('insert.tip.chapters')}
                 disabled={chaptersDisabled}
                 onTip={showTip}
                 onSelect={run(onPickChapters)}
               />
+              {blocksAvailable && (
+                <MenuItem
+                  icon={<BlockIcon />}
+                  label={t('insert.menu.blocks')}
+                  hint={tpl(t('insert.menu.blocksHint'), { n: blockCount ?? 0 })}
+                  tip={t('insert.tip.blocks')}
+                  onTip={showTip}
+                  onSelect={run(onPickBlocks)}
+                />
+              )}
               <MenuItem
                 icon={<RangeIcon />}
                 label={t('insert.menu.ranges')}
@@ -481,6 +503,19 @@ function SectionIcon(): ReactElement {
     <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
       <g stroke="currentColor" strokeWidth="1.05" strokeLinecap="round">
         <path d="M2 3h8M2 6h6M2 9h4" />
+      </g>
+    </svg>
+  )
+}
+
+/** 段落块：两块方框 + 三根横线，区别于「按章节」（纯横线递减）。 */
+function BlockIcon(): ReactElement {
+  return (
+    <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="1.05">
+        <rect x="1.8" y="2" width="3.2" height="3.2" rx="0.8" />
+        <rect x="1.8" y="6.8" width="3.2" height="3.2" rx="0.8" />
+        <path d="M7 3.3h3.2M7 5h2.4M7 8.2h3.2M7 9.9h2.4" strokeLinecap="round" />
       </g>
     </svg>
   )
