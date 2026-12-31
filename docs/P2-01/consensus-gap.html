@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>P2-01 观点分歧、研究空白与补查 · 交互原型</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#1e2c41;--muted:#5d6b80;--line:#dce2ea;--soft:#f6f8fb;--blue:#3b60ae;--sel:#eaf0fc;--green:#216b59;--amber:#925714;--red:#9d3f31;--rail:211px;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#fff}
+h1,h2,h3,p,ul,ol,blockquote{margin:0}ul,ol{padding-left:18px}li{margin:4px 0}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:32px;padding:5px 11px;border:1px solid var(--line);border-radius:7px;background:#fff;white-space:nowrap;font-size:13px;font-weight:500}
+button:hover{color:var(--blue);background:#f2f6fc;border-color:#b7c8e4}
+button.main{color:#fff;background:#4268bc;border-color:#4268bc}
+button.main:hover{background:#345aa9;color:#fff;border-color:#345aa9}
+button.flat,button.link{border-color:transparent;background:transparent;padding:4px 5px}
+button.flat{color:var(--muted)}
+button.link{color:var(--blue)}
+button.flat:hover,button.link:hover{background:var(--sel);color:#284b95;border-color:transparent}
+button.on{background:var(--sel);color:var(--blue);border-color:#b7c8e4}
+button.sm{min-height:26px;font-size:12px;padding:2px 7px}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #82a7ee;outline-offset:1px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+small,.small{font-size:12px;color:var(--muted)}
+.muted{color:var(--muted)}
+.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.row.tight{gap:6px}
+.spread{justify-content:space-between}
+.grow{flex:1}
+
+.top{height:50px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line);font-size:13px;background:#fff}
+.brand{display:flex;gap:9px;align-items:center;font-weight:650;font-size:15px;letter-spacing:.1px}
+.brand b{display:grid;place-items:center;background:#c44145;color:#fff;font:bold 19px Georgia;width:24px;height:24px;border-radius:6px}
+.sep{height:16px;border-left:1px solid var(--line);margin:0 4px}
+.layout{display:flex;height:calc(100dvh - 50px)}
+.rail{width:var(--rail);flex:none;background:#f7f8fa;border-right:1px solid var(--line);padding:16px 12px 14px;display:flex;flex-direction:column;gap:3px;overflow:auto}
+.rail button{background:none;min-height:36px;border:0;justify-content:flex-start;gap:9px;font-size:14px;padding:7px 11px;color:#3e4d63;width:100%;font-weight:400}
+.rail button:hover{background:#e9eef7;color:#3e4d63;border-color:transparent}
+.rail button.active{background:#e4ecfc;color:#3057a1;font-weight:600}
+.rail .rlabel{font-weight:600;letter-spacing:.06em;color:var(--muted);margin:18px 11px 5px;font-size:12px}
+.rail .rlabel:first-child{margin-top:2px}
+.rail button.project{min-height:44px;align-items:flex-start;font-size:13px;line-height:1.45;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.rail button.project svg{margin-top:2px}
+.rail .rend{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:3px}
+.rail .rend button{font-size:13px;min-height:33px;color:var(--muted)}
+main{flex:1;overflow:auto;padding:20px clamp(18px,2.4vw,42px) 46px}
+.wrap{max-width:1360px;margin:auto}
+
+.crumb{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px;margin-bottom:12px}
+.crumb svg{width:14px;height:14px}
+.crumb button{padding-left:0}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.head>div:first-child{flex:1;min-width:min(100%,330px)}
+h1{font-size:clamp(21px,1.8vw,27px);line-height:1.4;font-weight:650;letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}
+h2{font-size:17px;font-weight:650}
+h3{font-size:15px;font-weight:600}
+.sub{color:var(--muted);font-size:13px;margin-top:7px;display:flex;flex-wrap:wrap}
+.sub span{display:inline-block}
+.sub span+span:before{content:"·";padding:0 8px;color:#8c9ab0}
+
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:#edf1f6;color:#546278;border-radius:5px;font-size:12px;font-weight:500;white-space:nowrap;line-height:1.6}
+.pill svg{width:12px;height:12px}
+.pill.ok{color:var(--green);background:#e6f5ef}
+.pill.warn{color:var(--amber);background:#fff2dd}
+.pill.blue{color:#355ba7;background:#e8effb}
+.pill.red{color:var(--red);background:#fbeae6}
+.count{display:inline-block;border-radius:6px;background:#edf1f6;font-size:12px;padding:0 6px;line-height:20px}
+.count.todo{background:#fff0d9;color:#87500e}
+button.on .count{background:var(--sel);color:var(--blue)}
+
+.tabs{display:flex;align-items:center;gap:24px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs button{border:none;border-radius:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);padding:10px 1px;font-size:14px;min-height:38px}
+.tabs button:hover{color:var(--blue);background:transparent}
+.tabs button.on{font-weight:650;color:var(--blue);border-color:var(--blue)}
+
+.grid{border:1px solid var(--line);border-radius:10px;overflow:auto}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+th,td{text-align:left;padding:10px 13px;border-bottom:1px solid #e5eaf1;vertical-align:middle}
+thead th{font-weight:550;background:#f4f6f9;color:#536178;font-size:12px;white-space:nowrap}
+tbody tr:last-child>*{border-bottom:0}
+tbody tr:hover>*{background:#f6f9ff}
+tbody th{font-weight:500;vertical-align:top}
+tbody th small{display:block;font-weight:400;margin-top:3px;max-width:240px;white-space:normal;line-height:1.45}
+td small{display:block;font-weight:400;margin-top:2px}
+button.value{display:block;padding:0 4px;margin-left:-4px;min-height:25px;font-size:16px;font-weight:600;line-height:1.25;color:#33589e}
+button.value.wait{color:var(--amber);border-bottom:1px dashed #d6a659;border-radius:0}
+td.num{font-size:13px;font-weight:600;color:#35445a;white-space:nowrap}
+th.rowhead{font-weight:600;color:var(--ink);font-size:14px;background:#fafbfd;min-width:112px}
+.namebtn{font-size:14px!important;color:var(--ink)!important;font-weight:600!important;padding:0!important;min-height:22px!important}
+.namebtn:hover{text-decoration:underline;background:transparent!important}
+.hint{display:flex;gap:9px;align-items:flex-start;background:#f3f6fb;border:1px solid #dbe4f3;border-radius:9px;padding:11px 13px;font-size:13px;color:#34445a;margin-top:14px;line-height:1.6}
+.hint svg{margin-top:2px;color:var(--blue)}
+.hint.warn{background:#fff8ec;border-color:#f0dcb8;color:#6d4a15}
+.hint.warn svg{color:var(--amber)}
+
+.anno{display:flex;gap:10px;align-items:flex-start;background:#f2f7ff;border:1px solid #d5e3fb;border-left:3px solid #7ea3e8;border-radius:0 9px 9px 0;padding:9px 13px;font-size:12.5px;line-height:1.65;color:#33465f;margin:12px 0}
+.anno i{flex:none;width:19px;height:19px;border-radius:50%;background:#4268bc;color:#fff;font-style:normal;font-size:11.5px;font-weight:600;display:grid;place-items:center;margin-top:1px}
+.anno-off .anno{display:none}
+
+.guide{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;background:#fffbf2;border:1px solid #f0e0bf;border-radius:10px;padding:10px 14px;font-size:12.5px;color:#684c1c;margin-bottom:14px}
+.guide b{font-weight:600}
+.guide span{white-space:normal}
+.guide button{margin-left:auto;color:#8a6118!important}
+
+.scope{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:12px;background:#fbfcfe;overflow:hidden}
+.scope .cellstat{flex:1;min-width:150px;padding:11px 16px;border-right:1px solid var(--line);display:flex;align-items:baseline;gap:7px}
+.scope .cellstat:last-child{border-right:0}
+.scope .cellstat b{font-size:20px;font-weight:650;letter-spacing:-.02em}
+.scope .cellstat .lb{font-size:12.5px;color:var(--muted)}
+.scope button.link{font-size:20px;font-weight:650;padding:0 2px;color:var(--blue);min-height:0}
+.scope button.link:hover{text-decoration:underline;background:transparent}
+.scope .ovr{flex:none;padding:11px 16px;display:flex;align-items:center;gap:6px;border-left:1px solid var(--line)}
+
+.sechead{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:24px 0 10px}
+.sechead h2 .num{display:inline-block;font-size:12px;font-weight:600;color:var(--blue);background:var(--sel);border-radius:5px;padding:1px 6px;margin-right:7px;vertical-align:2px;letter-spacing:.03em}
+.sechead h2 small{font-weight:400;margin-left:8px}
+.summary{border:1px solid var(--line);border-radius:12px;padding:13px 16px;background:#fff}
+.summary p{font-size:13.5px;line-height:1.75}
+.summary p b{font-weight:650}
+.sumchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.schip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 11px;font-size:13px;font-weight:500;min-height:32px}
+.schip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.schip .n{font-weight:650}
+
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.gcard{border:1px solid var(--line);border-radius:13px;padding:15px 17px 13px;background:#fff;display:flex;flex-direction:column;gap:4px;scroll-margin-top:14px;border-top:3px solid #c3ccda}
+.gcard.tone-green{border-top-color:#3d9a7f}
+.gcard.tone-amber{border-top-color:#d99b3b}
+.gcard.tone-gray{border-top-color:#a9b6c9}
+.gcard.tone-blue{border-top-color:#6f93d6}
+.ghead{margin-bottom:4px}
+.ghead h3{font-size:15.5px;font-weight:650}
+.gdef{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:4px}
+.item{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px solid #edf0f5}
+.item:first-of-type{border-top:0}
+.item-main{min-width:0;flex:1}
+.iact{display:flex;flex-direction:column;gap:2px;flex:none;align-items:flex-end}
+.nm{font-size:14px!important;font-weight:600!important;color:var(--ink)!important;min-height:24px!important;padding:0 3px!important}
+.nm:hover{text-decoration:underline;background:transparent!important}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.chip{font-size:12px;padding:1px 7px;border-radius:5px;background:#f3f5f9;color:#546278;border:1px solid #e5eaf1;line-height:1.65}
+.why{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.6}
+.gfoot{margin-top:auto;padding-top:10px;border-top:1px dashed #e2e8f0;font-size:12px;color:var(--muted);line-height:1.6}
+
+.condtable{margin-top:8px;border:1px solid #e6ebf2;border-radius:9px;overflow-x:auto}
+.condtable table{font-size:12px}
+.condtable th,.condtable td{padding:5px 7px;white-space:normal;line-height:1.45}
+.condtable thead th{white-space:normal;font-size:11.5px}
+.condtable td:first-child{white-space:nowrap}
+.condtable .yes{color:var(--green);font-weight:600;white-space:nowrap}
+.condtable .bg{color:var(--muted);white-space:nowrap}
+.condtable tr.aligned td:first-child{font-weight:550}
+.hyp{margin-top:8px;border:1px solid #f0e2c6;background:#fffaf0;border-radius:9px;padding:10px 12px;font-size:12.5px;line-height:1.6}
+.hyp>b{display:block;color:#6d4a15;margin-bottom:2px}
+.hypitem{display:flex;gap:7px;align-items:flex-start;margin:5px 0}
+.hypitem .tag{flex:none;font-size:11px;font-weight:600;color:#8a5a12;background:#f8e5c2;border-radius:4px;padding:1px 6px;margin-top:1px}
+.hyp small{display:block;margin-top:6px;color:#7a6338}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.legend .d1{background:#d9a13c}
+.legend .d2{background:#9fb4d8}
+.legend .d3{background:#c7cfda}
+.cellbtn{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid #e5eaf1;background:#fbfcfe;border-radius:8px;padding:6px 10px;min-height:0;font-size:13px;white-space:normal;text-align:left;font-weight:500;max-width:100%}
+.cellbtn:hover{border-color:#b7c8e4;background:#f4f8ff}
+.cellbtn small{font-weight:400;font-size:11.5px}
+.cellbtn.single{border-style:dashed;background:#fcfcfd}
+.emptycell{border:1px dashed #9fb4d8;background:#f7faff;border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+.emptycell b{font-size:12.5px;color:#33589e;font-weight:600}
+.emptycell small{font-size:11.5px}
+.emptycell button{margin-top:3px}
+.limitbox{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#fafbfc;padding:10px 13px;font-size:12.5px;color:var(--muted);line-height:1.65}
+.limitbox b{color:var(--ink);font-weight:600}
+.cellnote{font-size:11.5px;color:var(--muted);margin-top:2px}
+
+.qwrap{display:flex;flex-direction:column;gap:10px}
+.qcard{border:1px solid var(--line);border-radius:11px;padding:12px 14px;background:#fff}
+.qcard p{font-size:13.5px;margin:7px 0;line-height:1.65}
+.qmeta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--muted);line-height:1.6}
+.qempty{border:1px dashed #c6d2e3;border-radius:11px;padding:16px;background:#fbfcfe}
+.qempty .row{margin-top:8px}
+.diffpanel{border:1px solid #cfe3d9;background:#f4fbf7;border-radius:12px;padding:12px 15px;margin-bottom:14px}
+.diffpanel ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.75}
+.diffpanel li b{font-weight:600;color:#1c5a47}
+.quickgap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+dialog{padding:0;border:1px solid #dfe5ef;border-radius:14px;box-shadow:0 18px 70px #10264726;width:min(580px,95vw);max-height:92dvh;color:var(--ink);background:#fff}
+dialog::backdrop{background:#172e4b42}
+dialog.side{width:min(470px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:0 0 0 auto;border-radius:0;border:none}
+dialog>header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;padding:14px 22px;border-bottom:1px solid var(--line);z-index:5}
+dialog>header h2{font-size:16.5px;font-weight:650}
+dialog.side .content{height:calc(100dvh - 57px);overflow:auto}
+.content{padding:18px 22px;overflow-wrap:anywhere}
+.content p{margin:8px 0;line-height:1.7}
+.content h3{margin:10px 0 4px}
+.content li{font-size:13.5px;line-height:1.7}
+.actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:18px}
+blockquote{margin:13px 0;background:#f5f7fb;border-left:3px solid #88a5dd;padding:13px 15px;line-height:1.9;border-radius:0 7px 7px 0;font-size:13.5px}
+mark{background:#ffe6a6;color:#56401d;border-radius:2px;padding:1px 2px}
+.hero{font-size:30px;letter-spacing:-.03em;margin:6px 0 2px;font-weight:650}
+.entry{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #eef1f6}
+.entry:last-child{border-bottom:0}
+.entry h3{font-size:14px;font-weight:600;margin:0}
+.entry p{font-size:12.5px;color:var(--muted);margin:2px 0 0}
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.stat{border:1px solid var(--line);border-radius:10px;background:#fbfcfe;padding:9px 10px;display:flex;flex-direction:column;gap:1px}
+.stat .num{font-size:20px;font-weight:650;color:var(--blue)!important;padding:0!important;min-height:0!important;justify-content:flex-start}
+.stat span{font-size:11.5px;color:var(--muted)}
+.missingline{border:1px solid #f0dcb8;background:#fff8ec;border-radius:9px;padding:9px 12px;font-size:12.5px;line-height:1.65;color:#6d4a15;margin-top:10px}
+input:not([type=checkbox]),textarea,select{display:block;width:100%;border:1px solid #cad4e2;border-radius:7px;background:#fff;padding:7px 10px;font-size:13px}
+textarea{resize:vertical;line-height:1.6}
+textarea[readonly]{background:#f7f9fc;color:#4a5a70}
+label{display:block;margin:12px 0 5px;font-size:13px;font-weight:550}
+.prev{font-size:12px!important}
+.keep{margin-top:11px;font-size:12px;color:var(--muted);background:#f5f8fc;border:1px solid #e2e9f3;border-radius:7px;padding:6px 10px}
+.tagrep{font-size:12.5px;line-height:1.8;white-space:pre-wrap;background:#f7f9fc;border:1px solid var(--line);border-radius:9px;padding:12px 14px;max-height:50vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);background:#1e2c41;color:#fff;padding:8px 15px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.22s;z-index:99;max-width:82vw;text-align:center;box-shadow:0 8px 24px #10264733}
+#toast.show{opacity:.96;transform:translate(-50%,0)}
+@media(max-width:1120px){.groups{grid-template-columns:1fr}.statgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:980px){
+ .rail{width:auto;position:static;flex-direction:row;align-items:center;padding:4px 10px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}
+ .rail .rlabel,.rail .rend{display:none}.rail button{width:auto;white-space:nowrap}
+ .layout{flex-direction:column;height:auto}.rail{flex:none}main{overflow:visible;padding:14px 14px 40px}
+ .top .muted,.top .sep{display:none}
+}
+@media(max-width:620px){
+ .scope .cellstat{min-width:120px;padding:9px 12px}
+ .head>div:first-child{min-width:100%}
+ .tabs{gap:16px}
+ .content{padding:15px}.statgrid{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="top" id="top"></div>
+<div class="layout">
+<nav class="rail" id="rail" aria-label="文库导航"></nav>
+<main id="main"></main>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PATHS={
+ grid:'M3 4h18v16H3zM3 9h18M3 14h18M10 4v16M16 4v16',
+ chart:'M3 3v18h18M7 15l4-5 4 3 6-8',
+ back:'M10 5l-7 7 7 7M3 12h18',
+ x:'M6 6l12 12M18 6L6 18',
+ check:'M4 12l5 5L20 6',
+ info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5M12 7v.5',
+ plus:'M12 5v14M5 12h14',
+ copy:'M9 9h11v11H9zM5 15V4h11',
+ search:'M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM16 16l5 5',
+ file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5',
+ clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',
+ edit:'M5 15L16 4l4 4L9 19l-5 1zM14 6l4 4',
+ sync:'M4 10a8 8 0 0 1 14-4l2 3M20 4v5h-5M20 14a8 8 0 0 1-14 4l-2-3M4 20v-5h5',
+ bookmark:'M6 3h12v18l-6-4-6 4z',
+ card:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4',
+ arrow:'M9 5l7 7-7 7',
+ download:'M12 3v12M7 10l5 5 5-5M4 16v5h16v-5',
+ alert:'M12 4l9 16H3zM12 10v4M12 17v.5'
+};
+const ic=k=>k?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+PATHS[k]+'"/></svg>':'';
+const b=(s,a,c='',i='')=>`<button type="button" class="${c}" data-a="${a}">${ic(i)}${s}</button>`;
+const pill=(s,c='',i='')=>`<span class="pill ${c}">${ic(i)}${s}</span>`;
+const hint=(s,w=false)=>`<div class="hint ${w?'warn':''}">${ic('info')}<div>${s}</div></div>`;
+
+const QUESTION='模型换到外部机构后，准确率怎样变化？';
+const TASKS=['胸片分类','皮肤镜分类','病理切片分类'];
+const COLS=[['inner','内部测试'],['external','外部机构'],['mobile','移动端·基层设备']];
+
+const PAPERS=[
+ {id:'P1',sid:'S1',author:'林晨',year:2024,title:'多中心图像分类模型的跨机构验证',type:'期刊论文',model:'ResNet-50',a:92,z:79,delta:-13,task:'胸片分类',metric:'图像级准确率',scene:'外部机构',extCenter:'B 中心（三甲医院）',extN:'100 张',verify:'ok',page:'第 6 页 · 表 2',quote:'ResNet-50 在内部测试集中正确分类 92/100 张图像（92.0%）；在 B 中心外部测试集中正确分类 79/100 张（79.0%）。',limit:'仅在一家外部中心验证，未按设备厂商或扫描参数分层。'},
+ {id:'P2',sid:'S2',author:'周宁',year:2025,title:'视觉 Transformer 在不同中心的迁移表现',type:'期刊论文',model:'ViT-B/16',a:88,z:90,delta:2,task:'胸片分类',metric:'图像级准确率',scene:'外部机构',extCenter:'D 中心（二级医院）',extN:'2,000 张',verify:'ok',page:'第 4 页 · 表 3',quote:'ViT-B/16 在内部测试集（500 张）的准确率为 88.0%；在 D 中心（二级医院）2,000 张外部图像上的准确率为 90.0%。',limit:'外部中心为单一家二级医院，样本构成与三甲医院不同。'},
+ {id:'P3',sid:'S3',author:'陈立',year:2023,title:'基于卷积网络的图像分类与验证',type:'会议摘要',model:'DenseNet-121',a:94,z:86,delta:null,task:'胸片分类',metric:'图像级准确率',scene:'外部机构',extCenter:'F 中心（摘要未说明级别）',extN:'摘要未报告',verify:'wait',page:'摘要 · 第 4 句',quote:'摘要称外部测试集准确率为 86%，但未报告外部中心级别、样本量与分母，全文尚未获取。',limit:'仅摘要；外部条件与分母不明。'},
+ {id:'P4',sid:'S4',author:'许言',year:2025,title:'跨域分类任务中的模型稳定性',type:'期刊论文',model:'Swin-T',a:90,z:84,delta:-6,task:'胸片分类',metric:'图像级准确率',scene:'外部机构',extCenter:'H 中心（三甲医院）',extN:'100 张',verify:'ok',page:'第 6 页 · 表 4',quote:'Swin-T 在内部测试集正确分类 90/100 张（90.0%）；在 H 中心外部测试集正确分类 84/100 张（84.0%）。',limit:'外部中心仅 1 家，样本量 100 张。'},
+ {id:'P5',sid:'S5',author:'何远',year:2026,title:'异地测试集上的分类误差分析',type:'期刊论文',model:'ConvNeXt-T',a:89,z:83,delta:-6,task:'皮肤镜分类',metric:'图像级准确率',scene:'外部机构',extCenter:'K 中心（专科医院）',extN:'100 张',verify:'ok',page:'第 5 页 · 表 2',quote:'ConvNeXt-T 在内部测试集正确分类 89/100 张（89.0%）；在 K 中心外部测试集正确分类 83/100 张（83.0%）。',limit:'仅一家外部中心；未报告人种与设备构成。'},
+ {id:'P6',sid:'S5',author:'何远',year:2025,title:'异地测试集上的分类误差分析（预印本）',type:'预印本',model:'ConvNeXt-T',a:89,z:83,delta:-6,task:'皮肤镜分类',metric:'图像级准确率',scene:'外部机构',extCenter:'K 中心（专科医院）',extN:'100 张',verify:'ok',page:'预印本 · 第 5 页 · 表 2',quote:'同一队列、同一批结果：内部 89/100（89.0%），K 中心外部 83/100（83.0%）。',limit:'与 2026 期刊论文为同一研究，不重复计票。'},
+ {id:'P7',sid:'S6',author:'吴桐',year:2024,title:'多尺度图像分割的像素级评估',type:'期刊论文',model:'U-Net',a:96,z:null,delta:null,task:'皮肤镜分类',metric:'像素准确率',scene:'内部',extCenter:'',extN:'',verify:'ok',page:'第 5 页 · 表 1',quote:'在内部图像分割测试中，U-Net 的像素准确率为 96%（按像素统计）。',limit:'像素级指标，不能替代按图像统计的准确率。'},
+ {id:'P8',sid:'S7',author:'沈岚',year:2025,title:'低资源设备上的皮肤镜分类',type:'期刊论文',model:'EfficientNet-B0',a:85,z:71,delta:-14,task:'皮肤镜分类',metric:'图像级准确率',scene:'移动端',extCenter:'基层卫生院 · 手机采集',extN:'300 张',verify:'ok',page:'第 7 页 · 表 4',quote:'EfficientNet-B0 在内部测试集准确率 85.0%；在基层卫生院手机采集的 300 张图像上准确率 71.0%。',limit:'变化的是采集设备而非机构，分辨率与光照不同。'},
+ {id:'P9',sid:'S8',author:'郑衡',year:2024,title:'病理切片分类的基线模型评估',type:'期刊论文',model:'ViT-S',a:87,z:null,delta:null,task:'病理切片分类',metric:'图像级准确率',scene:'内部',extCenter:'',extN:'',verify:'none',page:'第 6 页 · 表 2',quote:'ViT-S 在内部测试集准确率 87.0%；文中未报告外部机构测试结果。',limit:'未进行外部验证。'},
+ {id:'P10',sid:'S9',author:'邵敏',year:2026,title:'病理全切片图像分类的域内基准',type:'期刊论文',model:'HIPT',a:93,z:null,delta:null,task:'病理切片分类',metric:'图像级准确率',scene:'内部',extCenter:'',extN:'',verify:'none',page:'第 8 页 · 表 5 · 讨论',quote:'HIPT 在内部测试集准确率 93.0%；外部验证列于「未来工作」一节，未给出结果。',limit:'未报告外部测试。'}
+];
+
+const NEW_PAPER={id:'P11',sid:'S10',author:'孔令',year:2026,title:'病理切片分类模型的外部机构验证',type:'期刊论文',model:'WSI-ResNet',a:90,z:81,delta:-9,task:'病理切片分类',metric:'图像级准确率',scene:'外部机构',extCenter:'L 中心（三甲医院）',extN:'120 张',verify:'ok',page:'第 5 页 · 表 2',quote:'WSI-ResNet 在内部测试集正确分类 108/120 张（90.0%）；在 L 中心外部测试集正确分类 97/120 张（81.0%）。',limit:'仅一家外部中心。'};
+
+const ITEMS=[
+ {sid:'S1',pid:'P1',grp:'agree',val:'79%',delta:'−13 pp',chips:['胸片分类','图像级准确率','B 中心 · n=100','已核']},
+ {sid:'S4',pid:'P4',grp:'agree',val:'84%',delta:'−6 pp',chips:['胸片分类','图像级准确率','H 中心 · n=100','已核']},
+ {sid:'S2',pid:'P2',grp:'disagree',val:'90%',delta:'+2 pp',chips:['胸片分类','图像级准确率','D 中心（二级医院）· n=2,000','已核']},
+ {sid:'S6',pid:'P7',grp:'different',val:'96%',delta:'像素指标',chips:['皮肤镜分类','像素准确率','U-Net · 图像分割','已核'],why:'差在任务与指标：图像分割按像素统计，与图像级准确率不可比，不并入一致或分歧。'},
+ {sid:'S7',pid:'P8',grp:'different',val:'71%',delta:'−14 pp',chips:['皮肤镜分类','图像级准确率','移动端 · 基层卫生院','已核'],why:'差在变化维度：变的是采集设备（手机拍摄），不是机构；图像分辨率与光照条件不同，不并入「外部机构」比较。'},
+ {sid:'S3',pid:'P3',grp:'insufficient',val:'86%',delta:'待核实',chips:['胸片分类','会议摘要','缺全文 · 分母未知'],why:'外部 86% 仅见于会议摘要，缺外部中心级别与分母 → 待核实，暂不参与计票。'},
+ {sid:'S5',pid:'P5',grp:'insufficient',val:'83%',delta:'−6 pp',chips:['皮肤镜分类','外部机构 · K 中心','2 篇报告计 1 项'],why:'条件对齐且方向一致（下降），但皮肤镜分类 × 外部机构只有这 1 项独立研究，无第二项可对照 → 暂不构成一致。'},
+ {sid:'S8',pid:'P9',grp:'insufficient',val:'—',delta:'未报告外部',chips:['病理切片分类','仅内部 87%'],why:'只报告内部结果，未报告外部测试 → 不能进入比较，可作为补查线索。'},
+ {sid:'S9',pid:'P10',grp:'insufficient',val:'—',delta:'未报告外部',chips:['病理切片分类','仅内部 93%'],why:'只报告内部结果，未报告外部测试 → 不能进入比较，可作为补查线索。'}
+];
+const NEW_ITEM={sid:'S10',pid:'P11',grp:'insufficient',val:'81%',delta:'−9 pp',chips:['病理切片分类','图像级准确率','L 中心 · n=120','已核'],why:'补查 Q-01 返回的新研究。条件对齐但仅 1 项独立研究 → 暂不列一致；原空白 G-3E 已被填上。'};
+
+const GROUPS=[
+ {key:'agree',name:'同条件下结果一致',tone:'green',pillc:'ok',def:'同一研究内任务、模型版本、指标定义与统计单位一致，变化维度同为「内部 → 外部机构」，且方向相同。',footer:'计数口径：只统计条件对齐、方向一致的独立研究。当前 2 项、降幅相差 7 个百分点——写作时写「两项研究报告了同方向变化」，不写成「领域共识」。'},
+ {key:'disagree',name:'同条件下存在分歧',tone:'amber',pillc:'warn',def:'条件已对齐，但结果方向相反。不按篇数投票裁决，保留为「存在分歧」。',footer:'分歧不等于一方错误。下面的原因都只是假设，需回到各文方法部分核实外部条件与口径后才能下判断。'},
+ {key:'different',name:'条件不同',tone:'gray',pillc:'',def:'任务、指标、变化维度至少有一项不同，不并入一致/分歧，也不参与计票。',footer:'单独引用时必须写明差在哪个条件，不能当作同条件证据。'},
+ {key:'insufficient',name:'证据不足',tone:'gray',pillc:'',def:'字段待核实、未报告外部结果、仅单一研究，或只有摘要。',footer:'补齐材料或补查返回后可重新运行；人工修正的归类会在重跑后保留。'}
+];
+
+const ANNOS={
+ 1:'分析结果绑定冻结的矩阵版本 v3。之后你修改矩阵（补全文、加文献），这份分析不会悄悄改变——回来点「重新运行」，系统显示差异。',
+ 2:'四组互斥且穷尽：每一项独立研究恰好落在一组。一致组要求至少 2 项条件对齐的独立研究；单一研究结果再漂亮也只进「证据不足」。',
+ 3:'可能原因一律标「假设」。模型可以提推测，但不能把推测写成作者已验证的机制，也不能按项数投票裁决分歧。',
+ 4:'三种「空」含义不同：资料没取到（有文献、字段待核）· 本集合未发现（0 项）· 作者共同提及的局限。只有第二种生成补查；生成的问题只说明「本集合未找到」，不预设领域不存在。',
+ 5:'每个补查问题携带冻结版本、分析编号与空白格 ID。新结果进入矩阵后重新比较，只显示变化项；未安装 Litsearch 时可复制检索式手工检索。',
+ 6:'人工修正的归类在「重新运行」后保留并打标记；所有数字都能点开对应文献与原文摘录，分母始终可见。'
+};
+const anno=n=>`<div class="anno"><i>${n}</i><div>${ANNOS[n]}</div></div>`;
+
+const GAP_CFG={
+ '病理切片分类|external':{
+  question:'病理切片分类模型在外部机构（跨中心）测试中的准确率相对内部测试如何变化？是否报告了同一模型、同一指标的配对结果与外部样本量？',
+  kw:'病理切片分类, 全切片图像, 数字病理, 外部验证, 跨中心, 域偏移',
+  syn:'whole-slide imaging, WSI, external validation, multi-center, domain shift, generalizability',
+  exc:'综述, 评论, 会议摘要, 仅内部测试, 图像分割, 像素级指标',
+  years:'2015–2026'
+ },
+ '病理切片分类|mobile':{
+  question:'病理切片分类模型在移动端或基层设备采集的图像上准确率如何变化？是否报告了扫描设备、图像质量与样本量？',
+  kw:'病理切片分类, 移动端, 基层医疗, 低资源, 图像质量, 外部验证',
+  syn:'whole-slide imaging, smartphone, low-resource setting, image quality, point-of-care',
+  exc:'综述, 评论, 仅内部测试, 图像分割, 像素级指标',
+  years:'不限'
+ },
+ '胸片分类|mobile':{
+  question:'胸片分类模型在移动端采集（床旁摄影/手机翻拍）图像上的准确率相对内部测试如何变化？是否报告了设备类型与外部样本量？',
+  kw:'胸片分类, 胸部 X 光, 床旁摄影, 移动端, 基层医疗, 低资源',
+  syn:'chest radiograph, CXR, portable X-ray, smartphone, point-of-care, low-resource',
+  exc:'综述, 评论, 仅内部测试, 图像分割, 像素级指标',
+  years:'2018–2026'
+ }
+};
+
+const state={view:'matrix',anno:true,overrides:{},run:1,extra:[],queries:[],diff:null,guide:true};
+
+function papers(){ return PAPERS.concat(state.extra); }
+function studies(){
+ const map=new Map();
+ for(const p of papers()){
+  if(!map.has(p.sid)) map.set(p.sid,Object.assign({papers:[]},p));
+  map.get(p.sid).papers.push(p);
+ }
+ return [...map.values()];
+}
+function stats(){
+ const st=studies(); const ok=st.filter(s=>s.verify==='ok').length;
+ return {papersN:papers().length,studies:st.length,ok,ratio:Math.round(ok/st.length*100),miss:st.filter(s=>s.verify!=='ok')};
+}
+function allItems(){ return ITEMS.concat(state.extra.some(p=>p.id==='P11')?[NEW_ITEM]:[]); }
+function effGroup(it){ return (state.overrides[it.sid]&&state.overrides[it.sid].grp)||it.grp; }
+function groupItems(key){ return allItems().filter(it=>effGroup(it)===key); }
+function groupName(key){ const g=GROUPS.find(x=>x.key===key); return g?g.name:key; }
+function itemBySid(sid){ return allItems().find(x=>x.sid===sid); }
+function paperOf(pid){ return papers().find(x=>x.id===pid); }
+function paperLabel(p){
+ return p.author+'等，'+p.year+(p.id==='P5'?'（另有 2025 预印本）':p.type==='预印本'?' 预印本':'');
+}
+function gapId(task,colKey){ return 'G-'+(TASKS.indexOf(task)+1)+(colKey==='external'?'E':'M'); }
+function cellStudies(task,colKey){
+ return studies().filter(s=>s.task===task&&(colKey==='inner'||(colKey==='external'&&s.scene==='外部机构')||(colKey==='mobile'&&s.scene==='移动端')));
+}
+function gapList(){
+ const out=[];
+ for(const task of TASKS) for(const [ck,cn] of [['external','外部机构'],['mobile','移动端·基层设备']]){
+  if(cellStudies(task,ck).length===0) out.push({id:gapId(task,ck),task,ck,colName:cn});
+ }
+ return out;
+}
+
+let toastT;
+function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),3400); }
+
+function dialog(title,body,side=false){
+ const d=$('dlg'); d.className=side?'side':'';
+ d.innerHTML=`<header><h2>${title}</h2>${b('','close','flat','x')}</header><div class="content">${body}</div>`;
+ if(!d.open) d.showModal();
+ d.scrollTop=0;
+}
+
+function copyText(t,msg){
+ const done=()=>toast(msg||'已复制');
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(t).then(done,()=>fallbackCopy(t,msg));
+ } else fallbackCopy(t,msg);
+}
+function fallbackCopy(t,msg){
+ const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
+ document.body.appendChild(ta); ta.select();
+ try{ document.execCommand('copy'); toast(msg||'已复制'); }catch(e){ toast('复制失败，请手动选中复制'); }
+ ta.remove();
+}
+
+function render(){
+ document.body.classList.toggle('anno-off',!state.anno);
+ renderTop(); renderRail();
+ $('main').innerHTML = state.view==='matrix' ? matrixView() : analysisView();
+}
+function renderTop(){
+ $('top').innerHTML=`<div class="brand"><b>Z</b>Zotero</div><span class="sep"></span><span class="muted">研究工作区</span>${pill('交互原型 · 虚构数据','blue')}<span class="grow"></span>${b('使用说明','help','flat','info')}${b(state.anno?'隐藏说明标注':'显示说明标注','anno',state.anno?'on':'flat','info')}${b('重置演示','reset','flat','sync')}`;
+}
+function renderRail(){
+ const navItem=(label,act,icon,active,extra='')=>`<button type="button" class="${extra}${active?' active':''}" data-a="${act}">${ic(icon)}${label}</button>`;
+ $('rail').innerHTML=`<div class="rlabel">研究资料</div>
+  ${navItem('已保存证据','nav:todo','bookmark',false)}
+  ${navItem('精读卡片','nav:todo','card',false)}
+  ${navItem('证据矩阵','back', 'grid', state.view==='matrix')}
+  <div class="rlabel">我的矩阵</div>
+  ${navItem('<span>'+esc(QUESTION)+'</span>','analyze-or-open','chart',state.view==='analysis','project ')}
+  <div class="rend">${state.view==='analysis'?b('回到对照表','back','','back'):b('分析共识与分歧','analyze','','chart')}${b('重置演示','reset','','sync')}</div>`;
+}
+
+/* ---------- 矩阵页（沿用 P0-04 界面，只加一个入口） ---------- */
+function matrixView(){
+ const ps=papers(),s=stats();
+ return `<div class="crumb">${b('全部矩阵','nav:todo','flat','grid')}${ic('arrow')}<span>研究对照</span><span class="grow"></span>${b('比较规则','nav:todo','flat','grid')}${b('导出','nav:todo','flat','download')}</div>
+ <div class="head"><div><h1>${esc(QUESTION)}</h1>
+  <div class="sub"><span>研究内配对</span><span>图像分类</span><span>准确率（%）</span><span>${ps.length} 篇文献 / ${s.studies} 项独立研究</span></div></div>
+  <div class="row">${b('加入文献','nav:todo','','plus')}${b('生成比较记录','nav:todo','','chart')}${b('分析共识与分歧','analyze','main','chart')}</div></div>
+ <div class="tabs">${b('对照表 <span class="count">'+ps.length+'</span>','nav:todo','on')}${b('待处理 <span class="count todo">'+s.miss.length+'</span>','nav:todo')}${b('比较记录 <span class="count">0</span>','nav:todo')}</div>
+ ${matrixTable()}
+ <div class="hint">${ic('info')}<div>本页沿用 P0-04 证据矩阵的原有界面与数据，只新增右上角 <b>分析共识与分歧</b>（P2-01 入口）。点它开始演示；表格、筛选等原有交互保持不动，完整版见 P0-04 原型。</div></div>`;
+}
+function matrixTable(){
+ const rows=papers().map(p=>{
+  const inner=b(p.a+'%','src:'+p.id,'value')+`<small>${esc(p.metric)}</small>`;
+  let ext;
+  if(p.z===null) ext=p.id==='P7'?'<span class="muted">不适用</span>':'<span class="muted">未报告</span>';
+  else ext=b(p.z+'%','src:'+p.id,'value'+(p.verify==='wait'?' wait':''))+`<small>${esc(p.extCenter)}${p.verify==='wait'?' · 待核实':''}</small>`;
+  const delta=p.delta==null?(p.verify==='wait'?'<span class="muted">待核</span>':'<span class="muted">—</span>'):(p.delta>0?'+':'−')+Math.abs(p.delta)+' pp';
+  let st;
+  if(['P1','P2','P4','P5'].includes(p.id)) st=pill('可比较','ok','check');
+  else if(p.id==='P6') st=pill('同一研究 · 第 2 篇','blue')+'<small>与 2026 论文计 1 项</small>';
+  else if(p.id==='P3') st=pill('待核实','warn')+'<small>仅有摘要，缺全文</small>';
+  else if(p.id==='P7') st=pill('暂不纳入')+'<small>像素级指标</small>';
+  else if(p.id==='P8') st=pill('条件不同')+'<small>变化维度：移动端设备</small>';
+  else st=pill('仅内部')+'<small>未报告外部测试</small>';
+  return `<tr><th scope="row">${b(p.author+'等，'+p.year,'src:'+p.id,'link namebtn')}<small>${esc(p.title)}</small></th><td>${esc(p.model)}<small>${esc(p.task)}</small></td><td>${inner}</td><td>${ext}</td><td class="num">${delta}</td><td>${st}</td><td>${b('查看依据','src:'+p.id,'link')}</td></tr>`;
+ }).join('');
+ return `<div class="grid"><table><thead><tr><th>研究</th><th>模型 / 对象</th><th>内部测试</th><th>外部测试</th><th>变化（百分点）</th><th>使用状态</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------- 分析页 ---------- */
+function analysisView(){
+ const s=stats();
+ return `<div class="crumb">${b('证据矩阵','back','flat','grid')}${ic('arrow')}<span>共识与分歧</span><span class="grow"></span></div>
+ <div class="head"><div><h1>${esc(QUESTION)}</h1>
+  <div class="sub"><span>分析 #${state.run}</span><span>冻结矩阵版本 v3</span><span>只覆盖当前矩阵 ${s.papersN} 篇文献</span></div></div>
+  <div class="row">${b('重新运行','rerun','','sync')}${b('导出','export','','download')}${b('回到对照表','back','main','back')}</div></div>
+ ${state.guide?`<div class="guide"><b>演示路径</b><span>① 看四组结论</span><span>② 点「查看出处」展开文献</span><span>③ 空白表里点「生成补查问题」</span><span>④ 交给 Litsearch 或复制</span><span>⑤ 补查任务里「模拟返回 1 篇」看变化</span><button type="button" class="link" data-a="noguide">收起</button></div>`:''}
+ ${state.diff?diffPanel():''}
+ <div class="scope">
+  <div class="cellstat"><button class="link" data-a="scope:papers">${s.papersN}</button><span class="lb">篇文献</span></div>
+  <div class="cellstat"><button class="link" data-a="scope:studies">${s.studies}</button><span class="lb">项独立研究（同一研究多篇报告计 1 项）</span></div>
+  <div class="cellstat"><button class="link" data-a="scope:verified">${s.ok}/${s.studies}</button><span class="lb">外部字段已核 · ${s.ratio}%</span></div>
+  <div class="cellstat"><button class="link" data-a="scope:missing">${s.miss.length}</button><span class="lb">项缺失待补</span></div>
+  ${Object.keys(state.overrides).length?`<div class="ovr">${pill('人工修正 '+Object.keys(state.overrides).length+' 项','warn')}${b('清除','clearovr','flat','x')}</div>`:''}
+ </div>
+ ${anno(1)}
+ <div class="sechead"><h2><span class="num">01</span>总体判断<small>只描述当前矩阵，不构成领域定论</small></h2></div>
+ <div class="summary">
+  <p>条件对齐后，当前 ${s.studies} 项独立研究全部落位：<b>${groupItems('agree').length} 项一致</b>、<b>${groupItems('disagree').length} 项分歧</b>、<b>${groupItems('different').length} 项条件不同</b>、<b>${groupItems('insufficient').length} 项证据不足</b>。下一步不是「再读一遍」：<b>${gapList().length} 个空白格</b>可生成补查，<b>${s.miss.length} 项字段</b>待补（其中 ${s.miss.filter(x=>x.verify==='wait').length} 项待核实）。</p>
+  <div class="sumchips">
+   ${GROUPS.map(g=>{const n=groupItems(g.key).length;const col={agree:'#3d9a7f',disagree:'#d99b3b',different:'#a9b6c9',insufficient:'#8ea3c0'}[g.key];return `<button type="button" class="schip" data-a="jump:${g.key}"><i style="background:${col}"></i>${g.name}<span class="n">${n}</span></button>`;}).join('')}
+  </div>
+ </div>
+ ${anno(2)}
+ <div class="sechead"><h2><span class="num">02</span>四组结论<small>点任意研究可展开原文出处；点「调整归类」可人工修正</small></h2></div>
+ <div class="groups">${GROUPS.map(g=>groupCard(g)).join('')}</div>
+ ${anno(6)}
+ <div class="sechead"><h2><span class="num">03</span>空白分布<small>研究对象 × 场景：有几项独立研究、缺哪格、缺的是什么性质的「空」</small></h2></div>
+ ${gridTable()}
+ <div class="legend">
+  <span><i class="d1"></i>资料没取到：有文献，但字段待核实（陈立）</span>
+  <span><i class="d2"></i>本集合未发现：该项 0 项独立研究 → 可生成补查</span>
+  <span><i class="d3"></i>作者共同提及的局限：不计入空白</span>
+ </div>
+ <div class="limitbox"><b>已有材料共同提及的局限（作者自述，不算空白，不生成补查问题）：</b>林晨等、周宁等、许言等都在讨论部分提到「外部中心仅 1–2 家、未按设备厂商或扫描参数分层」。这是作者自己承认的边界，不是本矩阵的检索缺口。<br><b>读法：</b>「本集合未发现」只说明这 ${s.papersN} 篇文献里没有对应研究，不能写成「领域只有 N 篇」或「没人做过」。</div>
+ ${anno(4)}
+ <div class="sechead"><h2><span class="num">04</span>补查任务<small>每个问题携带冻结矩阵 v3 · 分析 #${state.run} · 空白格 ID</small></h2></div>
+ ${queriesBlock()}
+ ${anno(5)}`;
+}
+
+function groupCard(g){
+ const items=groupItems(g.key);
+ return `<div class="gcard tone-${g.tone}" id="g-${g.key}">
+  <div class="ghead"><div class="row tight"><h3>${g.name}</h3>${pill(items.length+' 项独立研究',g.pillc)}</div><div class="gdef">${g.def}</div></div>
+  ${items.map(it=>itemHTML(it)).join('')||'<p class="muted small">当前没有研究归入这一组。</p>'}
+  ${g.key==='disagree'?disagreeBlock():''}
+  <div class="gfoot">${g.footer}</div>
+ </div>`;
+}
+function itemHTML(it){
+ const ov=state.overrides[it.sid];
+ const p=paperOf(it.pid);
+ const dcls=it.delta.indexOf('pp')>=0?'blue':(it.delta==='待核实'?'warn':'');
+ return `<div class="item">
+  <div class="item-main">
+   <div class="row tight">
+    <button type="button" class="link nm" data-a="src:${it.pid}">${esc(paperLabel(p))}</button>
+    ${pill(it.val+' · '+it.delta,dcls)}
+    ${it.sid==='S10'?pill('新增 · 补查返回','ok'):''}
+    ${ov?pill('人工修正','warn'):''}
+   </div>
+   <div class="chips">${it.chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('')}</div>
+   ${it.why?`<div class="why">${esc(it.why)}</div>`:''}
+   ${ov&&ov.reason?`<div class="why"><b>人工修正理由：</b>${esc(ov.reason)}</div>`:''}
+  </div>
+  <div class="iact">${b('查看出处','src:'+it.pid,'flat sm','file')}${b('调整归类','regroup:'+it.sid,'flat sm','edit')}</div>
+ </div>`;
+}
+function disagreeBlock(){
+ if(!groupItems('disagree').some(x=>x.sid==='S2')) return '';
+ const rows=[
+  ['任务','胸片分类','胸片分类','胸片分类',1],
+  ['指标定义','图像级准确率','图像级准确率','图像级准确率',1],
+  ['统计单位','测试图像','测试图像','测试图像',1],
+  ['变化维度','内部 → 外部机构','内部 → 外部机构','内部 → 外部机构',1],
+  ['外部中心级别','D 中心（二级医院）','B 中心（三甲医院）','H 中心（三甲医院）',0],
+  ['外部样本量','2,000 张','100 张','100 张',0],
+  ['模型','ViT-B/16','ResNet-50','Swin-T',0],
+  ['内部基线','88%','92%','90%',0]
+ ];
+ const body=rows.map(r=>`<tr class="${r[4]?'aligned':''}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td class="${r[4]?'yes':'bg'}">${r[4]?'已对齐':'背景差异'}</td></tr>`).join('');
+ return `<div class="condtable"><table>
+  <thead><tr><th>关键条件</th><th>周宁等（+2）</th><th>林晨等（−13）</th><th>许言等（−6）</th><th>对齐</th></tr></thead>
+  <tbody>${body}</tbody></table></div>
+ <div class="hyp"><b>可能原因（模型推断，一律列为假设）</b>
+  <div class="hypitem"><span class="tag">假设</span><span>外部中心级别与样本构成不同（二级医院 2,000 张 vs 三甲医院 100 张），外部分布更接近各自的训练分布。</span></div>
+  <div class="hypitem"><span class="tag">假设</span><span>ViT 与 CNN 对跨机构域偏移的敏感程度不同，导致变化方向不一致。</span></div>
+  <div class="hypitem"><span class="tag">假设</span><span>内部与外部测试采用了不同的阈值或校准方式。</span></div>
+  <small>以上均为模型根据条件差异提出的推测，未经作者验证，不能写成已证实原因；需回到各文方法部分核对。</small>
+ </div>`;
+}
+
+function cellHTML(task,colKey,list){
+ const cn=COLS.find(c=>c[0]===colKey)[1];
+ if(!list.length){
+  if(colKey==='inner') return '<span class="muted">—</span>';
+  const gid=gapId(task,colKey);
+  return `<div class="emptycell"><b>本集合未发现</b><small>0 项独立研究 · ${gid}</small>${b('生成补查问题','gap:'+task+'|'+colKey,'sm','search')}</div>`;
+ }
+ const ok=list.filter(s=>s.verify==='ok').length, wait=list.filter(s=>s.verify==='wait').length, none=list.filter(s=>s.verify==='none').length;
+ const hasNew=list.some(s=>s.sid==='S10');
+ let main,sub='';
+ if(colKey==='inner'){
+  main=`${list.length} 项研究`;
+  sub=[wait?`${wait} 项待核`:'', list.some(s=>s.sid==='S6')?'含 1 项分割（像素指标）':''].filter(Boolean).join(' · ');
+ } else {
+  main=`${ok} 项已核`+(wait?` · ${wait} 项待核`:'');
+  if(ok+wait===1) sub='单一研究，暂不能称一致';
+ }
+ return `<button type="button" class="cellbtn ${list.length===1?'single':''}" data-a="cell:${task}|${colKey}" aria-label="${task} ${cn} ${main}">
+   <span>${main}${hasNew?' '+pill('新增','ok'):''}</span>
+   ${sub?`<small>${sub}</small>`:''}
+   <small style="color:var(--blue)">查看文献</small>
+ </button>`;
+}
+function gridTable(){
+ const rows=TASKS.map(task=>`<tr><th class="rowhead">${esc(task)}</th>${COLS.map(([ck])=>`<td>${cellHTML(task,ck,cellStudies(task,ck))}</td>`).join('')}</tr>`).join('');
+ return `<div class="grid"><table><thead><tr><th>研究对象</th><th>内部测试</th><th>外部机构</th><th>移动端 · 基层设备</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function queriesBlock(){
+ const gaps=gapList();
+ return `<div class="qwrap">
+  ${state.queries.map(queryRow).join('')}
+  ${gaps.length?`<div class="qempty"><b>还没生成的补查空白（${gaps.length} 个）</b><div class="quickgap" style="margin-top:7px">${gaps.map(g=>b(g.task+' × '+g.colName+'（'+g.id+'）','gap:'+g.task+'|'+g.ck,'sm','search')).join('')}</div></div>`:
+   '<div class="qempty"><b>当前没有「本集合未发现」的空白格。</b><small>可以点上方空白表查看各项研究，或重新运行。</small></div>'}
+ </div>`;
+}
+function queryRow(q){
+ return `<div class="qcard" id="q-${q.id}">
+  <div class="row spread">
+   <div class="row tight"><b>${q.id}</b>${pill(q.status==='draft'?'草稿 · 未执行':'已返回 1 篇',q.status==='draft'?'blue':'ok')}${pill('来自空白 '+q.gapId)}${pill(q.task+' × '+(q.colKey==='external'?'外部机构':'移动端·基层设备'))}</div>
+   <div class="row tight">${b('复制问题与检索式','copyq:'+q.id,'flat sm','copy')}${q.status==='draft'?b('模拟 Litsearch 返回 1 篇','sim:'+q.id,'sm','search'):''}</div>
+  </div>
+  <p>${esc(q.question)}</p>
+  <div class="qmeta"><span>关键词：${esc(q.kw)}</span><span>同义词：${esc(q.syn)}</span><span>排除：${esc(q.exc)}</span><span>时间：${esc(q.years)}</span></div>
+  <div class="qmeta"><span>检索式：${esc(buildQuery(q))}</span></div>
+  <div class="qmeta"><span>已保留：冻结矩阵版本 v3 · 分析 #${q.run} · 空白 ${q.gapId} · 问题 ${q.id}</span></div>
+ </div>`;
+}
+
+function diffPanel(){
+ const gaps=gapList(); const d=state.diff||{from:1,to:state.run};
+ return `<div class="diffpanel">
+  <div class="row spread"><div class="row tight"><b>重新比较（分析 #${d.to} 相对 #${d.from}）</b>${pill('已更新','ok','check')}</div>${b('收起','hidediff','flat sm','x')}</div>
+  <ul>
+   <li><b>新增文献</b>：孔令等，2026《病理切片分类模型的外部机构验证》· WSI-ResNet · 内部 90% → 外部 81%（−9 pp）· 已核 · 补查 Q-01 返回</li>
+   <li><b>空白已填上</b>：病理切片分类 × 外部机构 0 → 1 项独立研究（原空白 G-3E 关闭）</li>
+   <li><b>分组变化</b>：新增 1 项进入「证据不足 · 仅 1 项独立研究，暂不列一致」；一致、分歧、条件不同三组结论不变</li>
+   <li><b>仍需补查</b>：${gaps.length?gaps.map(g=>`${g.task} × ${g.colName}（${g.id}）`).join('、'):'无'}；人工修正单独标记，不混入本差异</li>
+  </ul>
+ </div>`;
+}
+
+/* ---------- 弹层 ---------- */
+function openHelp(){
+ dialog('使用说明 · P2-01 原型',`
+  <h3>这个原型演示什么</h3>
+  <p>P2-01「观点分歧、研究空白与补查」：接在已上线的 P0-04 证据矩阵之后，把矩阵从静态对照表变成下一步阅读与检索行动。入口只有一处：矩阵页右上角的「分析共识与分歧」。</p>
+  <h3>建议按这个顺序看（约 3 分钟）</h3>
+  <ol>
+   <li>矩阵页点「分析共识与分歧」→ 范围确认：冻结矩阵版本 v3，列出文献数、独立研究数、已核字段比例、缺失清单。</li>
+   <li>总体判断 → 四组结论（一致 / 分歧 / 条件不同 / 证据不足）。点任意研究名或「查看出处」打开原文摘录与定位；注意「假设」标签。</li>
+   <li>空白分布表：研究对象 × 场景。点有内容的格子看是哪几项研究；点虚线空格「生成补查问题」。</li>
+   <li>补查弹层：问题、关键词、同义词、排除条件可改，检索式实时预览。可以复制手工检索（无 Litsearch 时），或交给 Litsearch 建查询草稿。</li>
+   <li>补查任务里点「模拟 Litsearch 返回 1 篇」：看新结果怎样回填空白，以及「只显示变化」。</li>
+   <li>点任意研究「调整归类」练习人工修正，再点「重新运行」：人工决定保留并打标记。右上角可切换显示/隐藏编号批注。</li>
+  </ol>
+  <h3>四条硬规则（页面里都能看到）</h3>
+  <ul>
+   <li><b>所有数字有分母、可点开</b>：不把「本集合未发现」写成「领域只有 N 篇」。</li>
+   <li><b>模型推断只标「假设」</b>：不写成作者已验证的原因。</li>
+   <li><b>同一研究不重复计票</b>：何远 2 篇报告计 1 项；未确认关联（沈岚 / 吴桐可能基于同一公开数据集）保留为候选。</li>
+   <li><b>三种「空」分开</b>：资料没取到 / 本集合未发现 / 作者共同提及的局限，只有第二种生成补查。</li>
+  </ul>
+  <h3>边界</h3>
+  <p>数据全部虚构；这是交互与信息结构原型，不连接真实 Zotero、模型或 Litsearch，所有「模拟」只在浏览器内演示。规则以《AI-Zotero-下一步开发计划》P2-01 为准。</p>
+  <div class="actions">${b('知道了','close','main')}</div>`);
+}
+function openAnalyze(){
+ const s=stats();
+ dialog('分析共识与分歧 · 确认分析范围',`
+  <h3>${esc(QUESTION)}</h3>
+  <div class="row tight" style="margin:8px 0 12px">${pill('冻结矩阵版本 v3','blue')}${pill('仅覆盖当前矩阵')}</div>
+  <div class="statgrid">
+   <div class="stat"><button type="button" class="link num" data-a="scope:papers">${s.papersN} 篇</button><span>文献</span></div>
+   <div class="stat"><button type="button" class="link num" data-a="scope:studies">${s.studies} 项</button><span>独立研究</span></div>
+   <div class="stat"><button type="button" class="link num" data-a="scope:verified">${s.ok}/${s.studies}</button><span>外部字段已核（${s.ratio}%）</span></div>
+   <div class="stat"><button type="button" class="link num" data-a="scope:missing">${s.miss.length} 项</button><span>缺失清单</span></div>
+  </div>
+  <p class="small muted">研究归并：何远等 2 篇报告（2026 期刊 + 2025 预印本）为同一队列、同一批结果，计 1 项独立研究。候选关联 1 组（沈岚等 2025 与吴桐等 2024 可能基于同一公开数据集）未确认，暂按 2 项计、不合并计票。</p>
+  <p class="small muted">分析会按对象、方法、对照、环境、指标、时间、效应方向、不确定性整理各研究结果，对齐条件后分为四组；模型提出的可能原因一律标为「假设」。</p>
+  <div class="missingline"><b>缺失清单：</b>陈立（会议摘要，外部 86% 待核实）· 郑衡（未报告外部）· 邵敏（未报告外部）</div>
+  <div class="actions">${b('取消','close')}${b('开始分析（冻结 v3）','start','main','chart')}</div>`);
+}
+function openList(kind){
+ let title='',body='';
+ if(kind==='papers'){
+  title='范围 · 文献清单（'+papers().length+' 篇）';
+  body=papers().map(p=>`<div class="entry"><div class="grow"><h3>${esc(p.author)}等，${p.year} · ${esc(p.title)}</h3><p>${esc(p.type)} · ${esc(p.model)} · ${esc(p.task)}</p></div>${b('原文摘录','src:'+p.id,'link sm','file')}</div>`).join('');
+ } else if(kind==='studies'){
+  title='范围 · 独立研究（'+studies().length+' 项）';
+  body=studies().map(s=>`<div class="entry"><div class="grow"><h3>${esc(s.author)}等，${esc(s.year)} · ${esc(s.task)} · ${s.scene==='内部'?'仅内部测试':esc(s.scene)}</h3><p>${s.papers.length>1?'2 篇报告（'+s.papers.map(p=>p.year+(p.type==='预印本'?' 预印本':'')).join(' / ')+'）计 1 项':'1 篇报告'} · ${esc(s.model)}</p></div>${b('原文摘录','src:'+s.papers[0].id,'link sm','file')}</div>`).join('')+`<p class="small muted" style="margin-top:10px">计数口径：同一研究的多篇报告只计 1 项；未确认的候选关联不合并、不重复计票。</p>`;
+ } else if(kind==='verified'){
+  const st=studies(),ok=st.filter(s=>s.verify==='ok').length;
+  title='范围 · 外部字段核实（'+ok+'/'+st.length+'）';
+  body=`<p class="small muted">「已核」指外部测试数值、指标定义与分母已回到原文核对；仅有摘要或未报告外部结果都不算已核。</p>`+st.map(s=>`<div class="entry"><div class="grow"><h3>${esc(s.author)}等，${esc(s.year)} · ${esc(s.task)}</h3><p>${esc(s.metric)}${s.verify==='wait'?' · 仅有摘要，分母未知':s.verify==='none'?' · 未报告外部结果':''}</p></div>${s.verify==='ok'?pill('已核','ok','check'):s.verify==='wait'?pill('待核实','warn'):pill('未报告')}${b('查看','src:'+s.papers[0].id,'link sm')}</div>`).join('');
+ } else {
+  const miss=studies().filter(s=>s.verify!=='ok');
+  title='范围 · 缺失清单（'+miss.length+' 项）';
+  body=miss.map(s=>`<div class="entry"><div class="grow"><h3>${esc(s.author)}等，${esc(s.year)} · ${esc(s.task)}</h3><p>${s.verify==='wait'?'会议摘要 · 外部 86% 待核实，缺全文、外部中心与分母':'仅报告内部测试，未报告外部结果'}</p></div>${s.verify==='wait'?pill('待核实','warn'):pill('未报告')}${b('查看','src:'+s.papers[0].id,'link sm')}</div>`).join('')+`<p class="small muted" style="margin-top:10px">这 ${miss.length} 项在四组结论里进入「证据不足」，不计入一致或分歧。</p>`;
+ }
+ dialog(title,body,true);
+}
+function openCell(task,colKey){
+ const cn=COLS.find(c=>c[0]===colKey)[1];
+ const list=cellStudies(task,colKey);
+ const rows=list.map(s=>{
+  const v=s.verify==='ok'?pill('已核','ok','check'):s.verify==='wait'?pill('待核实','warn'):pill('未报告');
+  const detail=colKey==='inner'?`${esc(s.metric)} · 内部 ${s.a}%`:colKey==='external'?`外部 ${s.z}% · ${esc(s.extCenter||'—')}`:`外部 ${s.z}% · ${esc(s.extCenter||'—')}`;
+  const p=s.papers[0];
+  return `<div class="entry"><div class="grow"><h3>${esc(s.author)}等，${esc(s.year)} · ${esc(s.model)}</h3><p>${detail}${s.papers.length>1?' · 2 篇报告计 1 项':''}</p></div>${v}${b('原文','src:'+p.id,'link sm','file')}</div>`;
+ }).join('');
+ dialog(`${task} × ${cn}`,`<div class="row tight" style="margin-bottom:8px">${pill(task,'blue')}${pill(cn,'blue')}${pill(list.length+' 项独立研究')}</div>${rows}${list.length===1?'<div class="hint" style="margin-top:12px">'+ic('info')+'<div>这一格只有 1 项独立研究，不足以称为「一致」。</div></div>':''}`,true);
+}
+function openSource(pid){
+ const p=paperOf(pid); if(!p) return;
+ const v=p.verify==='ok'?pill('已核','ok','check'):p.verify==='wait'?pill('待核实','warn'):pill('未报告');
+ const ztxt=p.z===null?(p.id==='P7'?'不适用（分割）':'未报告'):p.z+'%';
+ const zlabel=p.z===null?'外部测试':(p.scene==='移动端'?'移动端 · 基层设备':p.extCenter||'外部测试');
+ const q=esc(p.quote).replace(/(\d+(?:\.\d+)?%)/g,'<mark>$1</mark>');
+ dialog('原文依据 · '+p.author+'等，'+p.year,`
+  <div class="row tight">${pill(p.task,'blue')}${pill(p.metric)}${v}</div>
+  <div class="row" style="margin:14px 0 2px;align-items:flex-end;gap:16px">
+   <div><div class="hero" style="margin:0">${p.a}%</div><small>内部测试</small></div>
+   <div style="font-size:20px;color:var(--muted);padding-bottom:4px">→</div>
+   <div><div class="hero" style="margin:0">${ztxt}</div><small>${esc(zlabel)}</small></div>
+  </div>
+  <h3 style="margin-top:14px">${esc(p.title)}</h3>
+  <p class="muted" style="font-size:12.5px">${esc(p.author)}等，${p.year} · ${esc(p.type)} · ${esc(p.page)}</p>
+  <blockquote>${q}</blockquote>
+  ${p.limit?`<p class="small muted">作者自述局限：${esc(p.limit)}</p>`:''}
+  ${p.verify==='wait'?hint('该数值仅见于会议摘要，缺外部中心级别与分母。需补充全文、核对后才能参与比较。',true):''}
+  ${p.type==='预印本'?'<p class="small muted">预印本与 2026 期刊论文为同一研究、同一批结果，合计 1 项独立研究。</p>':''}
+  <div class="row" style="margin-top:12px">${b('定位原文（原型不打开 PDF）','nav:todo','','file')}${b('打开精读卡片（原型不改动）','nav:todo','','card')}</div>`,true);
+}
+function openRegroup(sid){
+ const it=itemBySid(sid); if(!it) return;
+ const cur=effGroup(it);
+ const ov=state.overrides[sid];
+ dialog('调整归类 · '+esc(paperLabel(paperOf(it.pid))),`
+  <p class="small muted">当前归入：<b>${groupName(cur)}</b>${ov?'（人工修正）':''}。人工修正会在「重新运行」后保留，并在卡片上标记「人工修正」。</p>
+  <label for="rg-grp">归入分组</label>
+  <select id="rg-grp">${GROUPS.map(g=>`<option value="${g.key}" ${g.key===cur?'selected':''}>${g.name}</option>`).join('')}</select>
+  <label for="rg-reason">修正理由（显示在卡片上，全部改回默认分组会清除修正）</label>
+  <textarea id="rg-reason" rows="3" placeholder="例如：作者在附录补充了外部中心级别，与周宁等条件一致">${esc(ov?ov.reason:'')}</textarea>
+  <div class="actions">${b('取消','close')}${b('保存修正','save-regroup:'+sid,'main')}</div>`,true);
+}
+function saveRegroup(sid){
+ const it=itemBySid(sid); const grp=$('rg-grp').value; const reason=$('rg-reason').value.trim();
+ if(grp===it.grp && !reason){ delete state.overrides[sid]; dlgClose(); render(); toast('已恢复默认归类'); return; }
+ if(!reason){ toast('请填写修正理由'); return; }
+ state.overrides[sid]={grp,reason};
+ dlgClose(); render(); toast('已调整为「'+groupName(grp)+'」· 重新运行后保留');
+}
+
+/* ---------- 补查 ---------- */
+function orOf(s){ return String(s||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean).map(x=>`"${x}"`).join(' OR '); }
+function buildQuery(q){ return `(${orOf(q.kw)}) AND (${orOf(q.syn)}) NOT (${orOf(q.exc)}) · ${q.years}`; }
+function openGap(task,colKey){
+ const gid=gapId(task,colKey); const cfg=GAP_CFG[task+'|'+colKey];
+ if(!cfg){ toast('该空白暂无预设模板'); return; }
+ const cn=COLS.find(c=>c[0]===colKey)[1];
+ dialog('生成补查问题 · '+gid,`
+  <div class="row tight">${pill(task,'blue')}${pill(cn,'blue')}${pill('本集合未发现 · 0 项独立研究','warn')}</div>
+  <p class="small muted" style="margin-top:9px">这一格在当前 ${papers().length} 篇文献里没有对应研究。它只说明「本集合未发现」，不等于领域没有研究——所以只生成检索问题，不下任何结论。</p>
+  <label for="gq">补查问题（可编辑）</label>
+  <textarea id="gq" rows="3">${esc(cfg.question)}</textarea>
+  <label for="gkw">关键词（逗号分隔）</label>
+  <input id="gkw" value="${esc(cfg.kw)}">
+  <label for="gsyn">同义词 / 英文检索词</label>
+  <input id="gsyn" value="${esc(cfg.syn)}">
+  <label for="gexc">排除条件</label>
+  <input id="gexc" value="${esc(cfg.exc)}">
+  <label for="gyear">时间范围</label>
+  <select id="gyear">${['不限','2015–2026','2018–2026','2020–2026'].map(y=>`<option ${y===cfg.years?'selected':''}>${y}</option>`).join('')}</select>
+  <label for="gprev">检索式预览（随字段更新）</label>
+  <textarea id="gprev" rows="2" readonly class="prev"></textarea>
+  <div class="keep">提交后保留：冻结矩阵版本 v3 · 分析 #${state.run} · 空白 ${gid}（新结果进入矩阵后据此重新比较）</div>
+  <div class="actions">
+   ${b('取消','close')}
+   ${b('复制问题与检索式','copygap:'+task+'|'+colKey,'','copy')}
+   ${b('交给 Litsearch 建立查询草稿','sendgap:'+task+'|'+colKey,'main','search')}
+  </div>
+  <p class="small muted" style="margin-top:10px">未安装 Litsearch 时，复制问题与检索式手动检索，把新文献加入矩阵后再回到这里重新比较——功能不被外部工具卡死。</p>
+  <p class="small muted">原型不会真的调用 Litsearch：点「交给 Litsearch」只建立本地草稿，随后可在补查任务里模拟返回结果。</p>`,true);
+ bindGapPreview();
+}
+function bindGapPreview(){
+ const upd=()=>{ const el=$('gprev'); if(el) el.value=buildQuery({kw:$('gkw').value,syn:$('gsyn').value,exc:$('gexc').value,years:$('gyear').value}); };
+ ['gq','gkw','gsyn','gexc','gyear'].forEach(id=>{ const el=$(id); if(el){ el.addEventListener('input',upd); el.addEventListener('change',upd); } });
+ upd();
+}
+function readGapForm(){
+ return {question:$('gq').value.trim(),kw:$('gkw').value.trim(),syn:$('gsyn').value.trim(),exc:$('gexc').value.trim(),years:$('gyear').value};
+}
+function copyGap(task,colKey){
+ const f=readGapForm();
+ const txt=`补查问题：${f.question}\n\n关键词：${f.kw}\n同义词：${f.syn}\n排除：${f.exc}\n时间范围：${f.years}\n检索式：${buildQuery(f)}\n\n（来源：冻结矩阵版本 v3 · 分析 #${state.run} · 空白 ${gapId(task,colKey)}）`;
+ copyText(txt,'已复制补查问题与检索式');
+}
+function sendGap(task,colKey){
+ const f=readGapForm();
+ if(!f.question){ toast('补查问题不能为空'); return; }
+ let n=state.queries.length+1;
+ while(state.queries.some(x=>x.id==='Q-'+String(n).padStart(2,'0'))) n++;
+ const q={id:'Q-'+String(n).padStart(2,'0'),gapId:gapId(task,colKey),task,colKey,...f,status:'draft',run:state.run,ver:'v3'};
+ state.queries.push(q);
+ dlgClose(); render();
+ toast('已建立查询草稿 '+q.id+' · 保留冻结矩阵 v3 与空白 '+q.gapId+'（原型不实际检索）');
+ setTimeout(()=>{ const el=$('queries'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },60);
+}
+function copyQuery(qid){
+ const q=state.queries.find(x=>x.id===qid); if(!q) return;
+ copyText(`补查问题：${q.question}\n\n关键词：${q.kw}\n同义词：${q.syn}\n排除：${q.exc}\n时间范围：${q.years}\n检索式：${buildQuery(q)}\n\n（来源：冻结矩阵版本 v3 · 分析 #${q.run} · 空白 ${q.gapId}）`,'已复制 '+qid+' 的问题与检索式');
+}
+function simulate(qid){
+ const q=state.queries.find(x=>x.id===qid); if(!q||q.status!=='draft') return;
+ if(!state.extra.some(p=>p.id==='P11')) state.extra.push(Object.assign({},NEW_PAPER));
+ q.status='returned';
+ const from=state.run; state.run+=1; state.diff={from,to:state.run};
+ render();
+ toast('Litsearch 返回 1 篇 · 已重新比较（分析 #'+state.run+'），只列出变化项');
+ setTimeout(()=>{ const m=$('main'); if(m) m.scrollTo({top:0,behavior:'smooth'}); },60);
+}
+function openExport(){
+ dialog('导出分析摘要',`
+  <p class="small muted" style="margin-bottom:8px">可复制的纯文本摘要，包含口径、分母与人工修正；不代替论文写作。</p>
+  <textarea id="rep" rows="14" readonly>${esc(exportText())}</textarea>
+  <div class="actions">${b('关闭','close')}${b('复制全部','copyrep','main','copy')}</div>`);
+}
+function exportText(){
+ const s=stats();
+ const g=k=>groupItems(k).map(it=>`${paperLabel(paperOf(it.pid))}（${it.val}，${it.delta}）`).join('；')||'无';
+ const gaps=gapList().map(x=>`${x.task} × ${x.colName}（${x.id}）`).join('、')||'无';
+ const ov=Object.keys(state.overrides).length;
+ return `研究问题：${QUESTION}
+分析 #${state.run} · 冻结矩阵版本 v3 · ${s.papersN} 篇文献 / ${s.studies} 项独立研究 · 外部字段已核 ${s.ok}/${s.studies}（${s.ratio}%）
+
+同条件下结果一致（${groupItems('agree').length} 项）：${g('agree')}
+同条件下存在分歧（${groupItems('disagree').length} 项）：${g('disagree')}
+条件不同（${groupItems('different').length} 项）：${g('different')}
+证据不足（${groupItems('insufficient').length} 项）：${g('insufficient')}
+
+空白（本集合未发现，可补查）：${gaps}
+补查任务：${state.queries.length?state.queries.map(q=>q.id+'（'+q.gapId+'，'+(q.status==='draft'?'草稿·未执行':'已返回 1 篇')+'）').join('；'):'暂未生成'}${ov?'\n人工修正：'+ov+' 项（重跑后保留）':''}
+
+注：以上只描述当前矩阵内文献，分母与出处均可回溯；不构成领域定论。`;
+}
+function dlgClose(){ const d=$('dlg'); if(d.open) d.close(); }
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-a]'); if(!t) return;
+ const a=t.dataset.a; const i=a.indexOf(':'); const cmd=i<0?a:a.slice(0,i); const rest=i<0?'':a.slice(i+1);
+ switch(cmd){
+  case 'close': dlgClose(); break;
+  case 'help': openHelp(); break;
+  case 'anno': state.anno=!state.anno; render(); break;
+  case 'reset':
+   dlgClose();
+   Object.assign(state,{view:'matrix',anno:true,overrides:{},run:1,extra:[],queries:[],diff:null,guide:true});
+   render(); toast('已重置演示'); break;
+  case 'nav': toast('本原型只演示「证据矩阵 → 分析共识与分歧」；该入口保持原界面不变'); break;
+  case 'src': openSource(rest); break;
+  case 'analyze': openAnalyze(); break;
+  case 'analyze-or-open':
+   if(state.view==='matrix') openAnalyze(); else toast('当前已在分析页'); break;
+  case 'start': dlgClose(); state.view='analysis'; state.run=1; render(); toast('已冻结矩阵版本 v3 · 分析 #1 生成'); break;
+  case 'back': dlgClose(); state.view='matrix'; render(); break;
+  case 'scope': openList(rest); break;
+  case 'regroup': openRegroup(rest); break;
+  case 'save-regroup': saveRegroup(rest); break;
+  case 'jump': { const el=$('g-'+rest); if(el){ el.scrollIntoView({behavior:'smooth',block:'start'}); } break; }
+  case 'cell': { const p=rest.split('|'); openCell(p[0],p[1]); break; }
+  case 'gap': { const p=rest.split('|'); openGap(p[0],p[1]); break; }
+  case 'copygap': { const p=rest.split('|'); copyGap(p[0],p[1]); break; }
+  case 'sendgap': { const p=rest.split('|'); sendGap(p[0],p[1]); break; }
+  case 'copyq': copyQuery(rest); break;
+  case 'sim': simulate(rest); break;
+  case 'rerun': { state.run+=1; render(); toast('已重新运行（分析 #'+state.run+'）· 保留 '+Object.keys(state.overrides).length+' 项人工修正'); break; }
+  case 'export': openExport(); break;
+  case 'copyrep': { const el=$('rep'); if(el) copyText(el.value,'已复制分析摘要'); break; }
+  case 'hidediff': state.diff=null; render(); break;
+  case 'noguide': state.guide=false; render(); break;
+  case 'clearovr': state.overrides={}; render(); toast('已清除人工修正'); break;
+  default: break;
+ }
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') dlgClose(); });
+render();
+</script>
+</body>
+</html>

@@ -3,9 +3,11 @@
 本目录是从官方仓库 `deepseek-ai/deepseek-harness` 镜像下来的**中文版插件开发文档**，
 离线可读。所有文件都保留原文档正文，仅文件名做了扁平化，末尾附官方链接。
 
-> 镜像时间：2026-10-27（master 分支）。本次同步了 10 月中旬的上游改动：
-> `engines.dsh` 版本声明、`agent/request` 弃用（改用 `agent/pre-step`）、
-> 标准模式下的插件管理、`tools.execute` 批量调用签名、术语表新增「交互段」。
+> 镜像时间：2026-12-30（master 分支，含 `@deepseek-ai/dsh@0.3.0-rc.1` 自带文档及之后的上游改动）。
+> 共更新 11 篇：`ctx.plugin()` → `ctx.use()`、`bail`/`serial` 不再把 `false` 视为短路、
+> `fiber.isLive` / `isDisposed` 与 `std:timer`、`agent/request-error` → `agent/request-finish`、
+> headless 默认 `run_code` 与原生工具补丁、LLM 适配器改用 `LlmError.fromFailure`、
+> PTC 模式插件管理、术语表移除 Ralph 条目并修订 restriction 定义。
 
 ## 一、先建立心智模型
 
