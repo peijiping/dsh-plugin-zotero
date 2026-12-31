@@ -11,6 +11,8 @@ export type Source = {
   kind: string
   key: string
   attachment?: string
+  /** 附件标题（Zotero 标题或文件名），用于区分同一篇文献的原文与译本。 */
+  attachmentTitle?: string
   pageLabel?: string
   date?: string
   revision: string
@@ -18,7 +20,7 @@ export type Source = {
 }
 export type Chunk = { start: number; text: string; normalized: string }
 export type Document = { source: Source; chunks: Chunk[] }
-export type Manifest = { ids: string[]; warnings: string[]; choices?: { key: string; title: string }[] }
+export type Manifest = { ids: string[]; warnings: string[] }
 export function normalize(s: string) {
   return s
     .normalize('NFKC')
@@ -120,7 +122,13 @@ export async function scope(a: Args, session: string, signal: AbortSignal): Prom
   return { label, sources, members: [...members.values()] }
 }
 
-export async function collect(c: Cache, p: Member, sources: string[], signal: AbortSignal) {
+export async function collect(
+  c: Cache,
+  p: Member,
+  sources: string[],
+  signal: AbortSignal,
+  options: { singleFulltext?: boolean } = {},
+) {
   const m: Manifest = { ids: [], warnings: [] }
   function add(kind: string, key: string, text: string, extra: Partial<Source> = {}) {
     if (!sources.includes(kind) || !text.trim()) return
@@ -158,23 +166,31 @@ export async function collect(c: Cache, p: Member, sources: string[], signal: Ab
   if (p.attachment && !files.length) invalid('指定附件已不可用')
   if (sources.includes('fulltext')) {
     let candidates = files.filter((f) => p.attachment || !f.mime || /pdf|epub|html|^text\//i.test(f.mime))
-    // 常见的「PDF + 网页快照」只有一份 PDF 时以 PDF 为正文；多份 PDF 仍须明确指定。
-    const pdfs = candidates.filter((f) => /pdf/i.test(f.mime ?? ''))
-    if (candidates.length > 1 && pdfs.length === 1) candidates = pdfs
-    if (candidates.length > 1) {
-      m.choices = candidates.map(({ key, title }) => ({ key, title }))
-      m.warnings.push('多个附件，请指定原文后重新建立范围')
-    } else {
-      const file = candidates[0]
-      const full = file && (await getItemFulltext(file.key))
-      if (full) {
-        add('fulltext', file.key, full.content, {
-          attachment: file.key,
-          revision: full.revision,
-          truncated: full.truncated,
-        })
-        if (full.truncated) m.warnings.push('全文截断')
-      } else m.warnings.push(file ? '附件无全文索引' : '缺少正文附件')
+    // 同一篇文献可同时挂原文、中文译本等正文附件：全量（PDF/EPUB）都参与检索。
+    // 网页快照与 PDF 是同一篇文章的两种抓取，仅在没有 PDF/EPUB 时兜底，避免重复命中。
+    const documents = candidates.filter((f) => /pdf|epub/i.test(f.mime ?? ''))
+    if (documents.length) candidates = documents
+    if (!candidates.length) m.warnings.push(files.length ? '附件无全文索引' : '缺少正文附件')
+    const seen = new Set<string>()
+    for (const file of candidates) {
+      const full = await getItemFulltext(file.key)
+      if (!full) {
+        m.warnings.push(`附件「${file.title || file.key}」无全文索引`)
+        continue
+      }
+      const revision = full.revision ?? hash(full.content)
+      // 两份附件抽取出的正文完全一致（如重复导入的同一份 PDF）时只建一份文档。
+      if (seen.has(revision)) continue
+      seen.add(revision)
+      add('fulltext', file.key, full.content, {
+        attachment: file.key,
+        attachmentTitle: file.title || file.key,
+        revision,
+        truncated: full.truncated,
+      })
+      if (full.truncated) m.warnings.push('全文截断')
+      // 深度判定任务（统计/关联）只需一份正文，避免原文与译本同时挤占字数预算。
+      if (options.singleFulltext) break
     }
   }
   if (sources.some((k) => k.startsWith('annotation'))) {

@@ -25,6 +25,7 @@ export type RelatedSnippet = {
   kind: string
   key: string
   attachment?: string
+  attachmentTitle?: string
   pageLabel?: string
   date?: string
   quote: string
@@ -457,6 +458,7 @@ export async function relatedSearch(c: Cache, a: Args, r: Runtime) {
       kind: d.kind,
       key: d.key,
       attachment: d.attachment,
+      attachmentTitle: d.attachmentTitle,
       pageLabel: d.pageLabel,
       date: d.date,
       quote: d.quote,

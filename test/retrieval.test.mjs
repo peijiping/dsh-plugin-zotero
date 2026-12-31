@@ -20,7 +20,11 @@ async function setup(t) {
       abstractNote: i === 0 ? 'external validation' : i === 1 ? 'internal only' : i === 2 ? 'inconclusive' : '',
     }),
   )
-  const file = item('EFGHJKLM', 'attachment', { parentItem: keys[0], contentType: 'application/pdf' })
+  const file = item('EFGHJKLM', 'attachment', {
+    parentItem: keys[0],
+    contentType: 'application/pdf',
+    title: '原文.pdf',
+  })
   const note = item('FGHJKLMN', 'note', { parentItem: keys[0], note: '<p>患者重叠</p>' })
   const annotation = item('GHJKLMNP', 'annotation', {
     parentItem: file.key,
@@ -47,14 +51,19 @@ async function setup(t) {
           ? [
               file,
               note,
-              ...(state.multi ? [{ ...file, key: 'HHHHHHHH' }] : []),
+              ...(state.multi
+                ? [{ ...file, key: 'HHHHHHHH', data: { ...file.data, title: '中文译本.pdf' } }]
+                : []),
               ...(state.snapshot ? [{ ...file, key: 'HHHHHHHH', data: { ...file.data, contentType: 'text/html' } }] : []),
             ]
           : [],
       )
     }
-    if (path.endsWith('/fulltext'))
-      return Response.json({ content: state.text ?? 'External validation accuracy decreased in hospital B.' })
+    if (path.endsWith('/fulltext')) {
+      const key = path.match(/\/items\/([^/]+)\/fulltext$/)?.[1] ?? ''
+      const content = state.fulltext?.[key] ?? state.text ?? 'External validation accuracy decreased in hospital B.'
+      return Response.json({ content })
+    }
     const match = [...papers, file, ...(state.extra ?? [])].find((x) => path.endsWith('/' + x.key))
     if (!match) throw Error('Unexpected ' + path)
     return Response.json(match)
@@ -215,17 +224,56 @@ test('取消任务后忽略迟到模型结果', async (t) => {
   release()
   assert.equal((await run).counts.pending, 4)
 })
-test('多个附件仅按明确映射取文，索引任务可以在近期任务中找到', async (t) => {
+test('多附件默认全部取文并标注来源，显式映射仍只取指定附件', async (t) => {
   const { state, scope, call, keys } = await setup(t)
   state.multi = true
+  state.fulltext = {
+    EFGHJKLM: 'Original article on the oral cavity bioreactor and skatole indole putrefaction.',
+    HHHHHHHH: '中文译本：口腔生物反应器，类臭素与吲哚参与腐败。',
+  }
   const args = { paperKeys: [keys[0]], sources: ['fulltext'] }
-  const run = async (scopeId) => call('search', { kind: 'passage', scopeId, question: 'hospital' })
-  assert.equal((await run(await scope(args))).coverage.issues[0].choices.length, 2)
-  const scopeId = await scope({ ...args, attachments: [{ paperKey: keys[0], attachment: 'HHHHHHHH' }] })
-  const { task } = await call('plan', { operation: 'index', scopeId })
+  const scopeId = await scope(args)
+  const english = await call('search', {
+    kind: 'passage',
+    scopeId,
+    question: 'skatole indole putrefaction',
+    termGroups: [['skatole', 'indole', 'putrefaction']],
+    intent: 'allMatches',
+  })
+  assert.equal(english.coverage.kinds.fulltext, 2)
+  assert.equal(english.items[0].attachment, 'EFGHJKLM')
+  assert.equal(english.items[0].attachmentTitle, '原文.pdf')
+  assert.ok(!english.coverage.issues.some((x) => /多个附件/.test(JSON.stringify(x))))
+  const chinese = await call('search', {
+    kind: 'passage',
+    scopeId,
+    question: '类臭素',
+    termGroups: [['类臭素']],
+    intent: 'allMatches',
+  })
+  assert.equal(chinese.items[0].attachment, 'HHHHHHHH')
+  assert.equal(chinese.items[0].attachmentTitle, '中文译本.pdf')
+  const opened = await researchAction({
+    action: 'retrieval-open',
+    library: '',
+    session: 'chat',
+    kind: 'passage',
+    id: chinese.runId,
+    citation: '1',
+  })
+  assert.equal(opened.attachmentKey, 'HHHHHHHH')
+  const explicitScope = await scope({ ...args, attachments: [{ paperKey: keys[0], attachment: 'HHHHHHHH' }] })
+  const explicit = await call('search', {
+    kind: 'passage',
+    scopeId: explicitScope,
+    question: 'skatole',
+    termGroups: [['skatole']],
+    intent: 'allMatches',
+  })
+  assert.equal(explicit.coverage.matched, 0)
+  const { task } = await call('plan', { operation: 'index', scopeId: explicitScope })
   assert.equal((await call('run', { task })).counts.indexed, 1)
   assert.ok((await call('task', {})).some((x) => x.id === task))
-  assert.equal((await run(scopeId)).items[0].key, 'HHHHHHHH')
 })
 test('混合检索需审批，复用片段向量，服务失败回退关键词', async (t) => {
   const { state, scope, call, keys } = await setup(t)
@@ -458,7 +506,8 @@ test('PDF + 网页快照时以 PDF 为正文，长段命中收窄到句子', asy
   assert.ok(item.quote.startsWith('Accuracy decreased from 94% to 78% on external validation.'))
   assert.ok(item.quote.length < 200)
   assert.equal(state.text.slice(item.start, item.end), item.quote)
-  assert.ok(!hit.coverage.issues.some((x) => x.choices))
+  assert.equal(item.attachmentTitle, '原文.pdf')
+  assert.equal(hit.coverage.issues.length, 0)
 })
 
 test('中文长句未给 termGroups 时明确要求拆词，分类内独立笔记可检索', async (t) => {

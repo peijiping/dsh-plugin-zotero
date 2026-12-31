@@ -31,6 +31,7 @@ type RelatedSnippetView = {
   kind: string
   key: string
   attachment?: string
+  attachmentTitle?: string
   pageLabel?: string
   date?: string
   quote: string
@@ -963,6 +964,7 @@ export function RelatedTab({
                     <div style={{ color: UI_COLORS.muted, marginTop: 4, lineHeight: 1.5 }}>
                       {first.date ? `[${first.date.slice(0, 10)}] ` : ''}
                       {first.pageLabel ? `[第 ${first.pageLabel} 页] ` : ''}
+                      {first.attachmentTitle ? `[${first.attachmentTitle}] ` : ''}
                       {first.quote.slice(0, 160)}{first.quote.length > 160 ? '…' : ''}
                     </div>
                   )}

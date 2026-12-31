@@ -152,7 +152,9 @@ function cleanOptional(v: unknown, max = 200): string | undefined {
 }
 
 async function collectAnchorMaterials(c: Cache, anchor: NonNullable<Job['anchor']>, r: Runtime) {
-  const m = await collect(c, { key: anchor.key, title: anchor.title }, ['abstract', 'fulltext'], r.signal)
+  const m = await collect(c, { key: anchor.key, title: anchor.title }, ['abstract', 'fulltext'], r.signal, {
+    singleFulltext: true,
+  })
   const materials: { source: number; kind: string; text: string }[] = []
   let chars = 0
   for (const doc of m.ids) {
@@ -297,9 +299,8 @@ async function processRelate(j: Job, paper: Member, r: Runtime): Promise<Row> {
 
 async function processOne(c: Cache, j: Job, paper: Member, r: Runtime): Promise<Row> {
   if (j.operation === 'relate') return processRelate(j, paper, r)
-  const m = await collect(c, paper, j.scope.sources, r.signal)
+  const m = await collect(c, paper, j.scope.sources, r.signal, { singleFulltext: true })
   const warnings = m.warnings
-  if (m.choices) warnings.push(m.choices.map((f) => f.title + ' ' + f.key).join(', '))
   if (j.operation === 'index') return { paper, bucket: m.ids.length ? 'indexed' : 'missing', warnings }
   const materials: { source: number; kind: string; text: string }[] = []
   const refs: Ref[] = []
