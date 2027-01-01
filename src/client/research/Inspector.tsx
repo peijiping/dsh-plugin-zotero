@@ -16,6 +16,7 @@ import {
 import type { Entry, EvidenceList, Snapshot } from '../../research/types'
 import { researchEvidence } from '../api'
 import { entryProof, usableEvidence } from '../../research/materials'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import { locate, message } from './workActions'
 import { useWorkspace } from './Workspace'
 import { EvidencePanel } from './EvidencePanel'
@@ -178,7 +179,7 @@ export function Inspector({
             {sources.length > 1 && (
               <b>出处 {index + 1}/{sources.length}</b>
             )}
-            <blockquote>{proof.quote}</blockquote>
+            <blockquote>{normalizeIndexedText(proof.quote)}</blockquote>
             {proof.evidenceId ? (
               <button
                 className="link"
@@ -262,7 +263,7 @@ export function Inspector({
               </option>
               {choices.map((v) => (
                 <option key={v.id} value={v.id} disabled={!usableEvidence(v)}>
-                  {states[v.status]} · {v.quote.slice(0, 65)}
+                  {states[v.status]} · {normalizeIndexedText(v.quote).slice(0, 65)}
                 </option>
               ))}
             </select>

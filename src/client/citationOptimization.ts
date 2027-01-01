@@ -1,9 +1,15 @@
 import { parseFulltextRange } from './fulltextRange'
+import { normalizeIndexedText } from '../zotero/indexedText'
 
-/** Clean only layout whitespace. Source offsets and saved excerpts always use the untouched index. */
+/**
+ * Clean layout whitespace plus CJK inter-character gaps for text sent to the model.
+ * Source offsets, revisions and saved excerpts always keep the untouched index.
+ */
 export function cleanModelText(text: string): string {
-  return text.replace(/\u0000/gu, '').replace(/\r\n?/gu, '\n')
-    .replace(/[\t \u00a0]+(?=\n)/gu, '').replace(/\n{4,}/gu, '\n\n\n')
+  return normalizeIndexedText(
+    text.replace(/\u0000/gu, '').replace(/\r\n?/gu, '\n')
+      .replace(/[\t \u00a0]+(?=\n)/gu, '').replace(/\n{4,}/gu, '\n\n\n'),
+  )
 }
 
 type Range = [number, number]

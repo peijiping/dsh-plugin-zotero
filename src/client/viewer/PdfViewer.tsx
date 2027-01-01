@@ -28,6 +28,7 @@ import { getDocument, type PDFDocumentProxy, type PageViewport } from 'pdfjs-dis
 import { EventBus, PDFLinkService, PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 
 import type { ApiFix, ZoteroAnnotation } from '../../zotero/types'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import { EDITABLE_TYPES } from '../annotationRuns'
 import { ApiFailure, createAnnotations, fetchAttachmentInfo, openSystemSettings } from '../api'
 import { useDismiss } from '../dismiss'
@@ -844,7 +845,7 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
       setSelection(null)
       return
     }
-    const text = selectionObject.toString().trim()
+    const text = normalizeIndexedText(selectionObject.toString()).trim()
     const range = selectionObject.getRangeAt(0)
     const container = scrollRef.current
     if (text === '' || container === null || !container.contains(range.commonAncestorContainer)) {
@@ -966,10 +967,13 @@ export function PdfViewer(props: DocumentRendererProps): ReactElement {
     const layer = element?.closest<HTMLElement>('.textLayer')
     const pdfRange = range && layer ? offsetsWithin(layer, range) : undefined
     const number = Number(page?.dataset.pageNumber)
+    // 证据锚点的 quote 要用来在 PDF 文本层里回找选区，必须保持原文（带空格）的原始形态；
+    // 展示/插入的文本已在选区入口归一化，两者互不影响。
+    const quoteText = pdfRange && range ? range.toString().trimStart() : (range ? range.toString().trim() : text)
     return {
       page: Number.isInteger(number) && number > 0 ? number : undefined,
       pageLabel: page?.dataset.zpPageLabel || undefined,
-      quote: (pdfRange && range ? range.toString().trimStart() : text).slice(0, 240),
+      quote: quoteText.slice(0, 240),
       pdfRange,
     }
   }

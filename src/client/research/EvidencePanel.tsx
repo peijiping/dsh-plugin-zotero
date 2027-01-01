@@ -15,6 +15,7 @@ import { usableEvidence } from '../../research/materials'
 import { paperTitle } from '../../research/work'
 import { type EvidenceTarget } from '../evidence'
 import { showToast } from '../paneStore'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import { UI_COLORS as colors, ACCENT } from '../styles'
 import { createEvidenceAutosave, type Draft } from './evidenceAutosave'
 import { Button } from '../ui'
@@ -171,7 +172,7 @@ function tableToMarkdown(table: ExtractedTable): string {
 
 function visualExcerpt(item: Entry): string {
   const s = item.visual?.structured
-  if (!s) return item.quote || item.annotationComment || ''
+  if (!s) return normalizeIndexedText(item.quote || item.annotationComment || '')
   if (s.kind === 'table') {
     const rowCount = tableDataRowIndices(s).length
     const colCount = s.columnPaths.length
@@ -185,7 +186,7 @@ function visualExcerpt(item: Entry): string {
   if (s.kind === 'formula') {
     return [s.equationNumber, s.plainSummary || s.latex].filter(Boolean).join(' ')
   }
-  return s.text || item.quote || ''
+  return normalizeIndexedText(s.text || item.quote || '')
 }
 
 const evTableStyle: CSSProperties = {
@@ -363,7 +364,7 @@ function VisualFormulaView({ formula }: { formula: FormulaInterpretation }) {
                 <td style={evTdStyle}><strong>{v.symbol}</strong>{v.unit ? ` (${v.unit})` : ''}</td>
                 <td style={evTdStyle}>{v.meaning}</td>
                 <td style={evTdStyle}>
-                  <span style={muted}>{v.definitionSource.status === 'found' ? (v.definitionSource.quote || '正文已定义') : '上下文未定义'}</span>
+                  <span style={muted}>{v.definitionSource.status === 'found' ? (normalizeIndexedText(v.definitionSource.quote ?? '') || '正文已定义') : '上下文未定义'}</span>
                 </td>
               </tr>
             ))}
@@ -421,7 +422,7 @@ function SnapshotCard({ value: s }: { value: Snapshot }) {
     {s.visual?.imageSha256 && <div style={{marginTop:8, padding:6, background:'#fff', border:'1px solid ' + colors.border, borderRadius:6, textAlign:'center'}}>
       <img src={visualBlobUrl(s.visual.imageSha256, s.library)} alt={s.visual.caption || '视觉证据原图'} style={{maxWidth:'100%', maxHeight:220, display:'inline-block', borderRadius:4}} />
     </div>}
-    {s.visual?.structured ? <VisualStructuredView visual={s.visual} /> : (s.quote && <div className="zp-ev-quote">{s.quote}</div>)}
+    {s.visual?.structured ? <VisualStructuredView visual={s.visual} /> : (s.quote && <div className="zp-ev-quote">{normalizeIndexedText(s.quote)}</div>)}
     {s.annotationComment && <div>标注评论 · {s.annotationComment}</div>}
     {(s.before || s.after) && <details>
       <summary>查看上下文</summary>
@@ -432,7 +433,7 @@ function SnapshotCard({ value: s }: { value: Snapshot }) {
         </div>
       ) : (
         <div style={{whiteSpace:'pre-wrap', maxHeight:'32vh', overflow:'auto', marginTop:6}}>
-          <span style={muted}>{s.before}</span><mark style={{background: colors.selected, color: colors.text}}>{s.quote}</mark><span style={muted}>{s.after}</span>
+          <span style={muted}>{normalizeIndexedText(s.before)}</span><mark style={{background: colors.selected, color: colors.text}}>{normalizeIndexedText(s.quote)}</mark><span style={muted}>{normalizeIndexedText(s.after)}</span>
         </div>
       )}
     </details>}
@@ -828,7 +829,7 @@ export function EvidencePanel({ library, initial, adopt, close, refresh = 0, sou
       </div>}
       {list?.items.map(item => <div key={item.id} style={{display:'flex',gap:6,alignItems:'center'}}>
         {workspace?.library === library && !initial &&
-          <input type="checkbox" aria-label={'选择证据 ' + item.quote.slice(0,60)}
+          <input type="checkbox" aria-label={'选择证据 ' + normalizeIndexedText(item.quote).slice(0,60)}
             checked={selected.some(e => e.id === item.id)}
             onChange={e => select(e.target.checked ? [...selected,item] : selected.filter(x => x.id !== item.id))}/>}
         <div className="zp-ev-card">
@@ -886,7 +887,7 @@ export function EvidencePanel({ library, initial, adopt, close, refresh = 0, sou
     </>}
     {check && <>
       {check.reason && <p role="alert">{check.reason}</p>}
-      {!entry && view.source?.quote && check.reason && <div style={card}>原选区 · {view.source.quote}</div>}
+      {!entry && view.source?.quote && check.reason && <div style={card}>原选区 · {normalizeIndexedText(view.source.quote)}</div>}
       {entry && <strong>当前来源 · 重新绑定将保留历史版本并重置为待复核</strong>}
       {check.matches.map(s => <label key={s.token} style={{display:'block',cursor:'pointer'}}>
         <SnapshotCard value={s}/>

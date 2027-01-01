@@ -1,6 +1,7 @@
 import { researchWork } from '../api'
 import type { EvidenceTarget } from '../evidence'
 import { showToast } from '../paneStore'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 
 type Group = {
   total: number
@@ -85,7 +86,7 @@ export async function showRetrieval(
       title.textContent = '摘要 · ' + source.title
       const paragraph = document.createElement('p')
       const mark = document.createElement('mark')
-      mark.textContent = source.quote
+      mark.textContent = normalizeIndexedText(source.quote)
       paragraph.append(source.before, mark, source.after)
       dialog.append(close, title, paragraph, button('打开文献', navigate))
       present()

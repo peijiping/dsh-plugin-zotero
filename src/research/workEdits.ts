@@ -6,6 +6,7 @@ import { names, numberOf, selected } from './knowledge.js'
 import { attachEvidence, usableEvidence } from './materials.js'
 import { staleProof } from './linkedEvidence.js'
 import { canReuse, emptyCell, proofsOf, replaceValue, type Work, type WorkRow } from './work.js'
+import { normalizeIndexedText } from '../zotero/indexedText.js'
 
 function required(value: unknown, max = 200) {
   const v = string(value,max)
@@ -79,7 +80,8 @@ export function editWork(s: Store, w: Work, a: Args) {
       invalid('请选择本文有效证据')
     next = attachEvidence(old,entries)
     const linked = entries.map(e => {
-      const quote = e.quote.length > 40 ? e.quote.slice(0, 40) + '…' : e.quote
+      const text = normalizeIndexedText(e.quote)
+      const quote = text.length > 40 ? text.slice(0, 40) + '…' : text
       return [e.title, quote ? '「' + quote + '」' : ''].filter(Boolean).join(' ')
     })
     r.cells[j] = replaceValue(old,next)
@@ -95,7 +97,7 @@ export function editWork(s: Store, w: Work, a: Args) {
     r.cells[j] = replaceValue(old,next)
     if (r.decision) r.decision.checked = false
     return {...change,next:next.value,state:next.state,index:a.index,
-      removedProof:removed.label || removed.quote.slice(0, 40), remainingProofs:sources.length}
+      removedProof:removed.label || normalizeIndexedText(removed.quote).slice(0, 40), remainingProofs:sources.length}
   } else invalid('未知字段操作')
   next.state = next.value ? 'pending' : 'missing'
   r.cells[j] = replaceValue(old,next)

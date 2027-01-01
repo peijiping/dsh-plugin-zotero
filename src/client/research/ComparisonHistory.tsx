@@ -12,6 +12,7 @@ import {
 } from '../../research/matrix'
 import { proofsOf, quotesOf, states } from '../../research/work'
 import { researchWork } from '../api'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import { locate, message, type Model } from './workActions'
 import { ModelPicker } from './WorkPlan'
 import { useWorkspace } from './Workspace'
@@ -256,7 +257,7 @@ export function ComparisonHistory({
                     </b>
                     {proofsOf(c).map((q, index) => (
                       <div key={index}>
-                        <blockquote>{q.quote}</blockquote>
+                        <blockquote>{normalizeIndexedText(q.quote)}</blockquote>
                         <small>
                           {q.label} {q.evidenceRev && ' · 长期证据 v' + q.evidenceRev}
                         </small>

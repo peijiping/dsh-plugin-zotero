@@ -26,6 +26,7 @@ import { itemKeyOf } from './historyRefKey'
 import { DIGEST_CITATION_DATA, REVIEW_CITATION_DATA, type DigestCitation } from './answerEvidenceLinks'
 import { displayReviewEvidence, reviewEvidenceGroups, type ReviewEvidenceRef } from './reviewEvidence'
 import { CITATION_CLOSE, CITATION_OPEN } from './reference'
+import { normalizeIndexedText } from '../zotero/indexedText'
 import { Button } from './ui'
 
 /** 节点 id 同时是 userText 规则 id 与 `conversation.user.text.node` 的 key。 */
@@ -205,7 +206,7 @@ export function createHistoryRefNode(
     )
     // 点击胶囊原有的「看完整引用」行为不抢；回溯入口放在悬停卡片与 Modal 里。
     const openOriginal = evidence.length > 0 ? evidence.map((target, index) => {
-      const quote = target.quote?.replace(/\s+/gu, ' ').trim()
+      const quote = target.quote === undefined ? undefined : normalizeIndexedText(target.quote).replace(/\s+/gu, ' ').trim()
       const title = titles?.get(target.key) || (quote && (quote.length > 64 ? `${quote.slice(0, 64)}…` : quote))
       const page = target.pageLabel || target.page
       const location = page === undefined ? '' : tpl(t(target.chapterStart ? 'evidence.chapterPage' : 'evidence.page'), { page })

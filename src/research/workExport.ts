@@ -1,5 +1,9 @@
 import type { MatrixReport } from './matrix.js'
 import { proofsOf, quotesOf, states, type Work, type WorkRow } from './work.js'
+import { normalizeIndexedText } from '../zotero/indexedText.js'
+
+/** 导出的摘录走出口归一化；存储与定位仍用原始索引。 */
+const shown = (quote: string) => normalizeIndexedText(quote)
 
 export function backupJson(work: Work, history?: unknown[]) {
   return history
@@ -21,7 +25,7 @@ export function workText(work: Work, rows = work.rows, cols = work.fields.map((_
             '） ' +
             (c.value || c.reason) +
             proofsOf(c)
-              .map((q) => '\n「' + q.quote + '」 ' + q.label)
+              .map((q) => '\n「' + shown(q.quote) + '」 ' + q.label)
               .join(''))
         }),
       ].join('\n\n'),
@@ -75,7 +79,7 @@ function dataRows(work: Work, rows: WorkRow[], cols: number[], report?: MatrixRe
           proofsOf(c)
             .map((q) => q.label)
             .join('\n'),
-          quotesOf(c),
+          shown(quotesOf(c)),
         ]
       }),
     ]),
@@ -111,7 +115,7 @@ export function workbook(work: Work, rows: WorkRow[], cols: number[], report?: M
               p.key,
               p.revision,
               p.label,
-              p.quote,
+              shown(p.quote),
               p.evidenceId ?? '',
               String(p.evidenceRev ?? ''),
             ])

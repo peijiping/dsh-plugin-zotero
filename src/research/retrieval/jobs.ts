@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { generate } from '../extract.js'
 import { link, page } from '../knowledge.js'
 import { invalid, string, type Args, type Store } from '../store.js'
+import { normalizeIndexedText } from '../../zotero/indexedText.js'
 import type { Runtime } from '../tasks.js'
 import { collect, type Scope, type Member, type Document } from './sources.js'
 import { detail, required, type Ref } from './search.js'
@@ -135,7 +136,7 @@ export function surveyEvidence(c: Cache, id: unknown, index: unknown) {
 export function originalQuote(text: string, quote: string) {
   if (text.includes(quote)) return quote
   const fold = (s: string) =>
-    s.replace(/[！-～]/gu, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0)).replace(/\s/gu, '')
+    normalizeIndexedText(s).replace(/[！-～]/gu, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0)).replace(/\s/gu, '')
   const needle = fold(quote)
   if (needle.length < 6) return
   const body = fold(text)
@@ -161,7 +162,7 @@ async function collectAnchorMaterials(c: Cache, anchor: NonNullable<Job['anchor'
     const { source, chunks } = c.get<Document>('doc', doc)
     for (const chunk of chunks) {
       if (chars + chunk.text.length > MAX_RELATE_CHARS) break
-      materials.push({ source: materials.length + 1, kind: source.kind, text: chunk.text })
+      materials.push({ source: materials.length + 1, kind: source.kind, text: normalizeIndexedText(chunk.text) })
       chars += chunk.text.length
     }
     if (chars >= MAX_RELATE_CHARS) break
@@ -313,7 +314,7 @@ async function processOne(c: Cache, j: Job, paper: Member, r: Runtime): Promise<
         warnings.push('模型输入达到上限，仅检查部分材料')
         break docs
       }
-      materials.push({ source: materials.length + 1, kind: source.kind, text: chunk.text })
+      materials.push({ source: materials.length + 1, kind: source.kind, text: normalizeIndexedText(chunk.text) })
       refs.push({ doc, paper, index })
       chars += chunk.text.length
     }

@@ -5,6 +5,7 @@ import { templates } from './preferences.js'
 import { normalizeResearchAccess } from './access.js'
 import { randomUUID } from 'node:crypto'
 import { getSettings } from '../zotero/config.js'
+import { normalizeIndexedText } from '../zotero/indexedText.js'
 import type { LlmLike } from '../host/translate.js'
 import { openStore, invalid, string, type Args, type Store } from './store.js'
 import { fieldsOf, itemKey, loadWork, saveWork, workList } from './artifacts.js'
@@ -441,7 +442,7 @@ function planExisting(s: Store, t: Task) {
               (c.value || c.reason) +
               ' ' +
               proofsOf(c)
-                .map((p) => p.label + '「' + p.quote + '」')
+                .map((p) => p.label + '「' + normalizeIndexedText(p.quote) + '」')
                 .join(' ')
             )
           }),
@@ -570,7 +571,7 @@ async function prepare(s: Store, a: Args, r: Runtime) {
     const result = (await evidenceAction({ action: 'preview', source: a.origin })) as Preview
     if (result.matches.length !== 1) invalid('原句无法唯一定位，请提供更完整的原句')
     const match = result.matches[0] as Preview['matches'][number] & { token: string }
-    t.preview = { token: match.token, title: match.title, quote: match.quote, tags: a.tags }
+    t.preview = { token: match.token, title: match.title, quote: normalizeIndexedText(match.quote), tags: a.tags }
   } else if (op === 'tags' || (['archive', 'restore'].includes(op) && t.evidence.length)) {
     if (!t.evidence.length || a.id) invalid('请按证据 ID 指定目标')
     const tags = names(a.tags, 50)
@@ -913,7 +914,7 @@ async function apply(s: Store, t: Task, r: Runtime, a: Args) {
     field: p.field,
     old: p.old.value,
     next: p.next.value,
-    quote: p.next.proof?.quote,
+    quote: p.next.proof ? normalizeIndexedText(p.next.proof.quote) : undefined,
   }))
   await r.approve(
     '修改「' +
@@ -990,7 +991,7 @@ function approvalText(t: Task) {
       : '',
     t.instruction,
     p.title,
-    p.quote,
+    typeof p.quote === 'string' ? normalizeIndexedText(p.quote) : p.quote,
     Array.isArray(p.tags) ? p.tags.join('、') : '',
     Array.isArray(p.keys) ? '文献 ' + p.keys.length + ' 篇 · ' + p.keys.join('、') : '',
     Array.isArray(p.mapped) ? '复用 ' + p.mapped.length + ' 项' : '',

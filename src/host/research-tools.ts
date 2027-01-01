@@ -7,6 +7,7 @@ import type { ApprovalExec } from './approval.js'
 import type { Context } from '@deepseek-ai/cordis'
 import { nativeNoteEvidenceHref } from '../zotero/note-evidence-link.js'
 import { normalizeLibrary, runInLibrary } from '../zotero/config.js'
+import { normalizeIndexedText } from '../zotero/indexedText.js'
 import { invalid, openStore, string, type Args } from '../research/store.js'
 import { actions, dispatch, toolOutput, type ToolsService } from './mcp-bridge.js'
 
@@ -90,7 +91,7 @@ export async function readEvidence(name: string, input: unknown) {
             status,
             field,
             tags,
-            excerpt: quote.slice(0, 180),
+            excerpt: normalizeIndexedText(quote).slice(0, 180),
           })),
         }
       }
@@ -132,8 +133,9 @@ export async function readEvidence(name: string, input: unknown) {
         for (const f of requested) {
           const value = entry[f as keyof typeof entry]
           if (typeof value === 'string' && ['quote', 'judgment', 'purpose', 'annotationComment'].includes(f)) {
-            data[f] = value.slice(start, start + size)
-            if (value.length > start + size) data.nextTextOffset = start + size
+            const body = f === 'quote' ? normalizeIndexedText(value) : value
+            data[f] = body.slice(start, start + size)
+            if (body.length > start + size) data.nextTextOffset = start + size
           } else data[f] = value
         }
         return data

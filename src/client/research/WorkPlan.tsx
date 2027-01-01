@@ -10,6 +10,7 @@ import {
   type Suggestion,
 } from '../../research/work'
 import { researchWork } from '../api'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import {
   fillable,
   mergeSuggestions,
@@ -342,7 +343,7 @@ export function WorkPlan({ screen }: { screen: Extract<Screen, { page: 'plan' }>
           当前值　{c.value || '—'} · {states[c.state]}
         </p>
         <p>新候选　{next.value || next.reason}</p>
-        <blockquote>{next.proof?.quote}</blockquote>
+        <blockquote>{next.proof && normalizeIndexedText(next.proof.quote)}</blockquote>
         <p role="alert">{error || next.warning}</p>
         <button onClick={back}>保留原值</button>{' '}
         <button
@@ -465,7 +466,7 @@ export function WorkPlan({ screen }: { screen: Extract<Screen, { page: 'plan' }>
                   {j.preview.excerpt}
                   {!!j.preview.excerpts?.length && <details>
                     <summary>查看将发送的已保存证据 · {j.preview.excerpts.length} 条</summary>
-                    {j.preview.excerpts.map((e, i) => <blockquote key={i}>{e.label} · {e.quote}</blockquote>)}
+                    {j.preview.excerpts.map((e, i) => <blockquote key={i}>{e.label} · {normalizeIndexedText(e.quote)}</blockquote>)}
                   </details>}
                 </details>
               )}

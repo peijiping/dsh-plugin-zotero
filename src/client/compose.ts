@@ -6,6 +6,7 @@
  */
 
 import { cleanModelText } from './citationOptimization'
+import { indexedTextQuality, normalizeIndexedText } from '../zotero/indexedText'
 import type { Translate } from './locales'
 import { tpl } from './locales'
 import type { ShotMeta } from './viewer/shot/types'
@@ -87,6 +88,7 @@ export function fulltextText(
   }
   if (slice.estimated) lines.push(t('cmp.fulltext.estimated'))
   if (slice.fallbackAll) lines.push(t('cmp.fulltext.headingFallback'))
+  if (indexedTextQuality(slice.text).low) lines.push(t('cmp.fulltext.lowQuality'))
   lines.push(t('cmp.fulltext.noImages'))
   lines.push(t('cmp.fulltext.bodyLabel'))
   lines.push(cleanModelText(slice.text))
@@ -156,7 +158,7 @@ export function excerptText(
   quote: string,
 ): string {
   const head = tpl(t('cmp.excerpt.header'), { title: detail.title, key: detail.key })
-  const body = tpl(t('cmp.excerpt.quote'), { value: quote })
+  const body = tpl(t('cmp.excerpt.quote'), { value: normalizeIndexedText(quote) })
   return `${head}\n${body}`
 }
 
@@ -181,7 +183,7 @@ export function translationText(
   translated: string,
 ): string {
   const head = tpl(t('cmp.translation.header'), { title: detail.title, key: detail.key })
-  const source = tpl(t('cmp.translation.quote'), { value: quote })
+  const source = tpl(t('cmp.translation.quote'), { value: normalizeIndexedText(quote) })
   const target = tpl(t('cmp.translation.translated'), { value: translated })
   return `${head}\n${source}\n${target}`
 }
@@ -200,13 +202,10 @@ function summarize(text: string): string {
 
 /**
  * PDF 抽取会在汉字之间插空格（`硫 化 氢`），展示与插入时去掉；
- * 只处理汉字与汉字之间的空格，避免动到西文词距。
+ * 与模型出口共用 normalizeIndexedText，数字形近字一并修正，西文词距保留。
  */
 export function tidyAnnotation(text: string): string {
-  return text
-    .replace(/\s+/gu, ' ')
-    .replace(/(?<=[\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu, '')
-    .trim()
+  return normalizeIndexedText(text.replace(/\s+/gu, ' ')).trim()
 }
 
 /** 一条标注的引用文本：原文 + 类型 + 页码 + 评论 + 标签 + 标注 key。 */

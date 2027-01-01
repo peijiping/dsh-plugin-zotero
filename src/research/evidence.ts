@@ -1,5 +1,6 @@
 import { getItemFulltext, readResearchItem } from '../zotero/client.js'
 import { currentLibrary } from '../zotero/config.js'
+import { normalizeIndexedText } from '../zotero/indexedText.js'
 import { getReviewEvidence, requireReviewEvidenceId, requireReviewRun } from '../zotero/review-evidence.js'
 import { hash, invalid, openStore, string, type Args } from './store.js'
 import type { Entry, Preview, Snapshot, Source } from './types.js'
@@ -27,17 +28,31 @@ async function resolveSource(input: unknown): Promise<Source & { start?: number;
 
 // Map normalized UTF-16 offsets back to the exact indexed substring, including line breaks.
 export function positions(content: string, quote: string) {
-  const clean = (s: string) => s.normalize('NFKC').replace(/[\s\u00ad\u200b-\u200d\ufeff]/gu, '')
+  // 与出口归一化同一套折叠：归一化删掉的字间空格、修正过的数字形近字，
+  // 在复核时两边一致，所以展示用的干净 quote 仍能在原始索引上定位。
+  const clean = (s: string) => normalizeIndexedText(s.normalize('NFKC')).replace(/[\s\u00ad\u200b-\u200d\ufeff]/gu, '')
   const needle = clean(quote)
   if (!needle) return []
   const offsets: number[] = []
   let normalized = ''
+  // 逐字符折叠看不到邻字：数字形近字（0.O1 的 O）在这里用相邻原文补上下文，
+  // 与整段 normalizeIndexedText 的规则保持一致。
+  const chars = Array.from(content)
+  const starts: number[] = []
   let cursor = 0
-  for (const char of content) {
-    const part = clean(char)
+  for (const char of chars) { starts.push(cursor); cursor += char.length }
+  const near = (value: string | undefined) => (value ?? '').normalize('NFKC')
+  for (let k = 0; k < chars.length; k++) {
+    const char = chars[k]!
+    let part = clean(char)
+    if (part.length === 1 && 'OolI'.includes(part)) {
+      const prev = near(chars[k - 1]).slice(-1)
+      const next = near(chars[k + 1]).slice(0, 1)
+      if (/[0-9.]/u.test(prev) && /[0-9]/u.test(next)) part = part === 'O' || part === 'o' ? '0' : '1'
+    }
+    const start = starts[k]!
     normalized += part
-    for (let i = 0; i < part.length; i++) offsets.push(cursor)
-    cursor += char.length
+    for (let i = 0; i < part.length; i++) offsets.push(start)
   }
   const ranges: [number,number][] = []
   for (let i = normalized.indexOf(needle); i >= 0 && ranges.length < 10; i = normalized.indexOf(needle, i + 1)) {

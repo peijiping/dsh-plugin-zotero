@@ -1,5 +1,6 @@
 import type { Entry } from './types.js'
 import { paperTitle, proofsOf, type Cell, type Paper, type Proof } from './work.js'
+import { normalizeIndexedText } from '../zotero/indexedText.js'
 
 export function usableEvidence(e: Entry) {
   return !!e.paperKey && !e.archived && e.status !== 'rejected' && !!e.quote?.trim() && e.quote.length <= 4000
@@ -52,10 +53,10 @@ export function attachEvidence(cell: Cell, entries: Entry[]): Cell {
     if (index < 0) sources.push(q)
     else sources[index] = q
   }
-  const joined = sources.map((q) => q.quote).join('\n')
+  const joined = normalizeIndexedText(sources.map((q) => q.quote).join('\n'))
   return {
     ...cell,
-    value: cell.value || (joined.length <= 8000 ? joined : sources[0].quote),
+    value: cell.value || (joined.length <= 8000 ? joined : normalizeIndexedText(sources[0].quote)),
     state: 'pending',
     reason: undefined,
     proof: sources[0],

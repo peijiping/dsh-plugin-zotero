@@ -2,6 +2,7 @@ import { normalizeResearchAccess } from './access.js'
 import { randomUUID } from 'node:crypto'
 import { getItemDetail, listCollections, listItems, listSavedSearchItems } from '../zotero/client.js'
 import { getSettings } from '../zotero/config.js'
+import { normalizeIndexedText } from '../zotero/indexedText.js'
 import { itemKey, loadWork } from './artifacts.js'
 import { templates,noteReceipt } from './preferences.js'
 import { comparisonAction, researchList, findingUses } from './comparison.js'
@@ -209,7 +210,7 @@ export async function searchKnowledge(s: Store, a: Args, session: string, signal
         title,
         kind,
         status,
-        excerpt: quote.slice(0, 160),
+        excerpt: normalizeIndexedText(quote).slice(0, 160),
         paperKey,
         tags,
         field,

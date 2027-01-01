@@ -24,6 +24,7 @@ import {
   type View,
 } from '../../research/work'
 import { researchWork } from '../api'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import { makeRow, message, read, save, type Screen } from './workActions'
 import { ModalCloseGuard, related, useWorkspace } from './Workspace'
 import { MatrixMaterials } from './MatrixMaterials'
@@ -739,7 +740,7 @@ export function MatrixView({ w, view, screen, setView, setWork }: Props) {
                                   矩阵：{cell.value || '—'} · {states[cell.state]} → 卡片：
                                   {issue.next.value || '—'} · {states[issue.next.state]}
                                 </p>
-                                <blockquote>{quotesOf(issue.next) || issue.next.reason}</blockquote>
+                                <blockquote>{normalizeIndexedText(quotesOf(issue.next)) || issue.next.reason}</blockquote>
                                 <button
                                   disabled={cell.locked}
                                   onClick={() =>
@@ -1009,7 +1010,7 @@ function RowSettings({
                   {proofsOf(c).map((q, i) => (
                     <div key={i}>
                       <small>{q.label}</small>
-                      <blockquote>{q.quote}</blockquote>
+                      <blockquote>{normalizeIndexedText(q.quote)}</blockquote>
                     </div>
                   ))}
                 </section>
@@ -1191,7 +1192,7 @@ function Mapping({
           {selected && (
             <>
               <p>卡片当前值：{selected.value || selected.reason}</p>
-              <blockquote>{quotesOf(selected)}</blockquote>
+              <blockquote>{normalizeIndexedText(quotesOf(selected))}</blockquote>
               {ref && <button className="link" onClick={() => openFinding(ref)}>打开卡片对应发现</button>}
             </>
           )}

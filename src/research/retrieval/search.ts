@@ -2,6 +2,7 @@ import { semantic } from './semantic.js'
 import type { Runtime } from '../tasks.js'
 import { link, names, page } from '../knowledge.js'
 import { invalid, string, type Args } from '../store.js'
+import { normalizeIndexedText } from '../../zotero/indexedText.js'
 import { collect, normalize, type Scope, type Member, type Document, type Manifest } from './sources.js'
 import type { Cache } from './store.js'
 
@@ -81,15 +82,18 @@ export function detail(c: Cache, ref: Ref) {
   const quote = ref.quote ?? part.text
   const offset = part.text.indexOf(quote)
   const start = part.start + offset
+  const before = ((chunks[ref.index - 1]?.text.slice(-300, -100) ?? '') + part.text.slice(0, offset)).slice(-200)
+  const after = (part.text.slice(offset + quote.length) + (chunks[ref.index + 1]?.text.slice(100, 300) ?? '')).slice(0, 200)
   return {
     paperKey: ref.paper.key,
     title: ref.paper.title,
     ...source,
-    quote,
+    // 偏移（start/end）仍按原始索引算；回传的文本在出口归一化，定位不受影响。
+    quote: normalizeIndexedText(quote),
     start,
     end: start + quote.length,
-    before: ((chunks[ref.index - 1]?.text.slice(-300, -100) ?? '') + part.text.slice(0, offset)).slice(-200),
-    after: (part.text.slice(offset + quote.length) + (chunks[ref.index + 1]?.text.slice(100, 300) ?? '')).slice(0, 200),
+    before: normalizeIndexedText(before),
+    after: normalizeIndexedText(after),
   }
 }
 function results(c: Cache, library: string, id: string, a: Args) {

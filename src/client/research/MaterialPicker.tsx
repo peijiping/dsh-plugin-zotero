@@ -6,6 +6,7 @@ import type { ZoteroCollection, ZoteroItems } from '../../zotero/types'
 import { fetchItems, fetchLibraryTree, researchEvidence } from '../api'
 import { papersOf, useWorkspace } from './Workspace'
 import { message } from './workActions'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 
 type Props = {
   papers: Paper[]
@@ -90,7 +91,7 @@ function PaperList({
 function EvidenceLine({ entry }: { entry: Entry }) {
   return (
     <span>
-      {entry.quote}
+      {normalizeIndexedText(entry.quote)}
       <small>
         {[entry.page && '第 ' + entry.page + ' 页', states[entry.status], ...entry.tags.map((t) => '#' + t)]
           .filter(Boolean)

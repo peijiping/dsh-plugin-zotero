@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { createPortal } from 'react-dom'
 
 import type { ZoteroItemDetail } from '../../zotero/types'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import { researchWork } from '../api'
 import type { EvidenceTarget } from '../evidence'
 import { rememberItemTitle } from '../itemTitles'
@@ -319,9 +320,9 @@ function SideBySideCompareDialog({
                 </div>
               )}
               <div style={quoteBoxStyle}>
-                {item.before && <span style={{ color: UI_COLORS.muted }}>{item.before}</span>}
-                {isNarrowQuote ? <mark style={markStyle}>{item.quote}</mark> : <span>{item.quote}</span>}
-                {item.after && <span style={{ color: UI_COLORS.muted }}>{item.after}</span>}
+                {item.before && <span style={{ color: UI_COLORS.muted }}>{normalizeIndexedText(item.before)}</span>}
+                {isNarrowQuote ? <mark style={markStyle}>{normalizeIndexedText(item.quote)}</mark> : <span>{normalizeIndexedText(item.quote)}</span>}
+                {item.after && <span style={{ color: UI_COLORS.muted }}>{normalizeIndexedText(item.after)}</span>}
               </div>
             </div>
           </div>
@@ -965,7 +966,7 @@ export function RelatedTab({
                       {first.date ? `[${first.date.slice(0, 10)}] ` : ''}
                       {first.pageLabel ? `[第 ${first.pageLabel} 页] ` : ''}
                       {first.attachmentTitle ? `[${first.attachmentTitle}] ` : ''}
-                      {first.quote.slice(0, 160)}{first.quote.length > 160 ? '…' : ''}
+                      {normalizeIndexedText(first.quote).slice(0, 160)}{first.quote.length > 160 ? '…' : ''}
                     </div>
                   )}
                 </div>

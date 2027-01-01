@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { researchWork } from '../api'
 import { states, type ReviewState } from '../../research/work'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 
 type Part = {
   id: string
@@ -109,7 +110,7 @@ export function KnowledgeHistory({ chunk }: { chunk: Chunk }) {
               <small>
                 {Array.isArray(v.tags) && v.tags.join(' · ')} {v.status && String(states[v.status] ?? '')}
               </small>
-              <div>{String(v.quote ?? '')}</div>
+              <div>{normalizeIndexedText(String(v.quote ?? ''))}</div>
               {v.comment && <div>个人评论　{String(v.comment)}</div>}
               {v.personalJudgment && <div>个人判断　{String(v.personalJudgment)}</div>}
             </>

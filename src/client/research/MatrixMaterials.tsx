@@ -5,6 +5,7 @@ import type { MatrixWork } from '../../research/matrix'
 import { message, type Model } from './workActions'
 import { canFill } from './matrixReview'
 import { MaterialOptions, ModelPicker } from './WorkPlan'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 
 type Preview = { coverage: string; token: string; chars: number; excerpt: string }
 type Result = { rows: Suggestion[]; coverage: string }
@@ -112,7 +113,7 @@ export function MatrixMaterials({
                 <b>
                   {preview.coverage} · {preview.chars} 字
                 </b>
-                <blockquote>{preview.excerpt}</blockquote>
+                <blockquote>{normalizeIndexedText(preview.excerpt)}</blockquote>
                 <small>确认后发送上述范围与提取指令，仅处理当前研究条件。</small>
               </section>
             )}
@@ -121,7 +122,7 @@ export function MatrixMaterials({
                 <b>{fields[i]}</b>
                 <p>当前值　{row.cells[cols[i]].value || '—'}</p>
                 <p>新候选　{c.value || c.reason}</p>
-                {c.proof && <blockquote>{quotesOf(c)}</blockquote>}
+                {c.proof && <blockquote>{normalizeIndexedText(quotesOf(c))}</blockquote>}
                 {c.warning && <div role="alert">{c.warning}</div>}
               </section>
             ))}

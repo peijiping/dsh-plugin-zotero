@@ -1,5 +1,6 @@
 import type { LlmLike } from '../host/translate.js'
 import { getItemDetail, getItemFulltext, toPlainText } from '../zotero/client.js'
+import { normalizeIndexedText } from '../zotero/indexedText.js'
 import { sliceFulltext } from '../client/fulltextRange.js'
 import { fieldsOf, parsePaper } from './artifacts.js'
 import { entryProof, usableEvidence } from './materials.js'
@@ -187,14 +188,15 @@ export async function extract(args: Args, llm: LlmLike | undefined, signal: Abor
     .concat(saved.length ? ['已保存证据 ' + saved.length + ' 条'] : [])
     .join('、')
     .slice(0, 950)
-  const input = sources.map((s, i) => ({ source: i + 1, label: s.label, text: s.selected }))
+  // 给模型与预览的是归一化文本；token 仍对原始材料算，避免定位/复核基准漂移。
+  const input = sources.map((s, i) => ({ source: i + 1, label: s.label, text: normalizeIndexedText(s.selected) }))
   const token = hash(JSON.stringify([p.key, fields, sources.map((s) => [s.kind, s.key, s.revision, s.selected, ...(s.saved ? [s.saved] : [])])]))
   if (args.action === 'preview')
     return {
       chars,
       coverage,
       token,
-      excerpts: saved.map(s => ({ label: s.label, quote: s.selected })),
+      excerpts: saved.map(s => ({ label: s.label, quote: normalizeIndexedText(s.selected) })),
       excerpt: input
         .map((s) => s.text.slice(0, 120))
         .join('\n')

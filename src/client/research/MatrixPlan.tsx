@@ -6,6 +6,7 @@ import { MaterialPicker } from './MaterialPicker'
 import { makeRow, message, newWork, read, save, type Screen } from './workActions'
 import { ResearchModal, useWorkspace } from './Workspace'
 import { templateFields } from './workTemplates'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 
 const presets = {
   theme: {
@@ -382,7 +383,7 @@ export function MatrixPlan({ screen }: { screen: Extract<Screen, { page: 'plan' 
                     return (
                       <section key={e.id}>
                         <b>{rows[0]?.row.paper.title ?? e.title}</b>
-                        <blockquote>{e.quote}</blockquote>
+                        <blockquote>{normalizeIndexedText(e.quote)}</blockquote>
                         {!rows.length ? (
                           <small>该文献未纳入</small>
                         ) : (

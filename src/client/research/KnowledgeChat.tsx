@@ -4,6 +4,7 @@ import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { Work, WorkRow, Cell, Paper } from '../../research/work'
 import { researchWork } from '../api'
 import { knowledgeReference, type ReferenceInsert } from '../reference'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import { loadTemplates } from './workTemplates'
 
 type Chat = { session?: string; insert: (ref: ReferenceInsert) => boolean }
@@ -505,7 +506,7 @@ function TaskDetails({
                     <p>原值　{c.old.value || c.old.reason}</p>
                     <p>候选　{c.next.value}</p>
                     <blockquote>
-                      {c.next.proof?.label} · {c.next.proof?.quote}
+                      {c.next.proof?.label} · {c.next.proof && normalizeIndexedText(c.next.proof.quote)}
                     </blockquote>
                   </section>
                 ))}

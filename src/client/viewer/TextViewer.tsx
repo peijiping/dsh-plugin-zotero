@@ -23,6 +23,7 @@ import {
 } from 'react'
 
 import type { ZoteroAnnotation } from '../../zotero/types'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import { buildSegments, type Segment } from '../annotationRuns'
 import { tpl, type Translate } from '../locales'
 import { NOTE_CSS } from '../NoteList'
@@ -410,7 +411,8 @@ export function TextViewer({
       setSelection(null)
       return
     }
-    const text = sel.toString().trim()
+    // 选区文案只给复制、翻译、存证与插入用；渲染与偏移仍按原始索引，不受影响。
+    const text = normalizeIndexedText(sel.toString()).trim()
     const range = sel.getRangeAt(0)
     // 在译文浮层里拖选复制不算正文选区，否则又会弹一条工具条。
     if (text === '' || !box.contains(range.commonAncestorContainer) || isInsideTranslation(range.commonAncestorContainer)) {

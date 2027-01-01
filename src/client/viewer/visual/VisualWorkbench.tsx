@@ -21,6 +21,7 @@ import type {
   VisualStructuredResult,
 } from '../../../research/visual/types'
 import type { WorkInfo } from '../../../research/work'
+import { normalizeIndexedText } from '../../../zotero/indexedText'
 import {
   analyzeVisual,
   commitVisual,
@@ -835,7 +836,7 @@ function FormulaResultView({
                   <td style={tdStyle}>{v.meaning}</td>
                   <td style={tdStyle}>
                     {v.definitionSource.status === 'found'
-                      ? <span style={{ color: '#237a4b', fontSize: 11 }}>{v.definitionSource.quote || '正文已定义'}</span>
+                      ? <span style={{ color: '#237a4b', fontSize: 11 }}>{normalizeIndexedText(v.definitionSource.quote ?? '') || '正文已定义'}</span>
                       : <span style={{ color: '#b45309', fontSize: 11 }}>上下文未定义</span>}
                   </td>
                 </tr>

@@ -15,6 +15,7 @@ import {
   type WorkKind,
 } from '../../research/work'
 import { researchWork } from '../api'
+import { normalizeIndexedText } from '../../zotero/indexedText'
 import { SectionTitle } from '../ui'
 import { labels, locate, message, read, save, type Screen } from './workActions'
 import { WorkPlan } from './WorkPlan'
@@ -515,7 +516,7 @@ export function ResearchTab({ detail, kind }: { detail: ZoteroItemDetail; kind: 
                   {proofsOf(c).map((q, i) => (
                     <details key={i}>
                       <summary>{q.label}</summary>
-                      <blockquote>{q.quote}</blockquote>
+                      <blockquote>{normalizeIndexedText(q.quote)}</blockquote>
                       {q.kind !== 'abstract' && (
                         <button onClick={() => locate(paper, { ...c, proof: q }, ctx.library)}>
                           定位原文

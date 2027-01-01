@@ -10,6 +10,7 @@ import { requireApproval, type ApprovalExec } from './approval.js'
 import { normalizeLibrary, runInLibrary } from '../zotero/config.js'
 import { openStore, invalid, string, type Args } from '../research/store.js'
 import { readKnowledge, referenceAction, searchKnowledge } from '../research/knowledge.js'
+import { normalizeQuoteFields } from '../zotero/indexedText.js'
 import { operations, researchTask, type Runtime } from '../research/tasks.js'
 import type { LlmLike } from './translate.js'
 
@@ -311,7 +312,8 @@ export async function runKnowledge(ctx: Context, name: string, input: unknown, e
     )?.currentSelection?.(),
     approve: (zh) => requireApproval(ctx, exec, name, { zh, en: zh }),
   }
-  return runInLibrary(library, async () => {
+  // MCP 工具输出只给模型单向消费：摘录类字段在出口归一化，其余字段原样。
+  const output = await runInLibrary(library, async () => {
     const store = await openStore()
     try {
       const args = { ...a, library }
@@ -343,4 +345,5 @@ export async function runKnowledge(ctx: Context, name: string, input: unknown, e
       store.close()
     }
   })
+  return normalizeQuoteFields(output)
 }
